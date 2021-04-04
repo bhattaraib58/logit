@@ -1,3 +1,11 @@
+#! /usr/bin/env python3
+
+"""Top-level package for Log Get/ Log It"""
+
+__author__ = """Biplap Bhattarai"""
+__email__ = 'bhattaraib58@gmail.com'
+__version__ = '0.0.1'
+
 import argparse
 
 from conf import settings,commands
