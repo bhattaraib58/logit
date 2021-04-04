@@ -3,11 +3,12 @@ from pprint import pprint
 from conf.bcolors import bcolors
 from git.commit import get_user_commit
 
+
 def git_standup(days=0):
-    commits=[]
+    commits = []
 
     try:
-        commits=get_user_commit(days)
+        commits = get_user_commit(days)
     except Exception as e:
         print(e)
         return
@@ -19,6 +20,6 @@ def git_standup(days=0):
             for message in commit.get('message').split('\n'):
                 print(f"\t{message}")
         else:
-                print("\tNo Commits found for the day\n")
-    
+            print("\tNo Commits found for the day\n")
+
     return commits
