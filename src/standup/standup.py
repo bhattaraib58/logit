@@ -1,24 +1,29 @@
 from pprint import pprint
 
 from conf.bcolors import bcolors
-from git.commit import get_user_commit
+from git.projects_commits import get_project_commits
 
 
-def git_standup(days=0):
+def git_standup(path, days=0):
     commits = []
 
     try:
-        commits = get_user_commit(days)
+        commits = get_project_commits(path, days)
     except Exception as e:
         print(e)
         return
 
     for commit in commits:
         print(f"{bcolors.BOLD}{commit.get('date')}{bcolors.ENDC}")
+        projects = commit.get('projects')
 
-        if commit.get('message'):
-            for message in commit.get('message').split('\n'):
-                print(f"\t{message}")
+        if len(projects):
+            for project in projects:
+                if project.get('message'):
+                    print(f"\t{project.get('name')}")
+
+                    for message in project.get('message').split('\n'):
+                        print(f"\t\t{message}")
         else:
             print("\tNo Commits found for the day\n")
 
