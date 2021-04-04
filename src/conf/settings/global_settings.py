@@ -1,0 +1,10 @@
+DAYS_SINCE = 0
+
+# Vyaguta Config
+USER_ID = 0
+ACCESS_TOKEN = ""
+REFRESH_TOKEN = ""
+
+# WFH Request Config
+WFH_REASON = "COVID-19"
+WFH_AVAILABILITY = "9 AM - 6 PM"
