@@ -36,3 +36,17 @@ def get_author_name(author):
             return user_name
         else:
             return ".*"
+
+
+def get_project_name():
+    try:
+        project_path = subprocess.check_output(['git', 'rev-parse', '--show-toplevel'],
+                                               stderr=subprocess.STDOUT).decode("utf-8").strip()
+        project_name = project_path.split('/')[-1]
+
+        return project_name
+
+    except BaseException:
+        project_path = subprocess.check_output(['pwd'],
+                                               stderr=subprocess.STDOUT).decode("utf-8").strip()
+        return project_path
