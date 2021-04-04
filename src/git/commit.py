@@ -1,20 +1,12 @@
 import subprocess
 from datetime import date, timedelta
 
+from git.util import get_author_name
+
 
 def get_user_commit(days=0, author=''):
     # Add Author Name
-    author_only = "--author={}"
-    if author:
-        author_only = author_only.format(author)
-    else:
-        user_name = subprocess.check_output(['git', 'config', 'user.name'],
-                                            stderr=subprocess.STDOUT).decode("utf-8").strip()
-
-        if user_name:
-            author_only = author_only.format(user_name)
-        else:
-            author_only = author_only.format(".*")
+    author_only = "--author={}".format(get_author_name(author))
 
     commits = []
 
