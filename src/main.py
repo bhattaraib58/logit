@@ -8,11 +8,13 @@ __version__ = '0.0.1'
 
 import argparse
 from pathlib import Path
-from conf import settings, commands
 
+from conf import settings
+from constants import commands
+
+from conf.actualizer import set_config
 from wfh.wfh_request import wfh_request
 from standup.standup import git_standup
-from conf.settings.actualizer import set_config
 from git.projects_commits import get_project_commits
 
 if __name__ == "__main__":
