@@ -7,11 +7,12 @@ __email__ = 'bhattaraib58@gmail.com'
 __version__ = '0.0.1'
 
 import argparse
-
+from pathlib import Path
 from conf import settings, commands
 
 from wfh.wfh_request import wfh_request
 from standup.standup import git_standup
+from git.projects_commits import get_project_commits
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
@@ -21,18 +22,17 @@ if __name__ == "__main__":
         'task',
         type=str,
         help=f'{commands.STANDUP}, {", ".join(commands.WFH)}')
+    parser.add_argument('-p', "--path", type=Path, nargs="?", default=Path("."), help="Path to the project directory")
     parser.add_argument('-d', '--days', type=int, default=0,
                         help="number of days to fetch for")
 
     args = parser.parse_args()
 
-    print(args)
-
     if args.task == commands.STANDUP:
-        git_standup(args.days)
+        git_standup(args.path, args.days)
     elif args.task in commands.WFH:
         if args.task == commands.WFH_REQUEST:
-            wfh_request(args.days)
+            wfh_request(args.path, args.days)
         elif args.task == commands.WFH_REPORT:
             print('wfh-report')
         elif args.task == commands.WFH_RESPONSE:
