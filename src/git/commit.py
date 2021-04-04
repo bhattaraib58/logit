@@ -8,7 +8,8 @@ def get_user_commit(days=0, author=''):
     if author:
         author_only = author_only.format(author)
     else:
-        user_name = subprocess.check_output(['git', 'config', 'user.name']).decode("utf-8").strip()
+        user_name = subprocess.check_output(['git', 'config', 'user.name'],
+                                            stderr=subprocess.STDOUT).decode("utf-8").strip()
 
         if user_name:
             author_only = author_only.format(user_name)
