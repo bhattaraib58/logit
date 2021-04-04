@@ -12,6 +12,7 @@ from conf import settings, commands
 
 from wfh.wfh_request import wfh_request
 from standup.standup import git_standup
+from conf.settings.actualizer import set_config
 from git.projects_commits import get_project_commits
 
 if __name__ == "__main__":
@@ -21,14 +22,16 @@ if __name__ == "__main__":
     parser.add_argument(
         'task',
         type=str,
-        help=f'{commands.STANDUP}, {", ".join(commands.WFH)}')
+        help=f'{commands.SET_CONFIG}, {commands.STANDUP}, {", ".join(commands.WFH)}')
     parser.add_argument('-p', "--path", type=Path, nargs="?", default=Path("."), help="Path to the project directory")
     parser.add_argument('-d', '--days', type=int, default=0,
                         help="number of days to fetch for")
 
     args = parser.parse_args()
 
-    if args.task == commands.STANDUP:
+    if args.task == commands.SET_CONFIG:
+        set_config()
+    elif args.task == commands.STANDUP:
         git_standup(args.path, args.days)
     elif args.task in commands.WFH:
         if args.task == commands.WFH_REQUEST:
@@ -37,6 +40,5 @@ if __name__ == "__main__":
             print('wfh-report')
         elif args.task == commands.WFH_RESPONSE:
             print('wfh-response')
-
     else:
-        print('Missing Command', 'Enter one of:', ', '.join(commands.WFH))
+        print('Missing Command', 'Enter one of:', f'{commands.SET_CONFIG}, {commands.STANDUP}, {", ".join(commands.WFH)}')

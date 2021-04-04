@@ -1,3 +1,4 @@
+SET_CONFIG = 'set-config'
 STANDUP = 'standup'
 WFH_REQUEST = 'wfh-request'
 WFH_REPORT = 'wfh-report'
