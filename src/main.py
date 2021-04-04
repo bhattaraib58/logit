@@ -1,0 +1,29 @@
+import argparse
+
+from conf import settings,commands
+
+from wfh.wfh_request import wfh_request
+from standup.standup import git_standup
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description='These are commands used in various situations:')
+
+    parser.add_argument('task', type=str, help=f'{commands.STANDUP}, {", ".join(commands.WFH)}')
+    parser.add_argument('-d','--days', type=int, default=0, help="number of days to fetch for")
+
+    args = parser.parse_args()
+
+    print(args)
+
+    if args.task == commands.STANDUP:
+        git_standup(args.days)
+    elif args.task in commands.WFH:
+        if args.task == commands.WFH_REQUEST:
+            wfh_request(args.days)
+        elif args.task == commands.WFH_REPORT:
+            print('wfh-report')
+        elif args.task == commands.WFH_RESPONSE:
+            print('wfh-response')
+
+    else:
+        print('Missing Command', 'Enter one of:',', '.join(commands.WFH))
