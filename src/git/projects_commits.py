@@ -24,7 +24,7 @@ def get_project_commits(path, days=0, author=''):
             commits_after = "--after={} 00:00".format(commit_date)
             commits_until = "--until={} 23:59".format(commit_date)
 
-            commits = {
+            commit_for_day = {
                 'date': commit_date,
                 'projects': []
             }
@@ -52,11 +52,11 @@ def get_project_commits(path, days=0, author=''):
                     ).decode("utf-8")
 
                     if(commit_message):
-                        commits['projects'].append({
+                        commit_for_day['projects'].append({
                             "name": project_name,
                             'message': commit_message
                         })
 
-            main_commits.append(commits)
+            main_commits.append(commit_for_day)
 
     return main_commits
