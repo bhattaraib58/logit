@@ -1,6 +1,6 @@
 from pprint import pprint
 
-from conf.bcolors import bcolors
+from constants import bcolors
 from git.projects_commits import get_project_commits
 
 
