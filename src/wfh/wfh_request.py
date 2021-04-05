@@ -3,6 +3,9 @@ import subprocess
 from pprint import pprint
 
 from conf import settings
+from constants import endpoints
+
+from util import httpUtil
 from standup.standup import git_standup
 from git.projects_commits import get_project_commits
 
@@ -40,11 +43,7 @@ def wfh_request(path, days):
             print(work_done)
             print('Submitting WFH Request for', commit.get('date'))
 
-            output = requests.post(
-                'https://dev-leave.vyaguta.lftechnology.com/api/leave/wfh',
-                json=payload,
-                headers={
-                    'authorization': 'Bearer {}'.format(settings.ACCESS_TOKEN)})
+            output = httpUtil.post(endpoints.VYAGUTA_WFH_APPLY, payload)
 
             print('WFH Response:')
-            pprint(output.json())
+            pprint(output)
