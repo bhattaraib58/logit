@@ -25,6 +25,7 @@ def set_config():
     config['vyaguta']['ACCESS_TOKEN'] = ''
     config['vyaguta']['REFRESH_TOKEN'] = refresh_token
     config['vyaguta']['USER_ID'] = str(decoded_token["data"]['id'])
+    config['vyaguta']['USER_NAME'] = str(decoded_token["data"]['firstName']) + ' ' + str(decoded_token["data"]['lastName'])
 
     with open(FILE_NAME, 'w') as configfile:
         config.write(configfile)
@@ -39,10 +40,12 @@ def get_config():
             vyaguta = config['vyaguta']
 
             USER_ID = vyaguta['USER_ID']
+            USER_NAME = vyaguta['USER_NAME']
             REFRESH_TOKEN = vyaguta['REFRESH_TOKEN']
             ACCESS_TOKEN = vyaguta['ACCESS_TOKEN']
 
             return {
+                'USER_NAME': USER_NAME,
                 'USER_ID': int(USER_ID),
                 'ACCESS_TOKEN': ACCESS_TOKEN,
                 'REFRESH_TOKEN': REFRESH_TOKEN
