@@ -2,6 +2,7 @@ DAYS_SINCE = 0
 
 # Vyaguta Config
 USER_ID = 0
+CLIENT_ID = "lms"
 ACCESS_TOKEN = ""
 REFRESH_TOKEN = ""
 
