@@ -1,6 +1,7 @@
 from conf import global_settings
 from conf.actualizer import get_config
 
+
 class LazySettings():
     def __init__(self):
         saved_configurations = get_config()
