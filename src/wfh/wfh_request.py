@@ -46,10 +46,11 @@ def wfh_request(path, days):
 
                 if user_input.upper() == 'Y':
                     print(f"\n{bcolors.BOLD}Submitting WFH Request:{bcolors.ENDC}")
-                    output = httpUtil.post(endpoints.VYAGUTA_WFH_APPLY, payload)
+                    output = httpUtil.post(endpoints.VYAGUTA_WFH_API, payload)
 
                     print(f"\n{bcolors.BOLD}WFH Response:{bcolors.ENDC}")
                     pretty(output.get('data'))
+                    break
 
                 elif user_input.upper() == 'N':
                     break
