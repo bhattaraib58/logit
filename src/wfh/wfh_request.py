@@ -38,11 +38,23 @@ def wfh_request(path, days):
                 "wfhPlan": work_done
             }
 
-            print(f"\n{bcolors.BOLD}Work Done:{bcolors.ENDC}")
+            print(f"\n{bcolors.BOLD}Work Done for {wfh_date} {wfh_date.strftime('%A')}{bcolors.ENDC}\n")
             print(work_done)
 
-            print(f"\n{bcolors.BOLD}Submitting WFH Request for {wfh_date} {wfh_date.strftime('%A')}{bcolors.ENDC}")
-            output = httpUtil.post(endpoints.VYAGUTA_WFH_APPLY, payload)
+            while True:
+                user_input = input('Do you want to submit the WFH Request (Y/N/E): ')
 
-            print(f"\n{bcolors.BOLD}WFH Response:{bcolors.ENDC}")
-            pretty(output.get('data'))
+                if user_input.upper() == 'Y':
+                    print(f"\n{bcolors.BOLD}Submitting WFH Request:{bcolors.ENDC}")
+                    output = httpUtil.post(endpoints.VYAGUTA_WFH_APPLY, payload)
+
+                    print(f"\n{bcolors.BOLD}WFH Response:{bcolors.ENDC}")
+                    pretty(output.get('data'))
+
+                elif user_input.upper() == 'N':
+                    break
+
+                elif user_input.upper() == 'E':
+                    pass
+                else:
+                    print("Enter One of (Y/N/E) Only!\n")
