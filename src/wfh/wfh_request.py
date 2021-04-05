@@ -1,12 +1,9 @@
-import requests
-import subprocess
-from pprint import pprint
-
 from conf import settings
+from constants import bcolors
 from constants import endpoints
 
 from util import httpUtil
-from standup.standup import git_standup
+from util.print import pretty
 from git.projects_commits import get_project_commits
 
 
@@ -31,19 +28,21 @@ def wfh_request(path, days):
                     work_done += f"\t{message}\n"
 
         if work_done:
+            wfh_date = commit.get('date')
+
             payload = {
                 "userId": settings.USER_ID,
                 "reason": settings.WFH_REASON,
                 "availability": settings.WFH_AVAILABILITY,
-                "wfhDate": commit.get('date'),
+                "wfhDate": wfh_date,
                 "wfhPlan": work_done
             }
 
-            print('Work Done:')
+            print(f"\n{bcolors.BOLD}Work Done:{bcolors.ENDC}")
             print(work_done)
-            print('Submitting WFH Request for', commit.get('date'))
 
+            print(f"\n{bcolors.BOLD}Submitting WFH Request for {wfh_date} {wfh_date.strftime('%A')}{bcolors.ENDC}")
             output = httpUtil.post(endpoints.VYAGUTA_WFH_APPLY, payload)
 
-            print('WFH Response:')
-            pprint(output)
+            print(f"\n{bcolors.BOLD}WFH Response:{bcolors.ENDC}")
+            pretty(output.get('data'))
