@@ -20,7 +20,6 @@ def get_project_commits(path, days=0, author=''):
             else:
                 commit_date = date.today() - timedelta(day)
 
-            commit_date = f'{commit_date}'
             commits_after = "--after={} 00:00".format(commit_date)
             commits_until = "--until={} 23:59".format(commit_date)
 
