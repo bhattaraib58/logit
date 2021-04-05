@@ -34,7 +34,7 @@ def wfh_request(path, days):
                 "userId": settings.USER_ID,
                 "reason": settings.WFH_REASON,
                 "availability": settings.WFH_AVAILABILITY,
-                "wfhDate": wfh_date,
+                "wfhDate": f'{wfh_date}',
                 "wfhPlan": work_done
             }
 
