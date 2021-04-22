@@ -29,6 +29,7 @@ if __name__ == "__main__":
     parser.add_argument('-p', "--path", type=Path, nargs="?", default=Path("."), help="Path to the project directory")
     parser.add_argument('-d', '--days', type=int, default=0,
                         help="number of days to fetch for")
+    parser.add_argument('-a', '--all', action='store_true', help="Get All/ Approve All")
 
     args = parser.parse_args()
 
@@ -42,6 +43,6 @@ if __name__ == "__main__":
         elif args.task == commands.WFH_REPORT:
             print('wfh-report')
         elif args.task == commands.WFH_RESPONSE:
-            wfh_response()
+            wfh_response(args.all)
     else:
         print('Missing Command', 'Enter one of:', f'{commands.SET_CONFIG}, {commands.STANDUP}, {", ".join(commands.WFH)}')
