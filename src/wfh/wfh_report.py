@@ -3,6 +3,7 @@ from constants import bcolors
 from constants import endpoints
 
 from util import httpUtil
+from util.date import get_ymd_from_ISO_date_string
 
 
 def wfh_report():
@@ -21,6 +22,11 @@ def wfh_report():
 
         if user_id == settings.USER_ID:
             reported_wfh = True
+
+            print(f"\n{bcolors.BOLD}Date: {get_ymd_from_ISO_date_string(wfh['wfhDate'])}{bcolors.ENDC}")
+            print(f"Availability: {wfh['availability']}")
+            print(f"WFH Reason: {wfh['reason']}")
+            print('\n')
 
             print('WFH Request:')
             print(wfh_plan)
