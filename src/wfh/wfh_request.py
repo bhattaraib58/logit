@@ -1,3 +1,4 @@
+import traceback
 from conf import settings
 from constants import bcolors
 from constants import endpoints
@@ -12,8 +13,8 @@ def wfh_request(path, days):
 
     try:
         commits = get_project_commits(path, days)
-    except Exception as e:
-        print(e)
+    except BaseException:
+        traceback.print_exc()
         return
 
     for commit in commits:

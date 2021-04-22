@@ -1,3 +1,4 @@
+import traceback
 from pprint import pprint
 
 from constants import bcolors
@@ -9,8 +10,8 @@ def git_standup(path, days=0):
 
     try:
         commits = get_project_commits(path, days)
-    except Exception as e:
-        print(e)
+    except BaseException:
+        traceback.print_exc()
         return
 
     for commit in commits:

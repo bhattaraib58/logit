@@ -1,5 +1,6 @@
 import json
 import requests
+import traceback
 
 from conf import settings
 from constants import endpoints
@@ -52,8 +53,8 @@ def get(url, params={}):
 
         return output.json()
 
-    except Exception as e:
-        print(e)
+    except BaseException:
+        traceback.print_exc()
         quit()
 
 
@@ -103,8 +104,8 @@ def post(url, data):
 
         return output.json()
 
-    except Exception as e:
-        print(e)
+    except BaseException:
+        traceback.print_exc()
         quit()
 
 
@@ -154,6 +155,6 @@ def put(url, data):
 
         return output.json()
 
-    except Exception as e:
-        print(e)
+    except BaseException:
+        traceback.print_exc()
         quit()
