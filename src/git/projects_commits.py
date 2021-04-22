@@ -39,6 +39,7 @@ def get_project_commits(path, days=0, author=''):
                     commit_message = subprocess.check_output([
                         'git',
                         'log',
+                        '--all',
                         '--no-merges',
                         '--abbrev-commit',
                         '--date=iso',
