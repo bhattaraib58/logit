@@ -20,17 +20,12 @@ from wfh.wfh_response import wfh_response
 from git.projects_commits import get_project_commits
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description='These are commands used in various situations:')
+    parser = argparse.ArgumentParser(description='These are commands used in various situations:')
 
-    parser.add_argument(
-        'task',
-        type=str,
-        help=f'{commands.SET_CONFIG}, {commands.STANDUP}, {", ".join(commands.WFH)}')
-    parser.add_argument('-p', "--path", type=Path, nargs="?", default=Path("."), help="Path to the project directory")
-    parser.add_argument('-d', '--days', type=int, default=0,
-                        help="number of days to fetch for")
+    parser.add_argument('task', type=str, help=f'{commands.SET_CONFIG}, {commands.STANDUP}, {", ".join(commands.WFH)}')
     parser.add_argument('-a', '--all', action='store_true', help="Get All/ Approve All")
+    parser.add_argument('-d', '--days', type=int, default=0, help="number of days to fetch for")
+    parser.add_argument('-p', "--path", type=Path, nargs="?", default=Path().resolve(), help="Path to the project directory")
 
     args = parser.parse_args()
 
