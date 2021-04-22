@@ -13,8 +13,9 @@ from conf import settings
 from constants import commands
 
 from conf.actualizer import set_config
-from wfh.wfh_request import wfh_request
 from standup.standup import git_standup
+from wfh.wfh_report import wfh_report
+from wfh.wfh_request import wfh_request
 from wfh.wfh_response import wfh_response
 from git.projects_commits import get_project_commits
 
@@ -41,7 +42,7 @@ if __name__ == "__main__":
         if args.task == commands.WFH_REQUEST:
             wfh_request(args.path, args.days)
         elif args.task == commands.WFH_REPORT:
-            print('wfh-report')
+            wfh_report()
         elif args.task == commands.WFH_RESPONSE:
             wfh_response(args.all)
     else:
