@@ -7,7 +7,7 @@ from util.date import get_ymd_from_ISO_date_string
 from git.projects_commits import get_project_commits
 
 
-def wfh_response():
+def wfh_response(approve_all=False):
     print(f"{bcolors.BOLD}Fetching Pending Leave Request for {settings.USER_NAME} {bcolors.ENDC}")
     pending_leave_requests = httpUtil.get(endpoints.VYAGUTA_PENDING_LEAVE_REQUEST)
     pending_leave_requests_data = pending_leave_requests.get('data')
@@ -31,10 +31,11 @@ def wfh_response():
             LEAVE_UPDATE_API = endpoints.VYAGUTA_LEAVE_API + '/' + str(request['id'])
 
             while True:
-                user_input = input('Approve Request (Approve - A/ Decline - D/ Next - N): ')
+                if not approve_all:
+                    user_input = input('Approve Request (Approve - A/ Decline - D/ Next - N): ')
 
-                if user_input.upper() == 'A' or user_input.upper() == 'D':
-                    if user_input.upper() == 'A':
+                if approve_all or user_input.upper() == 'A' or user_input.upper() == 'D':
+                    if approve_all or user_input.upper() == 'A':
                         payload = {'status': "APPROVED"}
                     else:
                         decline_reason = input('Enter Leave Decline Reason: ')
@@ -82,10 +83,11 @@ def wfh_response():
             WFH_UPDATE_API = endpoints.VYAGUTA_WFH_API + '/' + str(request['id'])
 
             while True:
-                user_input = input('Approve Request (Approve - A/ Decline - D/ Next - N): ')
+                if not approve_all:
+                    user_input = input('Approve Request (Approve - A/ Decline - D/ Next - N): ')
 
-                if user_input.upper() == 'A' or user_input.upper() == 'D':
-                    if user_input.upper() == 'A':
+                if approve_all or user_input.upper() == 'A' or user_input.upper() == 'D':
+                    if approve_all or user_input.upper() == 'A':
                         payload = {
                             'responseRemarks': "Approved",
                             'status': "REQUEST_APPROVED" if status == 'REQUESTED' else 'REPORT_APPROVED'
