@@ -8,8 +8,10 @@ from util import httpUtil
 def wfh_report():
     print(f"{bcolors.BOLD}Fetching Pending WFH Request for {settings.USER_NAME} {bcolors.ENDC}")
 
-    wfh_list = httpUtil.get(endpoints.VYAGUTA_WFH_REQUEST_APPROVED_LIST)
     reported_wfh = False
+    WFH_REQUEST_APPROVED_LIST = f'{endpoints.VYAGUTA_WFH_LIST}&status=REQUEST_APPROVED&userId={settings.USER_ID}'
+
+    wfh_list = httpUtil.get(WFH_REQUEST_APPROVED_LIST)
 
     for wfh in wfh_list.get('data'):
         user_id = wfh['userId']
