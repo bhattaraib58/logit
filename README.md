@@ -10,6 +10,15 @@ For Leapfrog users, this script helps you to automatically apply your Work From 
 
 For Leapfrog Supervisor Users, this tool allows you to Accept/Reject pending Leave Request or WFH Request/Response.
 
+## Install
+
+You can install `logit` using one of the options listed below
+
+| Source | Command                                                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| curl   | `sudo curl https://raw.githubusercontent.com/bhattaraib58/logit -o /usr/local/bin/logit && sudo chmod +x /usr/local/bin/logit` |
+| manual | [Clone And Run](#Setup)                                                                                                        |
+
 ## Usage
 
 TODO
@@ -20,10 +29,10 @@ TODO
 
 ```bash
 # Clone with SSH
-$ git clone git@github.com:bhattaraib58/logget.git
+$ git clone git@github.com:bhattaraib58/logit.git
 
 # Or with HTTPS
-$ git clone https://github.com/bhattaraib58/logget.git
+$ git clone https://github.com/bhattaraib58/logit.git
 ```
 
 #### File structure
