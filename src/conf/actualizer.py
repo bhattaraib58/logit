@@ -4,7 +4,7 @@ import configparser
 from os.path import expanduser, isfile
 
 home = expanduser("~")
-FILE_NAME = "{}/.logget_config".format(home)
+FILE_NAME = "{}/.logit_config".format(home)
 SECRET_KEY = platform.machine() + "-_-" + platform.system() + "-_-" + platform.processor()
 
 
