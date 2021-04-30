@@ -21,7 +21,57 @@ You can install `logit` using one of the options listed below
 
 ## Usage
 
-TODO
+**1. Help on Commands**
+
+```bash
+logit -h / --help
+```
+
+**2. Standup**
+
+Remember the time when giving your standup to Team, you can't recall what you did last day/s. This tool gives you report on your work progress.
+
+Standup is created using the log made in git projects in directory. It looks at the log made for the specific date and creates a standup.
+
+```bash
+logit standup [-p/--path <Path to your Project Folder> Optional, by default current directory path is used ]
+              [-d/--days <Since Days Ago> Optional, by default only current day ]
+```
+
+**3. Set Config**
+
+Set your Vyaguta refresh token. _Only for Leapfrog Users_, the config token will be used to Request/Report/Response your Work From Home (WFH) Requests.
+
+```bash
+logit set-config
+```
+
+**4. WFH Request**
+
+Send your WFH request for the particular day. The WFH Request is sent based on the project work done for day on git repo (i.e: standup).
+
+```bash
+logit wfh-request [-p/--path <Path to your Project Folder> Optional, by default current directory path is used ]
+                  [-d/--days <Apply Since Days Ago> Optional, by default only current day ]
+```
+
+**5. WFH Report**
+
+Send your WFH Report for the particular day. This only works if the WFH Request has been accepted by Supervisor.
+
+```bash
+logit wfh-report
+```
+
+**6. WFH Response**
+
+Are your overwhelmed by the number of Request/Report from Team Member. This command will help you increase your response time.
+
+Send your WFH Response to your Team's WFH Request/Report from command line. No Need to jump between Browser tabs.
+
+```bash
+logit wfh-report  [-a/--all <Accept All Request/Response> Optional, Trust to your team member/s (as you should have), save a lot of time++ ]
+```
 
 ## Setup
 
