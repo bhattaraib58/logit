@@ -4,7 +4,7 @@
 
 </div>
 
-logit is a python script which allows you to view your task performed for the day in form of standup.
+logit (as in log-it, log the task) is a python script which allows you to view your task performed for the day in form of standup.
 
 For Leapfrog users, this script helps you to automatically apply your Work From Home (WFH) Request and WFH Response after the WFH request is accepted.
 
