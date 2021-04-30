@@ -14,10 +14,10 @@ For Leapfrog Supervisor Users, this tool allows you to Accept/Reject pending Lea
 
 You can install `logit` using one of the options listed below
 
-| Source | Command                                                                                                                        |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| curl   | `sudo curl https://raw.githubusercontent.com/bhattaraib58/logit -o /usr/local/bin/logit && sudo chmod +x /usr/local/bin/logit` |
-| manual | [Clone And Run](#Setup)                                                                                                        |
+| Source | Command                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| curl   | `sudo curl -L https://github.com/bhattaraib58/logit/releases/download/v1.0.0/logit -o /usr/local/bin/logit && sudo chmod +x /usr/local/bin/logit` |
+| manual | [Clone And Run](#Setup)                                                                                                                           |
 
 ## Usage
 
