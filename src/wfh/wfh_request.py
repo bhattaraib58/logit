@@ -36,7 +36,10 @@ def wfh_request(path, days):
                 "reason": settings.WFH_REASON,
                 "availability": settings.WFH_AVAILABILITY,
                 "wfhDate": f'{wfh_date}',
-                "wfhPlan": work_done
+                "wfhPlan": {
+                        "type": "classic",
+                        "detail": work_done
+                }
             }
 
             print(f"\n{bcolors.BOLD}Work Done for {wfh_date} {wfh_date.strftime('%A')}{bcolors.ENDC}\n")
