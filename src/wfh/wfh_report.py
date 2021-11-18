@@ -10,7 +10,7 @@ def wfh_report():
     print(f"{bcolors.BOLD}Fetching Pending WFH Request for {settings.USER_NAME} {bcolors.ENDC}")
 
     reported_wfh = False
-    WFH_REQUEST_APPROVED_LIST = f'{endpoints.VYAGUTA_WFH_LIST}&status=REQUEST_APPROVED&userId={settings.USER_ID}'
+    WFH_REQUEST_APPROVED_LIST = f'{endpoints.VYAGUTA_WFH_LIST}&status=REQUESTED&userId={settings.USER_ID}'
 
     wfh_list = httpUtil.get(WFH_REQUEST_APPROVED_LIST)
 
