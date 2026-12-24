@@ -5,6 +5,9 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from . import accounts
+from .credentials import manage
+from .network import SourceError
 from .domain import Window
 from .report import build, render
 from .sources import git
@@ -19,7 +22,10 @@ def timezone(name):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="logit")
-    commands = parser.add_subparsers(required=True)
+    commands = parser.add_subparsers(required=True, dest="command")
+    auth = commands.add_parser("auth", help="Manage saved credentials")
+    auth.add_argument("action", choices=["login", "logout", "status"])
+    auth.add_argument("source", choices=["jira"])
     standup = commands.add_parser("standup", help="Show daily work activity")
     standup.add_argument("-p", "--path", type=Path, default=Path.cwd())
     dates = standup.add_mutually_exclusive_group()
@@ -28,7 +34,18 @@ def main(argv=None):
     standup.add_argument("--tz", default=os.getenv("TZ"), help="IANA time zone")
     standup.add_argument("--email", action="append", default=[], help="Filter by exact author email (repeatable)")
     standup.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    standup.add_argument("--sources", default="git", help="Comma-separated activity sources")
     args = parser.parse_args(argv)
+    if args.command == "auth":
+        try:
+            manage(args.action, args.source)
+            return 0
+        except SourceError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    sources = dict.fromkeys(args.sources.split(","))
+    if not sources.keys() <= {"git", "jira"}:
+        parser.error("Unknown activity source")
     try:
         zone = timezone(args.tz)
         window = Window.ending(args.date or datetime.now(zone).date(), args.days, zone)
@@ -36,9 +53,14 @@ def main(argv=None):
     except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
     path = args.path.expanduser().resolve()
-    if not path.is_dir():
+    if "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
-    results = {"git": git.collect(window, path, {s.casefold() for s in args.email})}
+    results = {}
+    for source in sources:
+        if source == "git":
+            results[source] = git.collect(window, path, {s.casefold() for s in args.email})
+        else:
+            results[source] = accounts.collect(source, window)
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
