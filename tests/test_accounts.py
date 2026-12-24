@@ -29,6 +29,7 @@ class Accounts(unittest.TestCase):
         rows = build(WINDOW, {"git": Result([commit]), "jira": Result(moves)})["days"]["2026-01-01"]
         self.assertEqual(rows[0]["group"], rows[1]["group"])
 
+    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
     @patch("logit.sources.calendars.access", return_value="example")
     @patch("logit.sources.calendars.request")
     def test_calendar_privacy(self, request, access):
@@ -103,6 +104,7 @@ class Accounts(unittest.TestCase):
                 local.touch()
                 self.assertEqual(google_credentials_path(), local)
 
+    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
     @patch("logit.sources.calendars.access", return_value="example")
     @patch("logit.sources.calendars.request")
     def test_google_default_visibility_shows_meeting_title(self, request, access):

@@ -3,7 +3,9 @@ name = "logit"
 version = "0.2.0"
 description = "Build daily standups from work activity"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "python-dateutil>=2.9",
+]
 
 [project.scripts]
 logit = "logit.cli:main"

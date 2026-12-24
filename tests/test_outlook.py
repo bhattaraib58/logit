@@ -27,6 +27,7 @@ class Outlook(unittest.TestCase):
         with self.assertRaises(SourceError):
             oauth_config("outlook")
 
+    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
     @patch("logit.sources.calendars.access", return_value="test")
     @patch("logit.sources.calendars.request")
     def test_meeting_titles_and_time(self, request, access):

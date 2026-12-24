@@ -44,7 +44,7 @@ hide_titles = true
 
 1. **Jira Cloud** uses your email and a [personal API token for site-based basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/). Enter the token at the login prompt. Logit searches projects for status changes and reads history to identify your own moves. It links commit subjects containing matching keys like PAY-42. Large projects and older dates may require many requests.
 2. **Google** requires a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with Calendar API enabled. Save the downloaded Desktop app JSON (with an `installed` section) as `google-credentials.json` next to `pyproject.toml` in the Logit checkout. Git ignores this file. A standalone tool installation looks in the current working directory. Both use `~/.config/logit/google-credentials.json` as a fallback. Alternatively, set both LOGIT_GOOGLE_CLIENT_ID and LOGIT_GOOGLE_CLIENT_SECRET to override the file. Keep the same client for refresh. For an external app in testing, add the calendar account as a test user and select it at login. Grant calendar.events.readonly.
-3. **Outlook** uses the [desktop registration below](#outlook-setup).
+3. **Outlook** supports a [published ICS feed or Microsoft Graph](#outlook-setup).
 
 ```sh
 logit auth login jira
@@ -60,6 +60,16 @@ Status checks local storage only. Logout removes the saved credential locally. F
 Meetings show scheduled time only. Declined, cancelled and all-day events are skipped. Private events display as Busy. Review output before sharing, particularly JSON which includes identifiers.
 
 ## Outlook setup
+
+### Published ICS feed
+
+Add `OUTLOOK_ICS_URL=https://outlook.live.com/.../calendar.ics` to a local `.env` beside pyproject.toml, replacing the example with the published ICS link. For a standalone installation use the current directory. The environment variable overrides the file. Set it to an empty string to switch back to Graph.
+
+Run `uv run logit standup --sources git,outlook -d 10`. A configured feed takes precedence over Graph and needs no Microsoft login or keyring. Logit fetches the feed on each run. It only sees dates and titles Outlook publishes. A missing meeting can mean the published history is limited. Only publish details you are comfortable exposing to anyone with the link. Keep the URL out of messages and version control. Unpublish the calendar to revoke access.
+
+The reader handles timed meetings, daily through yearly recurrence rules, exclusions and rescheduled instances. It skips cancelled and all-day events. A feed may omit your RSVP status. Use Graph for account-specific RSVP filtering and multiple calendars.
+
+### Microsoft Graph
 
 1. In [Microsoft Entra](https://entra.microsoft.com/), open App registrations → New registration. Name the app Logit and select the audience for the account that owns your calendar.
 2. Under Authentication → Add a platform → Mobile and desktop applications, register `http://localhost` for the system browser. See [Microsoft's desktop registration guide](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration).
