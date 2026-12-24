@@ -25,9 +25,20 @@ uv manages Python 3.13 and the project environment. To install the command outsi
 
 By default, `uv run logit standup -d 10` includes Git, every account with a saved login or environment token, and Outlook when an ICS subscription is configured. Client registration files alone do not count as a login. Logit checks stored credentials locally and refreshes OAuth tokens during collection. Failed sources report errors alongside available results.
 
-Pass `--sources git` for an offline report without credential checks, or `--sources git,google` to select only those sources. Logit includes [keyring](https://keyring.readthedocs.io/) for saved accounts. In a checkout, prefix the commands below with `uv run`.
+Pass `--sources git` for an offline report without credential checks, or `--sources git,google` to select only those sources. Logit includes [keyring](https://keyring.readthedocs.io/) for saved accounts.
 
-Create `~/.config/logit/config.toml` with just the sections you use. Both calendars default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
+| Source | What to create | Where to save it |
+| --- | --- | --- |
+| [Jira Cloud](#jira-cloud) | Atlassian API token | Paste it into the hidden login prompt |
+| [Google Calendar](#google-calendar) | Desktop OAuth client | `google-credentials.json` beside `pyproject.toml` |
+| [Outlook ICS](#published-ics-feed) | Published calendar link | `OUTLOOK_ICS_URL` in `.env` beside `pyproject.toml` |
+| [Outlook via Microsoft Graph](#microsoft-graph) | Microsoft desktop app registration | `outlook-credentials.json` beside `pyproject.toml` |
+
+Run the commands below from the Logit checkout. Set up only the sources you use. Git ignores the local credential files and `.env`. Keep their contents out of chat, screenshots and commits.
+
+### Optional calendar settings
+
+To change calendar selection or hide titles, create `~/.config/logit/config.toml` with just the sections you use. Google and Microsoft Graph default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
 
 ```toml
 [google]
@@ -36,37 +47,27 @@ hide_titles = false
 
 [outlook]
 calendars = ["primary"]
-hide_titles = true
+hide_titles = false
 ```
 
-1. **Jira Cloud** uses [interactive setup](#jira-cloud) and requires no configuration file for new logins.
-2. **Google** requires a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with Calendar API enabled. Save the downloaded Desktop app JSON (with an `installed` section) as `google-credentials.json` next to `pyproject.toml` in the Logit checkout. Git ignores this file. A standalone tool installation looks in the current working directory. Both use `~/.config/logit/google-credentials.json` as a fallback. Alternatively, set both LOGIT_GOOGLE_CLIENT_ID and LOGIT_GOOGLE_CLIENT_SECRET to override the file. Keep the same client for refresh. For an external app in testing, add the calendar account as a test user and select it at login. Grant calendar.events.readonly.
-3. **Outlook** supports a [published ICS feed or Microsoft Graph](#outlook-setup).
-
-```sh
-logit auth login jira
-logit auth login google
-logit auth login outlook
-logit auth status jira
-logit standup --sources git,jira,google,outlook -d 10 --format markdown
-logit auth logout jira
-```
-
-Status checks local storage only. Logout removes the saved credential locally. For one-off use without keyring, supply LOGIT_JIRA_TOKEN (API token), LOGIT_GOOGLE_TOKEN or LOGIT_OUTLOOK_TOKEN (short-lived access tokens) through your environment. These override stored credentials. Keep secrets out of project files.
-
-Meetings show scheduled time only. Declined, cancelled and all-day events are skipped. Private events display as Busy. Review output before sharing, particularly JSON which includes identifiers.
+Set `hide_titles = true` to display meetings as Busy. For Outlook ICS, the feed URL selects the calendar. Review reports before sharing, especially JSON which includes identifiers.
 
 ## Jira Cloud
 
-Create a [personal API token](https://id.atlassian.com/manage-profile/security/api-tokens) with Jira read access. For scoped tokens choose Jira and grant `read:jira-user` and `read:jira-work` where classic scopes are available. See [Atlassian’s token guide](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+1. Sign in to [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) with the account you use for Jira.
+2. Select **Create API token with scopes**. Name it Logit, choose an expiration date and select **Jira**.
+3. Select the read scopes `read:jira-user` and `read:jira-work` where classic scopes are available. Review the permissions, create the token and copy it before closing the dialog. See [Atlassian’s token guide](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+4. Run `uv run logit auth login jira`. Enter your site (for example, `team.atlassian.net`), account email and comma-separated project keys such as `PAY,OPS`. For ticket `PAY-42`, the key is `PAY`.
+5. Press Enter for a scoped token. If you used **Create API token** without scopes, enter `n`. Paste the token at the hidden prompt and press Enter.
+
+Logit verifies your account and tests issue search before saving the settings and token in the OS keyring. No local token file is needed. Test a range in which you moved a ticket.
 
 ```sh
-uv run logit auth login jira
+uv run logit auth status jira
 uv run logit standup --sources jira -d 10
-uv run logit standup -d 10
 ```
 
-Enter your site (e.g. `team.atlassian.net`), email, project keys separated by commas, token type and token at the hidden prompt. For issue PAY-42 the project key is PAY. Logit verifies your account and tests issue search before saving your settings and token together in the OS keyring. Run login again to change projects. Logout removes the local record. Revoke tokens separately in Atlassian.
+Status checks local storage only. Run login again to change projects or replace an expired token. `uv run logit auth logout jira` removes the local record. Revoke tokens separately in Atlassian.
 
 Logit includes status transitions you made, including reopened issues, even without a matching commit. It checks authors and timestamps in issue history. Commits mentioning matching issue keys appear under the same ticket. The report excludes edits without a status change and moves by other users or automation.
 
@@ -80,13 +81,44 @@ projects = ["PAY", "OPS"]
 scoped = false
 ```
 
+## Google Calendar
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/), select or create a project and [enable the Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com). Keep the same project selected throughout setup.
+2. Under **Google Auth Platform → Branding**, choose **Get started** if prompted. Enter an app name such as Logit, your support email and contact details. For a personal Google account, select **External** as the audience.
+3. If the external app is in testing, open **Audience → Test users → Add users**. Add the email address that owns the calendar you want to read and save it. This can differ from the account that created the project.
+4. Open [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients), select **Create client**, choose **Desktop app** and name the client Logit. A Web application client will not work with Logit’s browser callback.
+5. Create the client, download the JSON and rename it to `google-credentials.json`. Place it beside `pyproject.toml`. The file should contain an `installed` section. See [Google’s Calendar setup guide](https://developers.google.com/workspace/calendar/api/quickstart/python).
+6. Run the login command below. Select the calendar account in the browser and grant read-only calendar event access. Return to the terminal and run the standup command to verify meeting titles and times.
+
+```sh
+uv run logit auth login google
+uv run logit standup --sources google -d 10
+```
+
+Keep the JSON file for token refresh. Logit stores the refresh token in the OS keyring. To switch accounts, run login again. A standalone installation looks for the JSON in the current directory. Both installations fall back to `~/.config/logit/google-credentials.json`. Setting both `LOGIT_GOOGLE_CLIENT_ID` and `LOGIT_GOOGLE_CLIENT_SECRET` overrides the file.
+
 ## Outlook setup
 
 ### Published ICS feed
 
-Add `OUTLOOK_ICS_URL=https://outlook.live.com/.../calendar.ics` to a local `.env` beside pyproject.toml, replacing the example with the published ICS link. For a standalone installation use the current directory. The environment variable overrides the file. Set it to an empty string to switch back to Graph.
+This option needs no Azure registration or Microsoft login in Logit. **Anyone with the link can read the published details.** If you cannot share those details, use [Microsoft Graph](#microsoft-graph) instead.
 
-Run `uv run logit standup --sources git,outlook -d 10`. A configured feed takes precedence over Graph and needs no Microsoft login or keyring. Logit fetches the feed on each run. It only sees dates and titles Outlook publishes. A missing meeting can mean the published history is limited. Only publish details you are comfortable exposing to anyone with the link. Keep the URL out of messages and version control. Unpublish the calendar to revoke access.
+1. Open [Outlook Calendar](https://outlook.live.com/calendar/) in a browser. Go to **Settings → Calendar → Shared calendars**.
+2. Under **Publish a calendar**, select your calendar. Choose the least detail that includes the meeting titles you need. Availability-only feeds cannot show titles.
+3. Select **Publish** and copy the **ICS** link. The HTML link opens a web page that Logit cannot parse. See [Microsoft’s publishing instructions](https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com).
+4. Open or create `.env` beside `pyproject.toml`. Add the following line, replacing the entire example URL with your link. Preserve any other entries.
+
+```dotenv
+OUTLOOK_ICS_URL=https://outlook.live.com/owa/calendar/EXAMPLE/calendar.ics
+```
+
+Save the file and test the feed. Skip `auth login outlook` for ICS.
+
+```sh
+uv run logit standup --sources outlook -d 10
+```
+
+Logit fetches the feed on each run. Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file. To switch to Graph, remove the setting from both locations or set it to an empty string. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
 
 The reader handles timed meetings, daily through yearly recurrence rules, exclusions and rescheduled instances. It skips cancelled and all-day events. A feed may omit your RSVP status. Use Graph for account-specific RSVP filtering and multiple calendars.
 
@@ -102,6 +134,14 @@ uv run logit auth login outlook
 uv run logit standup --sources outlook -d 10
 uv run logit standup --sources git,google,outlook -d 10
 ```
+
+## Verify the combined report
+
+```sh
+uv run logit standup -d 10
+```
+
+Compare the report with a known meeting or ticket transition. Use the individual source commands above to isolate missing results. For one-off API access, `LOGIT_GOOGLE_TOKEN` and `LOGIT_OUTLOOK_TOKEN` override saved OAuth credentials. An Outlook ICS feed takes precedence over Graph.
 
 ## Development
 
