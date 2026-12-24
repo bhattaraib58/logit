@@ -1,11 +1,13 @@
 import base64
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from .credentials import vault
@@ -21,8 +23,30 @@ PROVIDERS = {
 }
 
 
+def google_credentials_path():
+    package = Path(__file__).resolve().parent
+    # Anchor editable installs to Logit, independent of the Git scan path.
+    root = package.parent.parent if package.parent.name == "src" else Path.cwd()
+    local = root / "google-credentials.json"
+    legacy = Path.home() / ".config/logit/google-credentials.json"
+    return legacy if not local.exists() and legacy.is_file() else local
+
+
 def client(source):
     name = f"LOGIT_{source.upper()}_CLIENT_ID"
+    if source == "google" and not os.getenv(name):
+        path = google_credentials_path()
+        try:
+            config = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(config, dict) and "web" in config:
+                raise SourceError("Google Web client detected. Download Desktop app credentials instead.")
+            installed = config["installed"]
+            fields = {key: installed[key] for key in ("client_id", "client_secret")}
+            if not all(isinstance(value, str) and value.strip() for value in fields.values()):
+                raise ValueError
+            return fields
+        except (OSError, ValueError, KeyError, TypeError):
+            raise SourceError(f"Provide valid Google Desktop app credentials at {path}") from None
     if not os.getenv(name):
         raise SourceError(f"Set {name} for {source} sign-in")
     fields = {"client_id": os.environ[name]}
@@ -65,7 +89,7 @@ def login(source):
                       response_type="code", state=state, code_challenge=challenge,
                       code_challenge_method="S256")
         if source == "google":
-            params.update(access_type="offline", prompt="consent")
+            params.update(access_type="offline", prompt="select_account consent")
         if not webbrowser.open(authorize + "?" + urlencode(params)):
             raise SourceError("Cannot open a browser for sign-in")
         server.timeout = 1

@@ -66,3 +66,63 @@ class Accounts(unittest.TestCase):
         vault.return_value = "previous"
         self.assertEqual(access("outlook"), "access")
         vault.assert_called_with("set", "outlook", "new")
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("logit.oauth.Path.read_text")
+    def test_google_desktop_client(self, read):
+        from logit.oauth import client
+        from logit.network import SourceError
+
+        read.return_value = '{"installed":{"client_id":"id","client_secret":"sample","token_uri":"ignored"}}'
+        self.assertEqual(client("google"), {"client_id": "id", "client_secret": "sample"})
+        read.return_value = '{"web":{"client_secret":"sample"}}'
+        with self.assertRaisesRegex(SourceError, "Desktop app"):
+            client("google")
+        read.return_value = '{"installed":{}}'
+        with self.assertRaises(SourceError):
+            client("google")
+
+    def test_project_google_credentials(self):
+        from contextlib import chdir
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from logit.oauth import google_credentials_path
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            package = root / "src/logit"
+            package.mkdir(parents=True)
+            local = root / "google-credentials.json"
+            legacy = root / ".config/logit/google-credentials.json"
+            with chdir(package), patch("logit.oauth.__file__", str(package / "oauth.py")), \
+                    patch("logit.oauth.Path.home", return_value=root):
+                self.assertEqual(google_credentials_path(), local)
+                legacy.parent.mkdir(parents=True)
+                legacy.touch()
+                self.assertEqual(google_credentials_path(), legacy)
+                local.touch()
+                self.assertEqual(google_credentials_path(), local)
+
+    @patch("logit.sources.calendars.access", return_value="example")
+    @patch("logit.sources.calendars.request")
+    def test_google_default_visibility_shows_meeting_title(self, request, access):
+        from logit.report import render
+        from logit.sources.calendars import collect
+
+        event = dict(id="1", summary="Team review", status="confirmed",
+                     start={"dateTime": "2026-01-01T10:00:00Z"},
+                     end={"dateTime": "2026-01-01T10:30:00Z"})
+        for visibility, hide, expected in [
+            (None, False, "Team review"), ("default", False, "Team review"),
+            ("public", False, "Team review"), ("private", False, "Busy"),
+            ("confidential", False, "Busy"), ("unknown", False, "Busy"),
+            (None, True, "Busy"),
+        ]:
+            with self.subTest(visibility=visibility, hide=hide):
+                item = dict(event, visibility=visibility) if visibility else event
+                request.return_value = {"items": [item]}
+                meetings = list(collect(WINDOW, "google", {"hide_titles": hide}))
+                report = build(WINDOW, {"google": Result(meetings)})
+                self.assertIn(f"10:00–10:30  {expected}", render(report, "text"))
+                if expected == "Busy":
+                    self.assertNotIn("Team review", render(report, "json"))

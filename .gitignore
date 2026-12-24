@@ -128,3 +128,7 @@ dmypy.json
 # Pyre type checker
 .pyre/
 !/.python-version
+
+# Google OAuth downloads
+google-credentials.json
+client_secret*.json

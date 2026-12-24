@@ -19,7 +19,7 @@ def google_events(window, calendar, auth):
             if reply == "declined":
                 continue
             yield (event["id"], event.get("iCalUID"), event["start"]["dateTime"], event["end"]["dateTime"],
-                   event.get("summary"), event.get("visibility") not in ("public", "default"),
+                   event.get("summary"), event.get("visibility", "default") not in ("public", "default"),
                    reply == "tentative" or event["status"] == "tentative")
         if not page.get("nextPageToken"):
             break
