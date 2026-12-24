@@ -1,0 +1,94 @@
+import base64
+import hashlib
+import hmac
+import os
+import secrets
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from .credentials import vault
+from .network import SourceError, request
+
+MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
+PROVIDERS = {
+    "google": ("https://accounts.google.com/o/oauth2/v2/auth",
+               "https://oauth2.googleapis.com/token",
+               "https://www.googleapis.com/auth/calendar.events.readonly"),
+    "outlook": (MICROSOFT + "authorize", MICROSOFT + "token",
+                "offline_access https://graph.microsoft.com/Calendars.ReadBasic"),
+}
+
+
+def client(source):
+    name = f"LOGIT_{source.upper()}_CLIENT_ID"
+    if not os.getenv(name):
+        raise SourceError(f"Set {name} for {source} sign-in")
+    fields = {"client_id": os.environ[name]}
+    if source == "google":
+        if not os.getenv("LOGIT_GOOGLE_CLIENT_SECRET"):
+            raise SourceError("Set LOGIT_GOOGLE_CLIENT_SECRET from your desktop app configuration")
+        fields["client_secret"] = os.environ["LOGIT_GOOGLE_CLIENT_SECRET"]
+    return fields
+
+
+def login(source):
+    authorize, endpoint, scope = PROVIDERS[source]
+    fields = client(source)
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+    response = {}
+
+    class Callback(BaseHTTPRequestHandler):
+        timeout = 5
+
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            parsed = urlsplit(self.path)
+            query = parse_qs(parsed.query)
+            if parsed.path != "/" or not hmac.compare_digest(query.get("state", [""])[0].encode(), state.encode()):
+                self.send_error(400)
+                return
+            response["code"] = query.get("code", [""])[0]
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"Return to Logit. You can close this tab.")
+
+    with HTTPServer(("127.0.0.1", 0), Callback) as server:
+        redirect = f"http://{'localhost' if source == 'outlook' else '127.0.0.1'}:{server.server_port}/"
+        params = dict(client_id=fields["client_id"], redirect_uri=redirect, scope=scope,
+                      response_type="code", state=state, code_challenge=challenge,
+                      code_challenge_method="S256")
+        if source == "google":
+            params.update(access_type="offline", prompt="consent")
+        if not webbrowser.open(authorize + "?" + urlencode(params)):
+            raise SourceError("Cannot open a browser for sign-in")
+        server.timeout = 1
+        deadline = time.monotonic() + 180
+        while not response and time.monotonic() < deadline:
+            server.handle_request()
+    if not response.get("code"):
+        raise SourceError("Sign-in declined or timed out")
+    fields.update(code=response["code"], grant_type="authorization_code",
+                  redirect_uri=redirect, code_verifier=verifier)
+    return request(endpoint, form=fields).get("refresh_token")
+
+
+def access(source):
+    token = os.getenv(f"LOGIT_{source.upper()}_TOKEN")
+    if token:
+        return token
+    fields = client(source)
+    refresh = vault("get", source)
+    if not refresh:
+        raise SourceError(f"Run logit auth login {source}")
+    fields.update(grant_type="refresh_token", refresh_token=refresh)
+    response = request(PROVIDERS[source][1], form=fields)
+    if response.get("refresh_token"):
+        vault("set", source, response["refresh_token"])
+    return response["access_token"]

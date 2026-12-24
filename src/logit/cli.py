@@ -25,7 +25,7 @@ def main(argv=None):
     commands = parser.add_subparsers(required=True, dest="command")
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
-    auth.add_argument("source", choices=["jira"])
+    auth.add_argument("source", choices=["jira", "google", "outlook"])
     standup = commands.add_parser("standup", help="Show daily work activity")
     standup.add_argument("-p", "--path", type=Path, default=Path.cwd())
     dates = standup.add_mutually_exclusive_group()
@@ -40,11 +40,11 @@ def main(argv=None):
         try:
             manage(args.action, args.source)
             return 0
-        except SourceError as exc:
+        except (SourceError, OSError) as exc:
             print(exc, file=sys.stderr)
             return 1
     sources = dict.fromkeys(args.sources.split(","))
-    if not sources.keys() <= {"git", "jira"}:
+    if not sources.keys() <= {"git", "jira", "google", "outlook"}:
         parser.error("Unknown activity source")
     try:
         zone = timezone(args.tz)
