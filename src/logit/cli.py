@@ -25,7 +25,7 @@ def main(argv=None):
     commands = parser.add_subparsers(required=True, dest="command")
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
-    auth.add_argument("source", choices=["jira", "google", "outlook"])
+    auth.add_argument("source", choices=accounts.CONNECTED)
     standup = commands.add_parser("standup", help="Show daily work activity")
     standup.add_argument("-p", "--path", type=Path, default=Path.cwd())
     dates = standup.add_mutually_exclusive_group()
@@ -34,7 +34,7 @@ def main(argv=None):
     standup.add_argument("--tz", default=os.getenv("TZ"), help="IANA time zone")
     standup.add_argument("--email", action="append", default=[], help="Filter by exact author email (repeatable)")
     standup.add_argument("--format", choices=["text", "markdown", "json"], default="text")
-    standup.add_argument("--sources", default="git", help="Comma-separated activity sources")
+    standup.add_argument("--sources", help="Comma-separated sources (default: Git and all connected accounts)")
     args = parser.parse_args(argv)
     if args.command == "auth":
         try:
@@ -43,9 +43,6 @@ def main(argv=None):
         except (SourceError, OSError) as exc:
             print(exc, file=sys.stderr)
             return 1
-    sources = dict.fromkeys(args.sources.split(","))
-    if not sources.keys() <= {"git", "jira", "google", "outlook"}:
-        parser.error("Unknown activity source")
     try:
         zone = timezone(args.tz)
         window = Window.ending(args.date or datetime.now(zone).date(), args.days, zone)
@@ -53,6 +50,14 @@ def main(argv=None):
     except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
     path = args.path.expanduser().resolve()
+    if args.sources is None:
+        sources, warnings = accounts.discover()
+        for warning in warnings:
+            print(f"Skipped account check: {warning}", file=sys.stderr)
+    else:
+        sources = list(dict.fromkeys(s.strip() for s in args.sources.split(",")))
+        if not set(sources) <= {"git", *accounts.CONNECTED}:
+            parser.error("Unknown activity source")
     if "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
     results = {}

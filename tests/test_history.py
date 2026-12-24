@@ -27,7 +27,7 @@ class History(unittest.TestCase):
 
             def report(*args):
                 return json.loads(subprocess.check_output(
-                    ["logit", "standup", "-p", folder, "--tz", "UTC", "--format", "json", *args]
+                    ["logit", "standup", "--sources", "git", "-p", folder, "--tz", "UTC", "--format", "json", *args]
                 ))["days"]
 
             git("init")

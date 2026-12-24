@@ -23,7 +23,9 @@ uv manages Python 3.13 and the project environment. To install the command outsi
 
 ## Connected sources
 
-Git works without credentials. For saved accounts, install the optional [keyring](https://keyring.readthedocs.io/) dependency alongside Logit with `uv tool install --with keyring .` on a machine with an OS credential store. In a checkout use `uv run --with keyring logit` in place of `logit` for every saved-account command.
+By default, `uv run logit standup -d 10` includes Git, every account with a saved login or environment token, and Outlook when an ICS subscription is configured. Client registration files alone do not count as a login. Logit checks stored credentials locally and refreshes OAuth tokens during collection. Failed sources report errors alongside available results.
+
+Pass `--sources git` for an offline report without credential checks, or `--sources git,google` to select only those sources. Logit includes [keyring](https://keyring.readthedocs.io/) for saved accounts. In a checkout, prefix the commands below with `uv run`.
 
 Create `~/.config/logit/config.toml` with just the sections you use. Both calendars default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
 
@@ -77,9 +79,9 @@ The reader handles timed meetings, daily through yearly recurrence rules, exclus
 4. Copy `outlook-credentials.example.json` to `outlook-credentials.json` beside pyproject.toml. Set client_id to the Application (client) ID from Overview. For tenant_id use the Directory (tenant) ID for a single organization, `consumers` for personal accounts, `organizations` for multiple organizations or `common` for both work and personal accounts. The environment alternative is LOGIT_OUTLOOK_CLIENT_ID plus optional LOGIT_OUTLOOK_TENANT_ID.
 
 ```sh
-uv run --with keyring logit auth login outlook
-uv run --with keyring logit standup --sources outlook -d 10
-uv run --with keyring logit standup --sources git,google,outlook -d 10
+uv run logit auth login outlook
+uv run logit standup --sources outlook -d 10
+uv run logit standup --sources git,google,outlook -d 10
 ```
 
 ## Development

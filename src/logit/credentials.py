@@ -1,14 +1,11 @@
 import os
+import keyring
 from getpass import getpass
 
 from .network import SourceError
 
 
 def vault(action, source, value=None):
-    try:
-        import keyring
-    except ImportError:
-        raise SourceError("Use uv run --with keyring logit for saved accounts") from None
     try:
         service = "logit.standup"
         if action == "set":

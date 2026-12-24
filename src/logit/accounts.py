@@ -1,8 +1,35 @@
+import os
 import tomllib
 from pathlib import Path
 
+from .credentials import vault
 from .domain import Result
 from .network import SourceError
+
+
+CONNECTED = ("google", "outlook", "jira")
+
+
+def discover():
+    """Select configured sources locally. Collection verifies access and refreshes tokens."""
+    from .sources.ics import subscription
+
+    sources = ["git"]
+    warnings = []
+    for source in CONNECTED:
+        if source == "outlook":
+            try:
+                if subscription():
+                    sources.append(source)
+                    continue
+            except (OSError, UnicodeError):
+                warnings.append("Cannot read Outlook subscription settings")
+        try:
+            if os.getenv(f"LOGIT_{source.upper()}_TOKEN") or vault("get", source):
+                sources.append(source)
+        except SourceError as exc:
+            warnings.append(f"{source}: {exc}")
+    return sources, warnings
 
 
 def collect(source, window):
