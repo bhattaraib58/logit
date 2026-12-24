@@ -1,28 +1,86 @@
+import json
 import re
 from base64 import b64encode
 from datetime import UTC, datetime, timedelta
+from getpass import getpass
+from uuid import UUID
 
 from ..credentials import credential
 from ..domain import Activity
 from ..network import SourceError, request
 
 
-def collect(window, config):
+def validate(site, projects):
+    if not re.fullmatch(r"[a-zA-Z0-9-]+\.atlassian\.net", site):
+        raise SourceError("Enter a Jira Cloud site such as team.atlassian.net")
+    if not isinstance(projects, list) or not projects or not all(
+        re.fullmatch("[A-Z][A-Z0-9_]*", key) for key in projects
+    ):
+        raise SourceError("Enter Jira project keys separated by commas, e.g. PAY,OPS")
+
+
+def connect(config, token):
     site = config.get("site", "")
-    projects = config.get("projects", [])
+    validate(site, config.get("projects"))
     email = config.get("email")
-    if not (re.fullmatch(r"[a-zA-Z0-9-]+\.atlassian\.net", site) and email
-            and isinstance(projects, list) and projects
-            and all(re.fullmatch("[A-Z][A-Z0-9_]*", p) for p in projects)):
-        raise SourceError("Configure Jira site, email and project keys")
-    auth = b64encode(f"{email}:{credential('jira')}".encode()).decode()
+    if not email or not token:
+        raise SourceError("Jira email and API token are required")
+    base = f"https://{site}"
+    if config.get("scoped"):
+        info = request(f"{base}/_edge/tenant_info")
+        try:
+            cloud_id = UUID(info["cloudId"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise SourceError("Could not identify this Jira Cloud site") from None
+        base = f"https://api.atlassian.com/ex/jira/{cloud_id}"
+    auth = b64encode(f"{email}:{token}".encode()).decode()
 
     def get(path, **params):
-        return request(f"https://{site}/rest/api/3/{path}", auth="Basic " + auth, params=params)
+        return request(f"{base}/rest/api/3/{path}", auth="Basic " + auth, params=params)
 
-    me = get("myself")["accountId"]
+    account = get("myself")
+    if not isinstance(account, dict) or not account.get("accountId"):
+        raise SourceError("Jira could not verify this account")
+    return get, account["accountId"]
+
+
+def project_filter(projects):
+    return "project in (" + ", ".join(f'"{key}"' for key in projects) + ")"
+
+
+def login():
+    site = input("Jira Cloud site (team.atlassian.net): ").strip().lower().removeprefix("https://").rstrip("/")
+    email = input("Atlassian account email: ").strip()
+    keys = input("Project keys (e.g. PAY,OPS): ").upper()
+    projects = list(dict.fromkeys(re.split(r"[,\s]+", keys.strip())))
+    validate(site, projects)
+    scoped = input("API token with scopes? [Y/n] ").strip().lower()
+    if scoped not in ("", "yes", "y", "no", "n"):
+        raise SourceError("Expected yes or no")
+    config = dict(site=site, email=email, projects=projects, scoped=scoped not in ("no", "n"))
+    token = getpass("Jira API token: ").strip()
+    get, _ = connect(config, token)
+    page = get("search/jql", jql=project_filter(projects), fields="summary", maxResults=1)
+    if not isinstance(page, dict) or "issues" not in page:
+        raise SourceError("Jira issue search could not be verified")
+    if not page["issues"]:
+        print("Jira returned no visible issues. Check your project keys and Browse Projects access.")
+    return json.dumps({"config": config, "token": token})
+
+
+def collect(window, config):
+    token = credential("jira")
+    # Older logins stored just the token and used the TOML profile.
+    if token.startswith("{"):
+        saved = json.loads(token)
+        config, token = saved["config"], saved["token"]
+    get, me = connect(config, token)
+    site = config["site"]
+    # Jira interprets JQL dates in the account zone. Apply exact UTC bounds below.
     since = window.start.date() - timedelta(days=1)
-    query = f"project in ({','.join(projects)}) AND status CHANGED AFTER '{since}'"
+    until = window.end.date() + timedelta(days=2)
+    query = (f"{project_filter(config['projects'])} AND status CHANGED "
+             f"BY {json.dumps(me)} DURING ('{since}', '{until}')")
     params = {"jql": query, "fields": "summary", "maxResults": 100}
     while True:
         page = get("search/jql", **params)
@@ -33,7 +91,7 @@ def collect(window, config):
                 history = get(f"issue/{key}/changelog", startAt=offset, maxResults=100)
                 for change in history["values"]:
                     at = datetime.fromisoformat(change["created"]).astimezone(UTC)
-                    if not window.start <= at < window.end or change.get("author", {}).get("accountId") != me:
+                    if not window.start <= at < window.end or (change.get("author") or {}).get("accountId") != me:
                         continue
                     for item in change["items"]:
                         if (item.get("fieldId") or item.get("field")) == "status":

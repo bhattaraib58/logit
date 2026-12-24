@@ -30,11 +30,6 @@ Pass `--sources git` for an offline report without credential checks, or `--sour
 Create `~/.config/logit/config.toml` with just the sections you use. Both calendars default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
 
 ```toml
-[jira]
-site = "example.atlassian.net"
-email = "you@example.org"
-projects = ["PAY", "OPS"]
-
 [google]
 calendars = ["primary"]
 hide_titles = false
@@ -44,7 +39,7 @@ calendars = ["primary"]
 hide_titles = true
 ```
 
-1. **Jira Cloud** uses your email and a [personal API token for site-based basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/). Enter the token at the login prompt. Logit searches projects for status changes and reads history to identify your own moves. It links commit subjects containing matching keys like PAY-42. Large projects and older dates may require many requests.
+1. **Jira Cloud** uses [interactive setup](#jira-cloud) and requires no configuration file for new logins.
 2. **Google** requires a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with Calendar API enabled. Save the downloaded Desktop app JSON (with an `installed` section) as `google-credentials.json` next to `pyproject.toml` in the Logit checkout. Git ignores this file. A standalone tool installation looks in the current working directory. Both use `~/.config/logit/google-credentials.json` as a fallback. Alternatively, set both LOGIT_GOOGLE_CLIENT_ID and LOGIT_GOOGLE_CLIENT_SECRET to override the file. Keep the same client for refresh. For an external app in testing, add the calendar account as a test user and select it at login. Grant calendar.events.readonly.
 3. **Outlook** supports a [published ICS feed or Microsoft Graph](#outlook-setup).
 
@@ -60,6 +55,30 @@ logit auth logout jira
 Status checks local storage only. Logout removes the saved credential locally. For one-off use without keyring, supply LOGIT_JIRA_TOKEN (API token), LOGIT_GOOGLE_TOKEN or LOGIT_OUTLOOK_TOKEN (short-lived access tokens) through your environment. These override stored credentials. Keep secrets out of project files.
 
 Meetings show scheduled time only. Declined, cancelled and all-day events are skipped. Private events display as Busy. Review output before sharing, particularly JSON which includes identifiers.
+
+## Jira Cloud
+
+Create a [personal API token](https://id.atlassian.com/manage-profile/security/api-tokens) with Jira read access. For scoped tokens choose Jira and grant `read:jira-user` and `read:jira-work` where classic scopes are available. See [Atlassian’s token guide](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+
+```sh
+uv run logit auth login jira
+uv run logit standup --sources jira -d 10
+uv run logit standup -d 10
+```
+
+Enter your site (e.g. `team.atlassian.net`), email, project keys separated by commas, token type and token at the hidden prompt. For issue PAY-42 the project key is PAY. Logit verifies your account and tests issue search before saving your settings and token together in the OS keyring. Run login again to change projects. Logout removes the local record. Revoke tokens separately in Atlassian.
+
+Logit includes status transitions you made, including reopened issues, even without a matching commit. It checks authors and timestamps in issue history. Commits mentioning matching issue keys appear under the same ticket. The report excludes edits without a status change and moves by other users or automation.
+
+Older token-only logins and `LOGIT_JIRA_TOKEN` use the following section in `~/.config/logit/config.toml`. Set scoped to true for a scoped API token.
+
+```toml
+[jira]
+site = "example.atlassian.net"
+email = "you@example.org"
+projects = ["PAY", "OPS"]
+scoped = false
+```
 
 ## Outlook setup
 

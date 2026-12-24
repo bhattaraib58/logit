@@ -1,6 +1,5 @@
 import os
 import keyring
-from getpass import getpass
 
 from .network import SourceError
 
@@ -34,10 +33,14 @@ def manage(action, source):
     else:
         vault("get", source)
         if source == "jira":
-            token = getpass("Jira API token: ")
+            from .sources.jira import login
         else:
             from .oauth import login
-            token = login(source)
+        try:
+            token = login() if source == "jira" else login(source)
+        except EOFError:
+            raise SourceError("Login requires an interactive terminal") from None
         if not token:
             raise SourceError("No token supplied")
         vault("set", source, token)
+        print(f"Saved {source} login in the system keyring.")

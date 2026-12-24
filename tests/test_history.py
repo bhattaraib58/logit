@@ -49,7 +49,7 @@ class History(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             command = ["logit", "standup", "-p", folder, "--format", "json"]
             partial = subprocess.run(command + ["--sources", "git,jira"], capture_output=True,
-                                     env={**os.environ, "HOME": folder})
+                                     env={**os.environ, "HOME": folder, "LOGIT_JIRA_TOKEN": "test"})
             self.assertEqual(partial.returncode, 3)
             self.assertEqual(json.loads(partial.stdout)["complete"], {"git": True, "jira": False})
             for options in [["-d", "-1"], ["--date", "2025-10-10", "-d", "1"]]:
