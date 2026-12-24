@@ -44,3 +44,13 @@ class History(unittest.TestCase):
             self.assertFalse(report("--date", day, "--email", "other@example.org")[day])
             for n in [0, 1, 10]:
                 self.assertEqual(len(report("-d", str(n))), max(n, 1))
+
+    def test_partial_report_and_invalid_range(self):
+        with tempfile.TemporaryDirectory() as folder:
+            command = ["logit", "standup", "-p", folder, "--format", "json"]
+            partial = subprocess.run(command + ["--sources", "git,jira"], capture_output=True,
+                                     env={**os.environ, "HOME": folder})
+            self.assertEqual(partial.returncode, 3)
+            self.assertEqual(json.loads(partial.stdout)["complete"], {"git": True, "jira": False})
+            for options in [["-d", "-1"], ["--date", "2025-10-10", "-d", "1"]]:
+                self.assertEqual(subprocess.run(command + options, capture_output=True).returncode, 2)

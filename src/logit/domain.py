@@ -35,6 +35,7 @@ class Activity:
     end: datetime | None = None
     uid: str = ""
     private: bool = False
+    link: str = ""
 
 
 @dataclass

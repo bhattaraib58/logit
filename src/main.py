@@ -9,11 +9,17 @@ __version__ = '0.0.1'
 import argparse
 from pathlib import Path
 
+import sys
+
+if __name__ == "__main__" and sys.argv[1:2] in (["standup"], ["auth"]):
+    from logit.cli import main
+
+    raise SystemExit(main())
+
 from conf import settings
 from constants import commands
 
 from conf.actualizer import set_config
-from standup.standup import git_standup
 from wfh.wfh_report import wfh_report
 from wfh.wfh_request import wfh_request
 from wfh.wfh_response import wfh_response
@@ -31,8 +37,6 @@ if __name__ == "__main__":
 
     if args.task == commands.SET_CONFIG:
         set_config()
-    elif args.task == commands.STANDUP:
-        git_standup(args.path, args.days)
     elif args.task in commands.WFH:
         if args.task == commands.WFH_REQUEST:
             wfh_request(args.path, args.days)

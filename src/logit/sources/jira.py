@@ -39,7 +39,7 @@ def collect(window, config):
                         if (item.get("fieldId") or item.get("field")) == "status":
                             title = f"{item['fromString']} → {item['toString']}"
                             yield Activity("jira", f"{key}/{change['id']}", at, title,
-                                           issue["fields"]["summary"], key)
+                                           issue["fields"]["summary"], key, link=f"https://{site}/browse/{key}")
                 offset += len(history["values"])
                 if history.get("isLast") or offset >= history["total"]:
                     break
