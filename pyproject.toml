@@ -1,6 +1,17 @@
-[tool.autopep8]
-max_line_length = 120
-ignore = "E501,W6"  # or ["E501", "W6"]
-in-place = true
-recursive = true
-aggressive = 3
+[project]
+name = "logit"
+version = "0.2.0"
+description = "Build daily standups from work activity"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+logit = "logit.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["logit*"]
