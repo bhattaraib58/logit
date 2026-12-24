@@ -1,42 +1,71 @@
-<div align="center">
+# Logit
 
-# LOGIT
+Build a daily standup from local Git history with optional read-only Jira Cloud, Google Calendar and Outlook activity.
 
-</div>
+## Setup
 
-logit (as in log-it, log the task) is a python script which allows you to view your task performed for the day in form of standup.
+Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). From the repository root run
 
-For Leapfrog users, this script helps you to automatically apply your Work From Home (WFH) Request and WFH Response after the WFH request is accepted.
-
-For Leapfrog Supervisor Users, this tool allows you to Accept/Reject pending Leave Request or WFH Request/Response.
-
-## Install
-
-You can install `logit` using one of the options listed below
-
-| Source | Command                                                                                                                                           |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| curl   | `sudo curl -L https://github.com/bhattaraib58/logit/releases/download/v1.0.0/logit -o /usr/local/bin/logit && sudo chmod +x /usr/local/bin/logit` |
-| manual | [Clone And Run](#Setup)                                                                                                                           |
-
-## Usage
-
-**1. Help on Commands**
-
-```bash
-logit -h / --help
+```sh
+uv sync --locked
+uv run logit standup
+uv run logit standup -p ~/projects -d 10
+uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format markdown
+uv run logit standup --format json
 ```
 
-**2. Standup**
+uv manages Python 3.13 and the project environment. To install the command outside this checkout, run `uv tool install .` and use `logit standup -p ~/projects`.
 
-Remember the time when giving your standup to Team, you can't recall what you did last day/s. This tool gives you report on your work progress.
+- **History** includes exactly N calendar dates ending today. The old CLI added today to N previous days. Both 0 and 1 now mean today. Use `--date YYYY-MM-DD` instead of `-d` for one historical day.
+- **Git** uses the enclosing repository or scans non-hidden directories up to three levels down. It reads local refs, skips merges and uses committer timestamps with each repository's configured author name. Pass `--email work@example.org --email other@example.org` to select exact author emails instead.
+- **Time** defaults to the system time zone on macOS and Linux. Pass an IANA name with `--tz` to override.
+- **Output** supports text, Markdown and JSON. Exit codes are 0 for success, 1 for collection failure, 2 for invalid arguments and 3 for partial reports. Check stderr or JSON's complete map before sharing.
 
-Standup is created using the log made in git projects in directory. It looks at the log made for the specific date and creates a standup.
+## Connected sources
 
-```bash
-logit standup [-p/--path <Path to your Project Folder> Optional, by default current directory path is used ]
-              [-d/--days <Since Days Ago> Optional, by default only current day ]
+Git works without credentials. For saved accounts, install the optional [keyring](https://keyring.readthedocs.io/) dependency alongside Logit with `uv tool install --with keyring .` on a machine with an OS credential store. In a checkout use `uv run --with keyring logit` in place of `logit` for every saved-account command.
+
+Create `~/.config/logit/config.toml` with just the sections you use. Both calendars default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
+
+```toml
+[jira]
+site = "example.atlassian.net"
+email = "you@example.org"
+projects = ["PAY", "OPS"]
+
+[google]
+calendars = ["primary"]
+hide_titles = false
+
+[outlook]
+calendars = ["primary"]
+hide_titles = true
 ```
+
+1. **Jira Cloud** uses your email and a [personal API token for site-based basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/). Enter the token at the login prompt. Logit searches projects for status changes and reads history to identify your own moves. It links commit subjects containing matching keys like PAY-42. Large projects and older dates may require many requests.
+2. **Google** requires a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with Calendar API enabled. Set LOGIT_GOOGLE_CLIENT_ID and LOGIT_GOOGLE_CLIENT_SECRET in your environment for login and refresh. Grant calendar.events.readonly.
+3. **Outlook** requires a [Microsoft public desktop application](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) with a localhost redirect URI (http://localhost), delegated Calendars.ReadBasic and offline_access. Set LOGIT_OUTLOOK_CLIENT_ID for login and refresh. Use an app registration compatible with the common endpoint.
+
+```sh
+logit auth login jira
+logit auth login google
+logit auth login outlook
+logit auth status jira
+logit standup --sources git,jira,google,outlook -d 10 --format markdown
+logit auth logout jira
+```
+
+Status checks local storage only. Logout removes the saved credential locally. For one-off use without keyring, supply LOGIT_JIRA_TOKEN (API token), LOGIT_GOOGLE_TOKEN or LOGIT_OUTLOOK_TOKEN (short-lived access tokens) through your environment. These override stored credentials. Keep secrets out of project files.
+
+Meetings show scheduled time only. Declined, cancelled and all-day events are skipped. Private events display as Busy. Review output before sharing, particularly JSON which includes identifiers.
+
+## Development
+
+Run `uv run python -m unittest discover -s tests -v`. The suite uses temporary Git repositories and simulated API responses. See [the roadmap](plan.md) and [contributing guide](CONTRIBUTING.md).
+
+## Legacy WFH commands
+
+The existing Vyaguta scripts and requirements.txt remain separate from the new standup package. Their APIs are pending updates. The following is historical usage for the legacy installation only.
 
 **3. Set Config**
 
@@ -70,63 +99,9 @@ Are your overwhelmed by the number of Request/Report from Team Member. This comm
 Send your WFH Response to your Team's WFH Request/Report from command line. No Need to jump between Browser tabs.
 
 ```bash
-logit wfh-report  [-a/--all <Accept All Request/Response> Optional, Trust to your team member/s (as you should have), save a lot of time++ ]
+logit wfh-response  [-a/--all <Accept All Request/Response> Optional, Trust to your team member/s (as you should have), save a lot of time++ ]
 ```
-
-## Setup
-
-#### Clone the repository
-
-```bash
-# Clone with SSH
-$ git clone git@github.com:bhattaraib58/logit.git
-
-# Or with HTTPS
-$ git clone https://github.com/bhattaraib58/logit.git
-```
-
-#### File structure
-
-```
-src/
-├── conf/      => Application wide Configuration
-├── constants/ => constant data
-├── git/       => git related script
-├── standup/   => Script to get work done
-├── util/      => helper functions
-├── wfh/       => Work From Home(WFH) apply, approve, reject scripts
-└── main       => main module
-```
-
-#### For Development
-
-This Project was created using Python 3.8.5. Make sure you have the right version installed.
-
-#### Distribution
-
-Distribution Package is created using pyinstaller.
-Install package if not installed.
-
-```bash
-$ pip3 install pyinstaller
-```
-
-Create the distribution one file script, which will be created in dist directory under file name logit.
-
-```bash
-$  pyinstaller --onefile src/main.py --name logit
-```
-
-Add the script to your system
-
-```bash
-$  sudo cp dist/logit /usr/local/bin/logit && sudo chmod +x /usr/local/bin/logit
-```
-
-## Contributing
-
-Read our [CONTRIBUTING GUIDE](CONTRIBUTING.md) to learn about our development process, how to propose bugs and improvements.
 
 ## License
 
-Licensed under [GPL-3.0 License](LICENSE).
+[GPL-3.0](LICENSE)
