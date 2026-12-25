@@ -70,3 +70,30 @@ class Setup(unittest.TestCase):
         assert settings.providers["github"]["repositories"] == ["org/repo"]
         config.save(settings)
         assert config.load() == settings
+
+
+def test_profile_separation(tmp_path, capsys):
+    with patch("logit.auth.credentials.keyring.get_password", return_value=None) as read:
+        assert main(["--profile", "personal", "auth", "status", "jira"]) == 0
+        read.assert_called_once_with("logit.standup.personal", "jira")
+    assert main(["--profile", "personal", "add", "Personal event"]) == 0
+    capsys.readouterr()
+    for profile in ([], ["--profile=work"], ["--profile", "personal"]):
+        assert main([*profile, "--sources", "local", "--format", "text"]) == 0
+        assert ("Personal event" in capsys.readouterr().out) == ("personal" in profile)
+    assert config.location() == tmp_path / "config.toml"
+
+
+def test_checklist_and_profile_config(monkeypatch, tmp_path):
+    from logit.cli import interactive
+    monkeypatch.setattr(interactive, "enabled", lambda: True)
+    keys = iter(["down", " ", "\r", "down", "\r"])
+    monkeypatch.setattr(interactive, "key", lambda: next(keys))
+    assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
+    assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
+    with patch.object(interactive, "checklist", side_effect=[("mon",), ("git",)]), \
+            patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]), \
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]):
+        assert main(["--profile", "work", "config", "--edit"]) == 0
+    assert (tmp_path / "profiles/work.toml").is_file()
+    assert not config.location().exists()

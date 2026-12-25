@@ -3,13 +3,14 @@ from getpass import getpass
 
 import keyring
 
+from logit import profiles
 from logit.network import SourceError
 from logit.storage import snapshots
 
 
 def vault(action, source, value=None):
     try:
-        service = "logit.standup"
+        service = "logit.standup" + ("." + profiles.name() if profiles.name() else "")
         if action == "set":
             keyring.set_password(service, source, value)
         elif action == "delete":

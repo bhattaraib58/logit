@@ -1,11 +1,12 @@
 import argparse
+import re
 import sqlite3
 import sys
 from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from logit import config
+from logit import config, profiles
 from logit.auth.credentials import manage
 from logit.cli import local, setup
 from logit.cli.standup import run_report
@@ -20,13 +21,15 @@ def make_parser():
         description="Show today’s activity, or choose a report below.",
         epilog="Examples: logit last 10 · logit last friday · logit 2026-12-24 · logit standup --copy",
     )
+    parser.add_argument("--profile", metavar="NAME", help="Use separate preferences, saved accounts and history")
     commands = parser.add_subparsers(required=True, dest="command")
     local.register(commands)
     auth_parser = commands.add_parser("auth", help="Manage saved credentials")
     auth_parser.add_argument("action", choices=["login", "logout", "status"])
     auth_parser.add_argument("source", choices=registry.CONNECTED)
     commands.add_parser("setup", help="Set preferences and connect accounts")
-    commands.add_parser("config", help="Show preferences without secrets")
+    preferences = commands.add_parser("config", help="Show or change preferences")
+    preferences.add_argument("--edit", action="store_true", help="Run the settings wizard")
     doctor_parser = commands.add_parser("doctor", help="Check Git and connected accounts")
     doctor_parser.add_argument("--offline", action="store_true", help="Skip remote checks")
     doctor_parser.add_argument("--sources", help="Limit diagnostics to selected sources")
@@ -73,7 +76,20 @@ def make_parser():
 
 def main(argv=None):
     parser = make_parser()
-    args = parser.parse_args(dates.normalize(sys.argv[1:] if argv is None else argv))
+    raw = list(sys.argv[1:] if argv is None else argv)
+    prefix = 2 if raw[:1] == ["--profile"] else 1 if raw and raw[0].startswith("--profile=") else 0
+    args = parser.parse_args([*raw[:prefix], *dates.normalize(raw[prefix:])])
+    profile = args.profile if args.profile is not None else profiles.default()
+    if (profile or args.profile is not None) and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
+        parser.error("Use lowercase letters, digits, underscores or hyphens for the profile")
+    token = profiles.current.set(profile)
+    try:
+        return dispatch(parser, args)
+    finally:
+        profiles.current.reset(token)
+
+
+def dispatch(parser, args):
     if args.command == "auth":
         try:
             manage(args.action, args.source)
@@ -88,7 +104,7 @@ def main(argv=None):
         settings = config.load()
         if args.command in local.COMMANDS:
             return local.handle(args, settings)
-        if args.command == "setup":
+        if args.command == "setup" or (args.command == "config" and args.edit):
             return setup.wizard(settings)
         if args.command == "config":
             setup.describe(settings)

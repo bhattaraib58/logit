@@ -20,14 +20,23 @@ def key():
         if value in ("\x00", "\xe0"):
             return {"H": "up", "P": "down"}.get(msvcrt.getwch(), "")
         return value.lower()
+    import select
     import termios
     import tty
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
     try:
-        tty.setcbreak(fd)
+        tty.setcbreak(fd, termios.TCSANOW)
         value = os.read(fd, 1)
-        return {b"A": "up", b"B": "down"}.get(value, value.decode(errors="ignore").lower())
+        if value == b"\x1b":
+            sequence = b""
+            while len(sequence) < 2 and select.select([fd], [], [], 0.08)[0]:
+                byte = os.read(fd, 1)
+                if not byte:
+                    break
+                sequence += byte
+            return {b"[A": "up", b"[B": "down"}.get(sequence, "escape")
+        return value.decode(errors="ignore").lower()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
@@ -51,3 +60,31 @@ def actions(report, compact):
                 console.print("Copied to clipboard", style="green")
         except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             console.print(f"Export failed — {exc}", style="red")
+
+
+def checklist(title, choices, selected, *, single=False, optional=False):
+    from rich.live import Live
+
+    selected = set(selected)
+    cursor = 0
+    with Live(auto_refresh=False, transient=True) as live:
+        while True:
+            view = Text(title + "\n", style="bold cyan")
+            for i, (value, label) in enumerate(choices.items()):
+                mark = "✓" if value in selected else " "
+                prefix = "❯ " if i == cursor else "  "
+                view.append(f"{prefix}[{mark}] {label}\n", style="bold green" if i == cursor else "white")
+            view.append("↑/↓ Move   Space Select   Enter Confirm   q Cancel", style="dim")
+            live.update(view, refresh=True)
+            pressed = key()
+            values = list(choices)
+            if pressed in ("q", "\x04", "\x03", ""):
+                raise KeyboardInterrupt
+            if pressed in ("up", "k", "down", "j"):
+                cursor = (cursor + (1 if pressed in ("down", "j") else -1)) % len(values)
+            if single:
+                selected = {values[cursor]}
+            elif pressed == " ":
+                selected.symmetric_difference_update([values[cursor]])
+            if pressed in ("\r", "\n") and (selected or optional):
+                return tuple(value for value in choices if value in selected)

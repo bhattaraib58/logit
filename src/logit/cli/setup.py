@@ -4,6 +4,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
+from logit.cli import interactive
 from logit.auth.credentials import manage, vault
 from logit.config.settings import DAYS, Settings, add_repositories, location, save, timezone
 from logit.network import SourceError
@@ -24,6 +25,8 @@ def describe(settings):
 
 
 def choose(prompt, allowed, default):
+    if interactive.enabled():
+        return interactive.checklist(prompt, {v: v.title() for v in allowed}, default.split(","))
     while True:
         answer = Prompt.ask(prompt, default=default).lower()
         values = tuple(dict.fromkeys(v.strip() for v in answer.split(",")))
@@ -34,7 +37,7 @@ def choose(prompt, allowed, default):
 
 def wizard(settings):
     console = Console()
-    console.rule("Logit setup")
+    console.rule("Welcome to Logit")
     path = Path(Prompt.ask("Projects directory", default=str(settings.path.resolve()))).expanduser()
     if not path.is_dir():
         raise ValueError("Choose an existing directory")
@@ -52,17 +55,35 @@ def wizard(settings):
         return 0
     save(new)
     print("Preferences saved. Existing logins are unchanged.")
-    if Confirm.ask("Connect or update accounts now?", default=False):
+    if interactive.enabled():
+        labels = {"google": "Google Calendar", "outlook": "Outlook Calendar", "jira": "Jira",
+                  "github": "GitHub", "gitlab": "GitLab"}
+        choices = {k: v for k, v in labels.items() if not sources or k in sources}
+        accounts = interactive.checklist("Connect or update accounts (optional)", choices, (), optional=True) if choices else ()
+    else:
+        accounts = None
+    if accounts or (accounts is None and Confirm.ask("Connect or update accounts now?", default=False)):
         for source in registry.CONNECTED:
             if sources and source not in sources:
                 continue
-            if not Confirm.ask(f"Connect {source}?", default=False):
+            if accounts is not None and source not in accounts:
+                continue
+            if accounts is None and not Confirm.ask(f"Connect {source}?", default=False):
                 continue
             if source in ("github", "gitlab") and source not in settings.providers:
                 raw = Prompt.ask("Repositories (owner/project, comma-separated)")
                 projects = list(repositories({"repositories": [v.strip() for v in raw.split(",")]}))
                 add_repositories(source, projects)
-            if source == "outlook" and Confirm.ask("Use a published ICS feed?", default=True):
+            use_feed = False
+            if source == "outlook":
+                if interactive.enabled():
+                    methods = {"ics": "Calendar subscription (ICS)", "graph": "Microsoft OAuth"}
+                    use_feed = interactive.checklist("Connect Outlook", methods, ("ics",), single=True) == ("ics",)
+                else:
+                    use_feed = Confirm.ask("Use a published ICS feed?", default=True)
+                if not use_feed and ics.subscription():
+                    raise SourceError("Disable the existing Outlook subscription before selecting Microsoft OAuth")
+            if use_feed:
                 if ics.subscription(include_saved=False):
                     print("Using the existing Outlook feed from .env or the environment.")
                 else:

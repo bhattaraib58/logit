@@ -4,11 +4,13 @@ import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from logit import profiles
 from logit.storage.migrations import MIGRATIONS
 
 
 def location():
-    return Path(os.getenv("LOGIT_DATABASE", "~/.local/share/logit/logit.db")).expanduser()
+    path = Path(os.getenv("LOGIT_DATABASE", "~/.local/share/logit/logit.db")).expanduser()
+    return path.parent / "profiles" / profiles.name() / path.name if profiles.name() else path
 
 
 @contextmanager

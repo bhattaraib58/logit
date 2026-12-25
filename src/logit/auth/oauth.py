@@ -67,6 +67,8 @@ def oauth_config(source):
         return authorize, endpoint, scope, client(source)
 
     path = project_root() / "outlook-credentials.json"
+    if not path.exists():
+        path = Path.home() / ".config/logit/outlook-credentials.json"
     client_id = os.getenv("LOGIT_OUTLOOK_CLIENT_ID")
     tenant = os.getenv("LOGIT_OUTLOOK_TENANT_ID")
     try:
