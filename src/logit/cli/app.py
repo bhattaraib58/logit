@@ -140,7 +140,7 @@ def dispatch(parser, args):
                 settings = replace(settings, persistence=args.persistence)
             config.save(settings)
         cutoff = None
-        if settings.retention_days:
+        if settings.retention_days and args.command != "doctor":
             from logit.storage import snapshots
             today = datetime.now(config.timezone(settings.zone)).date()
             cutoff = today - timedelta(days=settings.retention_days - 1)

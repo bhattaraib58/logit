@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -14,9 +15,7 @@ class JiraProvider(AccountProvider):
     def activities(self, window, options):
         return collect(window, options)
 
-
     async def health_check(self):
-        import asyncio
         status = await super().health_check()
         if not status.ok:
             return status

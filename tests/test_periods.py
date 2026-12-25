@@ -43,3 +43,20 @@ def test_profile_email_scope_and_doctor(capsys):
     paths.database().write_bytes(b"corrupted" * 20)
     assert main(["doctor", "--offline", "--sources", "git"]) == 1
     assert "! Database" in capsys.readouterr().out
+
+
+def test_doctor_connected_counts_and_failed_auth(monkeypatch, capsys):
+    from logit.network import SourceError
+
+    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "env")
+    monkeypatch.setenv("LOGIT_JIRA_TOKEN", "example")
+    monkeypatch.setenv("LOGIT_GITHUB_TOKEN", "example")
+    monkeypatch.setenv("OUTLOOK_ICS_URL", "https://outlook.live.com/hidden")
+    paths.config().write_text('[jira]\nprojects = ["A","B","C"]\n[github]\nrepositories=["team/repo"]')
+    with patch("logit.providers.jira.provider.collect", return_value=[]), \
+            patch("logit.providers.outlook.provider.ics.download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"), \
+            patch("logit.providers.github.provider.collect", side_effect=SourceError("HTTP 401. Authentication expired")):
+        assert main(["doctor", "--sources", "jira,github,outlook"]) == 1
+    text = capsys.readouterr().out
+    assert "3 configured projects" in text and "ICS subscription active" in text
+    assert "Authentication expired" in text and "hidden" not in text

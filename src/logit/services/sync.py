@@ -1,5 +1,6 @@
 """Bounded concurrency with stable ordering and source-local failures."""
 import asyncio
+import sqlite3
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
@@ -16,6 +17,8 @@ async def discover(query, requested=None):
                 ready.append(name)
         except SourceError as exc:
             warnings[name] = str(exc)
+        except sqlite3.Error:
+            warnings[name] = "Cannot read local database"
         except (OSError, UnicodeError):
             warnings[name] = "Cannot read local settings"
     return ready, warnings

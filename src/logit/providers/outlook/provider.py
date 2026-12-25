@@ -1,3 +1,4 @@
+import asyncio
 from urllib.parse import quote, urlsplit
 
 from logit.domain import HealthStatus
@@ -14,7 +15,6 @@ class OutlookProvider(AccountProvider):
         return bool(ics.subscription()) or super().configured()
 
     async def health_check(self):
-        import asyncio
         feed = await asyncio.to_thread(ics.subscription)
         status = await super().health_check()
         return HealthStatus(True, "ICS subscription active") if feed and status.ok else status
