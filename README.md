@@ -4,7 +4,26 @@ Group Git commits, Jira transitions, pull requests, reviews, meetings and local 
 
 ## Setup
 
-Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). From the repository root run
+Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). Once this revision is available on the default branch, install directly from GitHub without a checkout.
+
+```sh
+uv tool install git+https://github.com/bhattaraib58/logit.git
+logit setup
+logit
+```
+
+The Python distribution is named `logit-standup`. The command is `logit`. Avoid `uv tool install logit` because [that PyPI project](https://pypi.org/project/logit/) belongs to a different application. The registry command `uv tool install logit-standup` requires a release to PyPI first.
+
+When the Homebrew formula is available on the remote, add the repository as a tap once.
+
+```sh
+brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
+brew install logit
+logit setup
+logit
+```
+
+If another tap supplies a command of the same name, use `brew install bhattaraib58/logit/logit`. Choose one installation method. For development, run these commands from the repository root.
 
 ```sh
 uv tool install --editable .
@@ -25,6 +44,9 @@ For development, `uv sync --locked` installs the project environment. All comman
 | `logit yesterday` | Previous calendar day |
 | `logit standup` | Previous working day and today, skipping intervening days |
 | `logit week` | Work grouped across Monday through today |
+| `logit month` | Work grouped from the first of this month through today |
+| `logit report --from 2026-12-01 --to 2026-12-25` | Summary including both endpoints in the report time zone |
+| `logit ui` | Browse the last ten days interactively |
 | `logit week --details` | Daily timeline for this week |
 | `logit last 10` | Ten calendar days including today |
 | `logit "last friday"` | Most recent Friday strictly before today. Quotes are optional. |
@@ -45,6 +67,14 @@ uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
 ```
 
 `--edit` opens a temporary report in VISUAL, EDITOR or vi. Save and close the editor to print the result. `--copy` copies Markdown by default, or plain text with `--format text`. It uses pbcopy, wl-copy, xclip or clip.exe. Review the report before sharing. Editing does not change source data.
+
+## Reports and interactive timeline
+
+Week, month and custom reports group work across the period. Use `--details` to review individual dates and times, `--show-empty` to include gaps and `--format json` for the full daily data. For example, `logit report --from 2026-12-01 --to 2026-12-25 --format markdown > december.md` writes a retrospective. Scheduled meeting duration is not a measure of hours worked.
+
+`logit ui -d 30` loads thirty dates once. Use left/right to change dates, up/down to move, Enter to expand or collapse a group, **s** to cycle through sources, and **q** to quit. Use `--offline` with synced data or `--sources git,jira` to restrict collection. A terminal is required.
+
+Rich is built in. If Textual is installed alongside Logit the viewer uses it automatically. Use `logit ui --rich` to force Rich. To try Textual in a checkout without changing the project dependencies, run `uv run --with "textual>=1" logit ui`. For a tool install, include `--with "textual>=1"` in the uv installation command.
 
 ## Standup summaries
 
@@ -143,10 +173,13 @@ Use the arrow keys and Space to select workdays and integrations in setup. Press
 
 ```sh
 logit --profile work setup
+logit --profile work config --email me@company.example --email alias@company.example
 logit --profile work sync
 logit --profile work standup
 logit --profile personal setup
 ```
+
+Choose the projects directory in each profile's setup. Saved Git email filters apply to reports, cache scopes, diagnostics and sync. A command-line `--email` overrides the saved list. Use `logit --profile work config --email ""` to restore repository defaults.
 
 Put `--profile NAME` before the command or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate saved credentials and databases in `~/.config/logit/data/profiles/`. Only the unnamed profile reads the project Outlook .env file, unless environment-only mode is selected. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
 
@@ -187,7 +220,7 @@ SQLite stores notes, plans, blockers, links and synced history in plain text in 
 
 - `uv run logit setup` prompts for a projects directory, time zone, working days, sources and display density. Confirm to save. You can then connect accounts or skip that step to keep your logins. Choose the parent of your repositories to scan multiple projects.
 - `uv run logit config` displays preferences and the configuration path without printing tokens. Setup manages a marked block in `~/.config/logit/config.toml` and preserves provider sections. Set `LOGIT_CONFIG` for an alternate file. Command flags override saved defaults.
-- `uv run logit doctor` checks Git discovery and requests today's activity from configured accounts. It reports counts and errors without displaying event titles. Use `--offline` for local checks only or `--sources jira` to diagnose a specific integration.
+- `uv run logit doctor` checks Git discovery and requests today's activity from configured accounts. It reports configured Jira project counts, Outlook subscription health, credential errors, database integrity and the age of the most recent matching sync without displaying event titles. Use `--offline` for local checks only or `--sources jira` to diagnose a specific integration.
 - Sources fetch concurrently with up to four workers. A failing source reports an error while the others finish. Reports retain the selected source order for diagnostics.
 
 - **Git** uses the enclosing repository or scans non-hidden directories up to three levels down. It reads local refs, skips merges and uses committer timestamps with each repository's configured author name. Pass `--email work@example.org --email other@example.org` to select exact author emails instead.
@@ -320,7 +353,7 @@ repositories = ["owner/repo"]
 repositories = ["group/project", "group/subgroup/another-project"]
 ```
 
-Use a read-only token that can read your account and the specified projects. For GitHub, grant read access to pull requests in the selected repositories. For GitLab.com use a token with read API access. Run only the login commands for services you use, paste tokens at the hidden prompts, then check access.
+Use a read-only token that can read your account and the specified projects. For GitHub, grant read access to pull requests and issues in the selected repositories. For GitLab.com use a token with read API access. Run only the login commands for services you use, paste tokens at the hidden prompts, then check access.
 
 ```sh
 uv run logit auth login github
@@ -330,7 +363,13 @@ uv run logit doctor --sources gitlab
 uv run logit last 10 --sources git,github,gitlab
 ```
 
-The environment alternatives are `LOGIT_GITHUB_TOKEN` and `LOGIT_GITLAB_TOKEN`. The readers query GitHub.com and GitLab.com only. GitHub includes your [opened pull requests](https://docs.github.com/en/rest/pulls/pulls) and [submitted reviews](https://docs.github.com/en/rest/pulls/reviews). GitLab includes your [opened merge requests](https://docs.gitlab.com/api/merge_requests/) and [diff comments](https://docs.gitlab.com/api/notes/). Both providers include merges of requests you authored, even when opened before the report window. General discussion and approval history are outside the GitLab reader's coverage. Large projects may require many requests.
+The environment alternatives are `LOGIT_GITHUB_TOKEN` and `LOGIT_GITLAB_TOKEN`. The readers query GitHub.com and GitLab.com only. Both integrations include your opened requests, merges of your requests and merges you performed on other authors’ requests when the API identifies you as the merger. A merge can appear even if the request predates the window.
+
+- GitHub captures [submitted reviews](https://docs.github.com/en/rest/pulls/reviews), including changes requested, and [inline review comments](https://docs.github.com/en/rest/pulls/comments).
+- GitLab reads [merge request notes](https://docs.gitlab.com/api/notes/), including discussion and diff comments. Approval, withdrawal and requested-change events depend on recognizable system notes. Actions missing from the notes feed or using unfamiliar wording may be absent.
+- Both capture issues you opened and closures you performed, including issues subsequently reopened. Attribution uses [GitHub issue events](https://docs.github.com/en/rest/issues/events) and [GitLab state events](https://docs.gitlab.com/api/resource_state_events/). Review and comment activity stores the event label and parent title, excluding comment bodies.
+
+Large projects can require many requests. Set `issues = false` under either code host to skip issue history if permissions or rate limits are restrictive. Refresh older saved activity with `logit sync --source github,gitlab --full -d 30` after upgrading, selecting only configured providers.
 
 ## Verify the combined report
 
