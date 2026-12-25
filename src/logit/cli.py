@@ -118,7 +118,7 @@ def run_report(parser, args, settings):
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
-    report = build(window, results)
+    report = build(window, results, settings.providers.get("associations"))
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
     if not display(args, settings, report, selected):

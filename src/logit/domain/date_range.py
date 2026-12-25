@@ -1,10 +1,10 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 
 @dataclass(frozen=True)
-class Window:
+class DateRange:
     first: date
     last: date
     zone: ZoneInfo
@@ -22,23 +22,3 @@ class Window:
     @property
     def end(self):
         return datetime.combine(self.last + timedelta(days=1), time.min, self.zone).astimezone(UTC)
-
-
-@dataclass(frozen=True)
-class Activity:
-    source: str
-    id: str
-    at: datetime
-    title: str
-    project: str = ""
-    ticket: str = ""
-    end: datetime | None = None
-    uid: str = ""
-    private: bool = False
-    link: str = ""
-
-
-@dataclass
-class Result:
-    items: list[Activity] = field(default_factory=list)
-    errors: list[str] = field(default_factory=list)

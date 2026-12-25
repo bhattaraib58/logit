@@ -5,7 +5,9 @@ from dataclasses import asdict
 from datetime import UTC, datetime, time, timedelta
 
 
-def build(window, results):
+from .services.correlation import correlate
+
+def build(window, results, associations=None):
     days = {}
     for offset in range((window.last - window.first).days + 1):
         days[str(window.first + timedelta(days=offset))] = []
@@ -17,13 +19,14 @@ def build(window, results):
             if identity not in meetings or item.private:
                 meetings[identity] = item
     items = [item for item in items if not item.end] + list(meetings.values())
-    tickets = {item.ticket: item.project for item in items if item.ticket}
+    groups = {a: work for work in correlate(items, associations) for a in work.activities}
     for item in sorted(items, key=lambda x: (x.at, x.source, x.id)):
+        work = groups[item]
         row = asdict(item)
-        keys = re.findall(r"\b[A-Z][A-Z0-9_]*-\d+\b", item.title) if item.source == "git" else []
-        row["related"] = list(dict.fromkeys(k for k in keys if k in tickets))
-        key = item.ticket or next(iter(row["related"]), "")
-        row["group"] = f"{key} · {tickets[key]}" if key else item.project
+        row["work_item"] = work.key
+        row["related"] = [work.key, *work.related] if work.key else []
+        row["group"] = work.title
+        row["link"] = row["link"] or work.link
         row["at"] = item.at.astimezone(window.zone).isoformat()
         if item.end:
             cursor = max(window.start, item.at)

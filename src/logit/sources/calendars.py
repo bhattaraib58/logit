@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from urllib.parse import quote, urlsplit
 
-from ..domain import Activity
+from ..domain import Activity, ActivityType
 from ..network import SourceError, request
 from ..oauth import access
 
@@ -79,4 +79,4 @@ def meetings(window, source, config, calendar, entries):
         if tentative:
             label += " (tentative)"
         yield Activity(source, f"{calendar}/{native}", at, label, "Scheduled meetings",
-                       end=until, uid=uid or "", private=private)
+                       end=until, uid=uid or "", private=private, kind=ActivityType.MEETING)

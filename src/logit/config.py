@@ -45,6 +45,9 @@ class Settings:
 def load():
     path = location()
     data = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    links = data.get("associations", {})
+    if not isinstance(links, dict) or not all(isinstance(v, str) and v.strip() for v in links.values()):
+        raise ValueError("Associations must map source:id strings to work item keys")
     defaults = data.pop("defaults", {})
     if not isinstance(defaults, dict):
         raise ValueError("Expected a [defaults] table")

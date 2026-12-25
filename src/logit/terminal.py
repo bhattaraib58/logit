@@ -55,7 +55,7 @@ def show(report, compact=False, console=None):
                 if row["end"]:
                     stamp += "–" + row["end"][11:16]
                 body = Text()
-                if row["related"]:
+                if row["related"] and row["source"] == "git":
                     body.append(clean(row["project"]) + " · ", style="dim")
                 body.append(clean(row["title"]), style="yellow" if row["ticket"] else "")
                 table.add_row("    " + stamp, body)

@@ -1,7 +1,7 @@
 import subprocess
 from datetime import UTC, datetime
 
-from ..domain import Activity, Result
+from ..domain import Activity, ActivityType, Result
 
 
 def git(path, *args):
@@ -40,15 +40,30 @@ def collect(window, path, aliases):
             if not author and not aliases:
                 result.errors.append(f"{repo}: configure git user.name or pass --email")
                 continue
-            raw = git(repo, "log", "--exclude=refs/stash", "--all", "--no-merges",
+            raw = git(repo, "log", "--exclude=refs/stash", "--all", "--topo-order", "--decorate=full",
                       f"--since-as-filter=@{int(window.start.timestamp())}",
-                      f"--until=@{int(window.end.timestamp())}",
-                      "-z", "--format=%H%x00%ct%x00%an%x00%ae%x00%s")
-            for sha, timestamp, name, email, subject in zip(*[iter(raw.split("\0"))] * 5):
+                      "-z", "--format=%H%x00%ct%x00%an%x00%ae%x00%P%x00%D%x00%s")
+            # Propagate branch labels toward older commits. At shared ancestry
+            # multiple labels are ambiguous and must not imply ticket ownership.
+            labels = {}
+            for sha, timestamp, name, email, parents, refs, subject in zip(*[iter(raw.split("\0"))] * 7):
+                heads = labels.pop(sha, set())
+                for ref in refs.split(", "):
+                    ref = ref.removeprefix("HEAD -> ")
+                    if ref.startswith("refs/heads/"):
+                        heads.add(ref.removeprefix("refs/heads/"))
+                    elif ref.startswith("refs/remotes/"):
+                        heads.add(ref.split("/", 3)[-1])
+                for parent in parents.split():
+                    labels.setdefault(parent, set()).update(heads)
+                if " " in parents:
+                    continue
+                branch = next(iter(heads)) if len(heads) == 1 else ""
                 at = datetime.fromtimestamp(int(timestamp), UTC)
                 mine = email.casefold() in aliases if aliases else name == author
                 if mine and window.start <= at < window.end:
-                    result.items.append(Activity("git", sha, at, subject, repo.name))
+                    result.items.append(Activity("git", sha, at, subject, repo.name,
+                                                 kind=ActivityType.COMMIT, branch=branch))
         except (OSError, subprocess.CalledProcessError):
             result.errors.append(f"Cannot read Git history in {repo}")
     return result

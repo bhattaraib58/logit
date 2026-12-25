@@ -6,7 +6,7 @@ from getpass import getpass
 from uuid import UUID
 
 from ..credentials import credential
-from ..domain import Activity
+from ..domain import Activity, ActivityType
 from ..network import SourceError, request
 
 
@@ -97,7 +97,8 @@ def collect(window, config):
                         if (item.get("fieldId") or item.get("field")) == "status":
                             title = f"{item['fromString']} → {item['toString']}"
                             yield Activity("jira", f"{key}/{change['id']}", at, title,
-                                           issue["fields"]["summary"], key, link=f"https://{site}/browse/{key}")
+                                           issue["fields"]["summary"], key, link=f"https://{site}/browse/{key}",
+                                           kind=ActivityType.TICKET_TRANSITION)
                 offset += len(history["values"])
                 if history.get("isLast") or offset >= history["total"]:
                     break
