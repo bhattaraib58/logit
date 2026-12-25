@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from getpass import getpass
 from uuid import UUID
 
-from ...auth.credentials import credential
-from ...domain import Activity, ActivityType
-from ...network import SourceError, request
+from logit.auth.credentials import credential
+from logit.domain import Activity, ActivityType
+from logit.network import SourceError, request
 
 
 def validate(site, projects):

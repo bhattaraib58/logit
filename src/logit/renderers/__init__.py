@@ -1,7 +1,3 @@
-from . import json, markdown, slack
+from logit.renderers.dispatch import render
 
-
-def render(report, fmt):
-    if fmt == "slack":
-        return slack.render(report)
-    return json.render(report) if fmt == "json" else markdown.render(report, fmt)
+__all__ = ["render"]

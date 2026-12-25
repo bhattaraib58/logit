@@ -1,6 +1,6 @@
 from urllib.parse import quote, urlsplit
 
-from ...network import SourceError
+from logit.network import SourceError
 
 
 def outlook_events(window, calendar, auth, request):

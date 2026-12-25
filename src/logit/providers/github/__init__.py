@@ -1,6 +1,6 @@
-from ...auth.credentials import credential
-from ...network import request
-from ..changes import activity, pages, repositories, timestamp
+from logit.auth.credentials import credential
+from logit.network import request
+from logit.providers.changes import activity, pages, repositories, timestamp
 
 
 def collect(window, config):

@@ -11,9 +11,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
-from ...auth.credentials import vault
-from ...network import session, SourceError
-from ...auth.oauth import project_root
+from logit.auth.credentials import vault
+from logit.network import session, SourceError
+from logit.auth.oauth import project_root
 
 
 def subscription(*, include_saved=True):

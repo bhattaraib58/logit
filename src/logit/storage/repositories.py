@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from ..domain import Activity, ActivityType
-from .database import connect, location
+from logit.domain import Activity, ActivityType
+from logit.storage.database import connect, location
 
 
 def add(kind, title, at, target=None):

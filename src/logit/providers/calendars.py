@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
-from .google import google_events
-from .outlook import outlook_events
+from logit.providers.google import google_events
+from logit.providers.outlook import outlook_events
 
-from ..domain import Activity, ActivityType
-from ..network import SourceError, request
-from ..auth.oauth import access
+from logit.domain import Activity, ActivityType
+from logit.network import SourceError, request
+from logit.auth.oauth import access
 
 
 def instant(value):
@@ -14,7 +14,7 @@ def instant(value):
 
 def collect(window, source, config):
     if source == "outlook":
-        from .outlook import ics
+        from logit.providers.outlook import ics
         url = ics.subscription()
         if url:
             yield from meetings(window, source, config, "ics", ics.parse(ics.download(url), window))

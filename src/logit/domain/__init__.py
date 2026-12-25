@@ -1,7 +1,7 @@
-from .activity import Activity, ActivityType
-from .date_range import DateRange
-from .report import HealthStatus, SyncResult
-from .work_item import WorkItem
+from logit.domain.activity import Activity, ActivityType
+from logit.domain.date_range import DateRange
+from logit.domain.report import HealthStatus, SyncResult
+from logit.domain.work_item import WorkItem
 
 Window = DateRange
 Result = SyncResult

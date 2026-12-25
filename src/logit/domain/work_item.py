@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .activity import Activity
+from logit.domain.activity import Activity
 
 
 @dataclass(frozen=True, slots=True)

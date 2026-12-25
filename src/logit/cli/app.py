@@ -5,12 +5,12 @@ from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from .. import config, providers
-from ..domain import dates
-from ..auth.credentials import manage
-from ..network import SourceError
-from . import local, setup
-from .standup import run_report
+from logit import config, providers
+from logit.domain import dates
+from logit.auth.credentials import manage
+from logit.network import SourceError
+from logit.cli import local, setup
+from logit.cli.standup import run_report
 
 
 def make_parser():
@@ -75,7 +75,7 @@ def main(argv=None):
             setup.describe(settings)
             return 0
         if args.command == "doctor":
-            from .doctor import check
+            from logit.cli.doctor import check
             return check(settings, args)
         return run_report(parser, args, settings)
     except sqlite3.Error as exc:

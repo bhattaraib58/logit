@@ -1,7 +1,7 @@
 import re
 from collections import defaultdict
 
-from ..services.summary import description
+from logit.services.summary import description
 
 
 def render(report, fmt):

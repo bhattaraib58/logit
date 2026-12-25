@@ -1,7 +1,7 @@
 """Calendar shortcuts resolve in the report's local time zone."""
 from datetime import date, timedelta
 
-from . import Window
+from logit.domain import Window
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 

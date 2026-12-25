@@ -2,7 +2,7 @@ import os
 from getpass import getpass
 import keyring
 
-from ..network import SourceError
+from logit.network import SourceError
 
 
 def vault(action, source, value=None):
@@ -27,7 +27,7 @@ def credential(source):
 
 def manage(action, source):
     if source == "outlook" and action in ("status", "logout"):
-        from ..providers.outlook.ics import subscription
+        from logit.providers.outlook.ics import subscription
         if subscription(include_saved=False):
             print("Outlook feed configured externally. Remove OUTLOOK_ICS_URL to disable it.")
         if vault("get", "outlook_ics"):
@@ -49,10 +49,10 @@ def manage(action, source):
             if source in ("github", "gitlab"):
                 token = getpass(f"{source} read-only token: ").strip()
             elif source == "jira":
-                from ..providers.jira import login
+                from logit.providers.jira import login
                 token = login()
             else:
-                from .oauth import login
+                from logit.auth.oauth import login
                 token = login(source)
         except EOFError:
             raise SourceError("Login requires an interactive terminal") from None

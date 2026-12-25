@@ -1,9 +1,9 @@
 """Bounded concurrency with stable ordering and source-local failures."""
 import asyncio
 
-from ..domain import HealthStatus, SyncResult
-from ..network import SourceError
-from ..providers import REGISTRY
+from logit.domain import HealthStatus, SyncResult
+from logit.network import SourceError
+from logit.providers import REGISTRY
 
 
 async def discover(query, requested=None):

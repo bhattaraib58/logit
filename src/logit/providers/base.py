@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from ..domain import DateRange, HealthStatus, SyncResult
+from logit.domain import DateRange, HealthStatus, SyncResult
 
 
 @dataclass(frozen=True)

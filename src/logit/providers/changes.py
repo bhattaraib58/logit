@@ -2,8 +2,8 @@
 import re
 from datetime import UTC, datetime
 
-from ..domain import Activity, ActivityType
-from ..network import SourceError
+from logit.domain import Activity, ActivityType
+from logit.network import SourceError
 
 
 def repositories(config):

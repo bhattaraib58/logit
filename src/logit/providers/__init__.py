@@ -4,13 +4,13 @@ from functools import partial
 from shutil import which
 from typing import Callable
 
-from ..auth.credentials import vault
-from ..domain import HealthStatus, SyncResult
-from ..storage import database, repositories
-from ..network import SourceError, session
-from . import calendars, git, github, gitlab, jira
-from .base import ActivityProvider, BlockingProvider, Query
-from .outlook import ics
+from logit.auth.credentials import vault
+from logit.domain import HealthStatus, SyncResult
+from logit.storage import database, repositories
+from logit.network import SourceError, session
+from logit.providers import calendars, git, github, gitlab, jira
+from logit.providers.base import ActivityProvider, BlockingProvider, Query
+from logit.providers.outlook import ics
 
 
 class Git(BlockingProvider):

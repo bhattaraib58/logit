@@ -4,11 +4,11 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from .. import providers
-from ..config.settings import DAYS, Settings, location, save, timezone
-from ..auth.credentials import manage, vault
-from ..network import SourceError
-from ..providers.outlook import ics
+from logit import providers
+from logit.config.settings import DAYS, Settings, location, save, timezone
+from logit.auth.credentials import manage, vault
+from logit.network import SourceError
+from logit.providers.outlook import ics
 
 
 def describe(settings):

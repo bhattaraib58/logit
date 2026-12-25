@@ -2,7 +2,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, time, timedelta
 
 
-from .correlation import correlate, references
+from logit.services.correlation import correlate, references
 
 
 def build(window, results, associations=None):

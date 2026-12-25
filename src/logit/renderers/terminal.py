@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from ..services.summary import description, statistics
+from logit.services.summary import description, statistics
 
 
 def clean(value):

@@ -1,7 +1,7 @@
 from collections import Counter
 from datetime import datetime
 
-from ..domain import ActivityType
+from logit.domain import ActivityType
 
 LABELS = {
     ActivityType.COMMIT: "Commit",

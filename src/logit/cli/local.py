@@ -1,8 +1,8 @@
 from datetime import date, datetime
 
-from ..config import timezone
-from ..domain import ActivityType
-from ..storage import repositories
+from logit.config import timezone
+from logit.domain import ActivityType
+from logit.storage import repositories
 
 
 def register(commands):

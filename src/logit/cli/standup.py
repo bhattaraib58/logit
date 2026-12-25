@@ -4,12 +4,12 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfoNotFoundError
 
-from .. import config, providers
-from ..domain import dates
-from ..renderers import render, terminal
-from ..services import sync
-from ..services.standup import build
-from ..storage.repositories import links
+from logit import config, providers
+from logit.domain import dates
+from logit.renderers import render, terminal
+from logit.services import sync
+from logit.services.standup import build
+from logit.storage.repositories import links
 
 
 def run_report(parser, args, settings):

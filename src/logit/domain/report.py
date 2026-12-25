@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from .activity import Activity
+from logit.domain.activity import Activity
 
 
 @dataclass

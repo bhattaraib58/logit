@@ -1,7 +1,7 @@
 """Return copyable mrkdwn. No message is sent."""
 from html import escape
 
-from ..services.summary import description
+from logit.services.summary import description
 
 
 def render(report):

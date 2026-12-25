@@ -3,9 +3,9 @@ from datetime import datetime
 
 from rich.console import Console
 
-from .. import providers, config
-from ..domain import DateRange
-from ..services import sync
+from logit import providers, config
+from logit.domain import DateRange
+from logit.services import sync
 
 
 def check(settings, args):

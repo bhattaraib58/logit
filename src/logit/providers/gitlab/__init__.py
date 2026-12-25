@@ -1,8 +1,8 @@
 from urllib.parse import quote
 
-from ...auth.credentials import credential
-from ...network import request
-from ..changes import activity, pages, repositories
+from logit.auth.credentials import credential
+from logit.network import request
+from logit.providers.changes import activity, pages, repositories
 
 
 def collect(window, config):

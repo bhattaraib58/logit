@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
-from ..domain import Activity, ActivityType, WorkItem
+from logit.domain import Activity, ActivityType, WorkItem
 
 TICKET = re.compile(r"(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9_]*-\d+)(?![A-Za-z0-9])")
 ISSUE = re.compile(r"(?<![\w/])([\w.-]+(?:/[\w.-]+)?)?#(\d+)\b")

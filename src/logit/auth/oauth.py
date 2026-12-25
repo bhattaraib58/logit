@@ -11,8 +11,8 @@ from pathlib import Path
 from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from .credentials import vault
-from ..network import SourceError, request
+from logit.auth.credentials import vault
+from logit.network import SourceError, request
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 PROVIDERS = {

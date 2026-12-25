@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from .migrations import MIGRATIONS
+from logit.storage.migrations import MIGRATIONS
 
 
 def location():
