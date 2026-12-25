@@ -14,6 +14,8 @@ uv run logit doctor
 uv run logit
 ```
 
+You can also run any command with `uv run python -m logit`, for example `uv run python -m logit standup -d 10`.
+
 uv manages Python 3.13 and the project environment. Setup is optional. Existing logins and calendar files continue to work. To install the command outside this checkout, run `uv tool install .` and omit `uv run` from the examples.
 
 ## Everyday commands
