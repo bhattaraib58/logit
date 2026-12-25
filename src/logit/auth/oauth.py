@@ -12,7 +12,7 @@ from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from logit import paths
-from logit.auth.credentials import vault
+from logit.auth.credentials import backend, vault
 from logit.network import SourceError, request
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
@@ -141,6 +141,8 @@ def access(source):
     token = os.getenv(f"LOGIT_{source.upper()}_TOKEN")
     if token:
         return token
+    if backend() == "env":
+        raise SourceError(f"Set LOGIT_{source.upper()}_TOKEN in your environment")
     _, endpoint, _, fields = oauth_config(source)
     refresh = vault("get", source)
     if not refresh:

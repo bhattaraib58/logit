@@ -66,7 +66,7 @@ def checklist(title, choices, selected, *, single=False, optional=False):
     from rich.live import Live
 
     selected = set(selected)
-    cursor = 0
+    cursor = next((i for i, v in enumerate(choices) if single and v in selected), 0)
     with Live(auto_refresh=False, transient=True) as live:
         while True:
             view = Text(title + "\n", style="bold cyan")

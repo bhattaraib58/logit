@@ -1,3 +1,4 @@
+import os
 from dataclasses import replace
 from getpass import getpass
 from pathlib import Path
@@ -5,9 +6,11 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
+from logit import paths
 from logit.cli import interactive
+from logit.auth import credentials
 from logit.auth.credentials import manage, vault
-from logit.config.settings import DAYS, add_repositories, location, save, timezone
+from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
 from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.outlook import ics
@@ -18,6 +21,8 @@ from logit.storage import snapshots
 def describe(settings):
     console = Console(markup=False, highlight=False)
     console.print(f"Settings   {location()}")
+    console.print(f"Database   {paths.database()}")
+    console.print(f"Auth       {credentials.backend()} · {credentials.storage_label()}")
     console.print(f"Projects   {settings.path.resolve()}")
     console.print(f"Time zone  {settings.zone}")
     console.print(f"Workdays   {', '.join(settings.workdays)}")
@@ -51,12 +56,28 @@ def wizard(settings):
     sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(registry.REGISTRY),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
+    backend = credentials.backend()
+    if interactive.enabled() and not os.getenv("LOGIT_AUTH_BACKEND"):
+        labels = {"auto": "Automatic (environment or system keyring)", "keyring": "System keyring",
+                  "file": "Local file (plaintext)", "env": "Environment variables only"}
+        backend, = interactive.checklist("Credential storage", labels, (backend,), single=True)
+        if backend == "file" and credentials.backend() != "file":
+            if not Confirm.ask("Store tokens unencrypted in secrets.toml?", default=False):
+                print("No changes saved.")
+                return 0
+        credentials.configure({"backend": backend})
     new = replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
     describe(new)
     if not Confirm.ask("Save preferences?", default=True):
         print("No changes saved.")
         return 0
     save(new)
+    if not os.getenv("LOGIT_AUTH_BACKEND") and backend != settings.providers.get("auth", {}).get("backend", "auto"):
+        save_backend(backend)
+    if backend == "env":
+        print("Preferences saved. Set LOGIT_<SOURCE>_TOKEN or OUTLOOK_ICS_URL in your environment.")
+        print("Use logit doctor to check your connections.")
+        return 0
     print("Preferences saved. Existing logins are unchanged.")
     if interactive.enabled():
         labels = {"google": "Google Calendar", "outlook": "Outlook Calendar", "jira": "Jira",
@@ -95,7 +116,7 @@ def wizard(settings):
                         raise SourceError("Expected an ICS feed")
                     snapshots.clear("outlook")
                     vault("set", "outlook_ics", url)
-                    print("Saved Outlook subscription in the system keyring.")
+                    print(f"Saved Outlook subscription in {credentials.storage_label()}.")
             else:
                 manage("login", source)
     print("Run logit doctor to check your connections.")

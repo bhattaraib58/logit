@@ -4,6 +4,8 @@ from datetime import datetime
 from rich.console import Console
 
 from logit import config
+from logit.auth import credentials
+from logit.network import SourceError
 from logit.domain import DateRange
 from logit.providers import registry
 from logit.providers.base import Query
@@ -20,6 +22,11 @@ def check(settings, args):
     console.print(f"Logit · {config.location()} · {window.last} ({settings.zone})", style="bold")
     query = Query(window, path, frozenset(), settings.providers)
     candidates = requested or tuple(registry.REGISTRY)
+    if any(name in registry.CONNECTED for name in candidates):
+        try:
+            console.print(f"Credentials · {credentials.backend()} · {credentials.diagnose()}")
+        except SourceError as exc:
+            console.print(f"! Credentials · {exc}", style="yellow")
     connected, warnings = asyncio.run(sync.discover(query, candidates))
     checks = [name for name in connected if name == "git" or not args.offline]
     results = asyncio.run(sync.run(checks, query, diagnose=True))

@@ -8,7 +8,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
 from logit import config, paths, profiles
-from logit.auth.credentials import manage
+from logit.auth import credentials
+from logit.config.settings import save_backend
 from logit.cli import local, setup
 from logit.cli.standup import run_report
 from logit.domain import dates
@@ -30,6 +31,7 @@ def make_parser():
     auth_parser.add_argument("source", choices=registry.CONNECTED)
     commands.add_parser("setup", help="Set preferences and connect accounts")
     preferences = commands.add_parser("config", help="Show or change preferences")
+    preferences.add_argument("--auth-backend", choices=credentials.BACKENDS, help="file explicitly opts into plaintext storage")
     preferences.add_argument("--edit", action="store_true", help="Run the settings wizard")
     preferences.add_argument("--persistence", action=argparse.BooleanOptionalAction, help="Allow syncing fetched activity")
     preferences.add_argument("--retention-days", type=int, help="Keep N activity dates, 0 for unlimited")
@@ -86,18 +88,25 @@ def main(argv=None):
     if (profile or args.profile is not None) and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
         parser.error("Use lowercase letters, digits, underscores or hyphens for the profile")
     token = profiles.current.set(profile)
+    auth_token = credentials.selected.set("auto")
     try:
         return dispatch(parser, args)
     finally:
+        credentials.selected.reset(auth_token)
         profiles.current.reset(token)
 
 
 def dispatch(parser, args):
     try:
         paths.migrate()
+        if args.command == "config" and args.auth_backend:
+            if args.edit or args.persistence is not None or args.retention_days is not None:
+                parser.error("Change --auth-backend separately from other preferences")
+            save_backend(args.auth_backend)
         settings = config.load()
+        credentials.configure(settings.providers.get("auth", {}))
         if args.command == "auth":
-            manage(args.action, args.source)
+            credentials.manage(args.action, args.source)
             return 0
         if args.command == "config" and (args.persistence is not None or args.retention_days is not None):
             if args.edit:

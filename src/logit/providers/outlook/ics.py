@@ -12,7 +12,7 @@ from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
 from logit import profiles
-from logit.auth.credentials import vault
+from logit.auth.credentials import backend, vault
 from logit.network import session, SourceError
 from logit.auth.oauth import project_root
 
@@ -20,6 +20,8 @@ from logit.auth.oauth import project_root
 def subscription(*, include_saved=True):
     if "OUTLOOK_ICS_URL" in os.environ:
         return os.environ["OUTLOOK_ICS_URL"].strip()
+    if backend() == "env":
+        return ""
     path = project_root() / ".env"
     if not profiles.name() and path.is_file():
         for line in path.read_text(encoding="utf-8-sig").splitlines():

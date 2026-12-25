@@ -114,3 +114,36 @@ def _write(path, content):
     with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as file:
         file.write(content)
     Path(file.name).replace(path)
+
+
+def save_backend(backend):
+    """Change just auth.backend, preserving manually maintained tables and comments."""
+    import re
+
+    path = location()
+    original = path.read_text(encoding="utf-8") if path.exists() else ""
+    expected = tomllib.loads(original)
+    if not isinstance(expected.setdefault("auth", {}), dict):
+        raise ValueError("Expected an [auth] table")
+    expected["auth"]["backend"] = backend
+    lines = original.splitlines(keepends=True)
+    active = False
+    insert = None
+    assignment = f'backend = "{backend}"\n'
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("["):
+            active = bool(re.fullmatch(r"\s*\[auth\]\s*(?:#.*)?", line))
+            if active:
+                insert = i + 1
+        elif active and re.match(r"\s*backend\s*=", line):
+            lines[i] = assignment
+            break
+    else:
+        if insert is None:
+            lines.append("\n[auth]\n" + assignment)
+        else:
+            lines.insert(insert, "\n" + assignment)
+    content = "".join(lines)
+    if tomllib.loads(content) != expected:
+        raise ValueError("Edit [auth] backend in the settings file directly")
+    _write(path, content)

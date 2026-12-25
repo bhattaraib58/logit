@@ -17,6 +17,9 @@ def scope(name, query):
     if name == "git":
         parts.extend([str(query.path), sorted(query.aliases)])
     else:
+        from logit.auth.credentials import backend
+        if backend() in ("file", "env"):
+            parts.append(backend())
         parts.append(os.getenv(f"LOGIT_{name.upper()}_TOKEN"))
         if name == "outlook":
             from logit.providers.outlook.ics import subscription

@@ -73,7 +73,9 @@ class Setup(unittest.TestCase):
 
 
 def test_profile_separation(tmp_path, capsys):
-    with patch("logit.auth.credentials.keyring.get_password", return_value=None) as read:
+    with patch("logit.auth.credentials.native") as native:
+        read = native.return_value.get_password
+        read.return_value = None
         assert main(["--profile", "personal", "auth", "status", "jira"]) == 0
         read.assert_called_once_with("logit.standup.personal", "jira")
     assert main(["--profile", "personal", "add", "Personal event"]) == 0
@@ -91,7 +93,7 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
     monkeypatch.setattr(interactive, "key", lambda: next(keys))
     assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
     assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
-    with patch.object(interactive, "checklist", side_effect=[("mon",), ("git",)]), \
+    with patch.object(interactive, "checklist", side_effect=[("mon",), ("git",), ("auto",)]), \
             patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]), \
             patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]):
         assert main(["--profile", "work", "config", "--edit"]) == 0
