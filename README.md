@@ -237,45 +237,6 @@ Run `uv run pytest -q`. The suite uses temporary Git repositories and simulated 
 - `cli/`, `config/`, `auth/` and `renderers/` handle commands, preferences, credentials and output separately.
 - `storage/` contains the SQLite repository and versioned migrations for user-entered data.
 
-## Legacy WFH commands
-
-The existing Vyaguta scripts and requirements.txt remain separate from the new standup package. Their APIs are pending updates. The following is historical usage for the legacy installation only.
-
-**3. Set Config**
-
-Set your Vyaguta refresh token. _Only for Leapfrog Users_, the config token will be used to Request/Report/Response your Work From Home (WFH) Requests.
-
-```bash
-logit set-config
-```
-
-**4. WFH Request**
-
-Send your WFH request for the particular day. The WFH Request is sent based on the project work done for day on git repo (i.e: standup).
-
-```bash
-logit wfh-request [-p/--path <Path to your Project Folder> Optional, by default current directory path is used ]
-                  [-d/--days <Apply Since Days Ago> Optional, by default only current day ]
-```
-
-**5. WFH Report**
-
-Send your WFH Report for the particular day. This only works if the WFH Request has been accepted by Supervisor.
-
-```bash
-logit wfh-report
-```
-
-**6. WFH Response**
-
-Are your overwhelmed by the number of Request/Report from Team Member. This command will help you increase your response time.
-
-Send your WFH Response to your Team's WFH Request/Report from command line. No Need to jump between Browser tabs.
-
-```bash
-logit wfh-response  [-a/--all <Accept All Request/Response> Optional, Trust to your team member/s (as you should have), save a lot of time++ ]
-```
-
 ## License
 
 [GPL-3.0](LICENSE)
