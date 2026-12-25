@@ -8,6 +8,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from .credentials import vault
@@ -23,11 +24,14 @@ PROVIDERS = {
 }
 
 
-def google_credentials_path():
+def project_root():
     package = Path(__file__).resolve().parent
     # Anchor editable installs to Logit, independent of the Git scan path.
-    root = package.parent.parent if package.parent.name == "src" else Path.cwd()
-    local = root / "google-credentials.json"
+    return package.parent.parent if package.parent.name == "src" else Path.cwd()
+
+
+def google_credentials_path():
+    local = project_root() / "google-credentials.json"
     legacy = Path.home() / ".config/logit/google-credentials.json"
     return legacy if not local.exists() and legacy.is_file() else local
 
@@ -57,9 +61,30 @@ def client(source):
     return fields
 
 
-def login(source):
+def oauth_config(source):
     authorize, endpoint, scope = PROVIDERS[source]
-    fields = client(source)
+    if source != "outlook":
+        return authorize, endpoint, scope, client(source)
+
+    path = project_root() / "outlook-credentials.json"
+    client_id = os.getenv("LOGIT_OUTLOOK_CLIENT_ID")
+    tenant = os.getenv("LOGIT_OUTLOOK_TENANT_ID")
+    try:
+        if not client_id:
+            config = json.loads(path.read_text(encoding="utf-8"))
+            client_id = str(UUID(config["client_id"]))
+            tenant = tenant or config.get("tenant_id")
+        tenant = tenant or "common"
+        if tenant not in ("common", "organizations", "consumers"):
+            tenant = str(UUID(tenant))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise SourceError(f"Provide an Outlook client_id and optional tenant_id in {path}") from None
+    base = MICROSOFT.replace("/common/", f"/{tenant}/")
+    return base + "authorize", base + "token", scope, {"client_id": client_id}
+
+
+def login(source):
+    authorize, endpoint, scope, fields = oauth_config(source)
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     digest = hashlib.sha256(verifier.encode()).digest()
@@ -90,6 +115,8 @@ def login(source):
                       code_challenge_method="S256")
         if source == "google":
             params.update(access_type="offline", prompt="select_account consent")
+        else:
+            params["prompt"] = "select_account"
         if not webbrowser.open(authorize + "?" + urlencode(params)):
             raise SourceError("Cannot open a browser for sign-in")
         server.timeout = 1
@@ -107,12 +134,12 @@ def access(source):
     token = os.getenv(f"LOGIT_{source.upper()}_TOKEN")
     if token:
         return token
-    fields = client(source)
+    _, endpoint, _, fields = oauth_config(source)
     refresh = vault("get", source)
     if not refresh:
         raise SourceError(f"Run logit auth login {source}")
     fields.update(grant_type="refresh_token", refresh_token=refresh)
-    response = request(PROVIDERS[source][1], form=fields)
+    response = request(endpoint, form=fields)
     if response.get("refresh_token"):
         vault("set", source, response["refresh_token"])
     return response["access_token"]

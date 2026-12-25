@@ -132,3 +132,4 @@ dmypy.json
 # Google OAuth downloads
 google-credentials.json
 client_secret*.json
+outlook-credentials.json

@@ -44,7 +44,7 @@ hide_titles = true
 
 1. **Jira Cloud** uses your email and a [personal API token for site-based basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/). Enter the token at the login prompt. Logit searches projects for status changes and reads history to identify your own moves. It links commit subjects containing matching keys like PAY-42. Large projects and older dates may require many requests.
 2. **Google** requires a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with Calendar API enabled. Save the downloaded Desktop app JSON (with an `installed` section) as `google-credentials.json` next to `pyproject.toml` in the Logit checkout. Git ignores this file. A standalone tool installation looks in the current working directory. Both use `~/.config/logit/google-credentials.json` as a fallback. Alternatively, set both LOGIT_GOOGLE_CLIENT_ID and LOGIT_GOOGLE_CLIENT_SECRET to override the file. Keep the same client for refresh. For an external app in testing, add the calendar account as a test user and select it at login. Grant calendar.events.readonly.
-3. **Outlook** requires a [Microsoft public desktop application](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) with a localhost redirect URI (http://localhost), delegated Calendars.ReadBasic and offline_access. Set LOGIT_OUTLOOK_CLIENT_ID for login and refresh. Use an app registration compatible with the common endpoint.
+3. **Outlook** uses the [desktop registration below](#outlook-setup).
 
 ```sh
 logit auth login jira
@@ -58,6 +58,19 @@ logit auth logout jira
 Status checks local storage only. Logout removes the saved credential locally. For one-off use without keyring, supply LOGIT_JIRA_TOKEN (API token), LOGIT_GOOGLE_TOKEN or LOGIT_OUTLOOK_TOKEN (short-lived access tokens) through your environment. These override stored credentials. Keep secrets out of project files.
 
 Meetings show scheduled time only. Declined, cancelled and all-day events are skipped. Private events display as Busy. Review output before sharing, particularly JSON which includes identifiers.
+
+## Outlook setup
+
+1. In [Microsoft Entra](https://entra.microsoft.com/), open App registrations → New registration. Name the app Logit and select the audience for the account that owns your calendar.
+2. Under Authentication → Add a platform → Mobile and desktop applications, register `http://localhost` for the system browser. See [Microsoft's desktop registration guide](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration).
+3. Under API permissions, add Microsoft Graph delegated [Calendars.ReadBasic](https://learn.microsoft.com/en-us/graph/api/calendar-list-calendarview?view=graph-rest-1.0). Logit requests offline_access at sign-in for token refresh. No client secret is needed.
+4. Copy `outlook-credentials.example.json` to `outlook-credentials.json` beside pyproject.toml. Set client_id to the Application (client) ID from Overview. For tenant_id use the Directory (tenant) ID for a single organization, `consumers` for personal accounts, `organizations` for multiple organizations or `common` for both work and personal accounts. The environment alternative is LOGIT_OUTLOOK_CLIENT_ID plus optional LOGIT_OUTLOOK_TENANT_ID.
+
+```sh
+uv run --with keyring logit auth login outlook
+uv run --with keyring logit standup --sources outlook -d 10
+uv run --with keyring logit standup --sources git,google,outlook -d 10
+```
 
 ## Development
 
