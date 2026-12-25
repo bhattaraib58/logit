@@ -3,7 +3,7 @@ from datetime import date
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from logit.domain import Activity, Result, Window
+from logit.domain import Activity, ActivityType, Result, Window
 from logit.services.standup import build
 from logit.providers import jira
 
@@ -25,7 +25,7 @@ class Accounts(unittest.TestCase):
         ]
         moves = list(jira.collect(WINDOW, {"site": "example.atlassian.net", "email": "me", "projects": ["API"]}))
         self.assertEqual([m.title for m in moves], ["Open → Review"])
-        commit = Activity("git", "sha", WINDOW.start, "API-4 fixes", "repo")
+        commit = Activity("git", "sha", WINDOW.start, "API-4 fixes", "repo", kind=ActivityType.COMMIT)
         rows = build(WINDOW, {"git": Result([commit]), "jira": Result(moves)})["days"]["2026-01-01"]
         self.assertEqual(rows[0]["group"], rows[1]["group"])
 

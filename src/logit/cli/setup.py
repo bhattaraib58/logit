@@ -40,7 +40,7 @@ def wizard(settings):
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
     automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
-    sources = () if automatic else choose("Sources (git,google,outlook,jira)", ("git", *providers.CONNECTED),
+    sources = () if automatic else choose("Sources (git,google,outlook,jira,local)", tuple(providers.REGISTRY),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
     new = Settings(path.resolve(), zone, days, sources, compact, settings.providers)

@@ -17,7 +17,7 @@ class Correlation(unittest.TestCase):
             Activity("git", "2", now, "Update", "repo", branch="feature/pay-142-fix", kind=Kind.COMMIT),
             Activity("github", "3", now, "PAY-142 ship", "repo", change_id="4", kind=Kind.PULL_REQUEST),
             Activity("github", "4", now, "Reviewed", "repo", change_id="4", kind=Kind.CODE_REVIEW),
-            Activity("local", "5", now, "Investigate", references=("PAY-142", "SUP-2")),
+            Activity("local", "5", now, "Investigate", kind=Kind.NOTE, references=("PAY-142", "SUP-2")),
             Activity("local", "6", now, "Awaiting deploy", kind=Kind.BLOCKER),
         ]
         work, = correlate(reversed(items), {"local:6": "PAY-142"})
@@ -27,9 +27,9 @@ class Correlation(unittest.TestCase):
 
     def test_issue_scoping_and_manual_priority(self):
         now = datetime.now(UTC)
-        a = Activity("local", "1", now, "fix #8", "alpha")
-        b = Activity("local", "2", now, "beta#8", "other")
-        c = Activity("git", "3", now, "PAY-9", "repo", association="alpha#8")
+        a = Activity("local", "1", now, "fix #8", "alpha", kind=Kind.NOTE)
+        b = Activity("local", "2", now, "beta#8", "other", kind=Kind.NOTE)
+        c = Activity("git", "3", now, "PAY-9", "repo", kind=Kind.COMMIT, association="alpha#8")
         groups = {w.key: w for w in correlate([a, b, c])}
         self.assertCountEqual(groups["alpha#8"].activities, [a, c])
         self.assertEqual(groups["beta#8"].activities, (b,))

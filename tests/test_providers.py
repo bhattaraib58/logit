@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 from logit import providers
-from logit.domain import Activity, Result, Window
+from logit.domain import Activity, ActivityType, Result, Window
 from logit.network import SourceError
 
 
@@ -41,7 +41,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_partial_page_failure(self):
         def items(*args):
-            event = Activity("jira", "1", self.query.window.start, "Done")
+            event = Activity("jira", "1", self.query.window.start, "Done", kind=ActivityType.TICKET_TRANSITION)
             yield event
             yield event
             raise SourceError("Page unavailable")

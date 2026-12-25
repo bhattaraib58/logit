@@ -21,6 +21,7 @@ def build(window, results, associations=None):
     for item in sorted(items, key=lambda x: (x.at, x.source, x.id)):
         work = groups[item]
         row = asdict(item)
+        row["identity"] = item.identity
         row["work_item"] = work.key
         row["related"] = [work.key, *work.related] if work.key else []
         row["group"] = work.title

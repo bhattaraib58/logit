@@ -1,6 +1,8 @@
 import re
 from collections import defaultdict
 
+from ..services.summary import description
+
 
 def render(report, fmt):
     lines = []
@@ -23,5 +25,5 @@ def render(report, fmt):
                 stamp = entry["at"][11:16]
                 if entry["end"]:
                     stamp += "–" + entry["end"][11:16]
-                lines.append(f"{prefix}{stamp}  {entry['title']}")
+                lines.append(f"{prefix}{stamp}  {description(entry)}")
     return "\n".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line) for line in lines)

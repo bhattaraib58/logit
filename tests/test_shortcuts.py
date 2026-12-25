@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from logit.cli import main
 from logit.domain.dates import select
-from logit.domain import Activity, Result
+from logit.domain import Activity, ActivityType, Result
 
 
 class Shortcuts(unittest.TestCase):
@@ -35,7 +35,7 @@ class Shortcuts(unittest.TestCase):
     @patch("logit.providers.git.collect")
     def test_rich_literal_text(self, git):
         def collect(window, *args):
-            return Result([Activity("git", "hash", window.start, "[red]subject", "repo")])
+            return Result([Activity("git", "hash", window.start, "[red]subject", "repo", kind=ActivityType.COMMIT)])
         git.side_effect = collect
         with redirect_stdout(StringIO()) as output:
             main(["last", "2", "--sources", "git", "--format", "rich"])

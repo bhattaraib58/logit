@@ -1,20 +1,16 @@
 import argparse
-import asyncio
-from ..services import sync
+import sqlite3
 import sys
-import subprocess
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
 from .. import config, providers
 from ..domain import dates
-from . import setup
-from ..renderers import terminal
+from . import local, setup
+from .standup import run_report
 from ..auth.credentials import manage
 from ..network import SourceError
-from ..services.standup import build
-from ..renderers import render
 
 
 def make_parser():
@@ -24,6 +20,7 @@ def make_parser():
         epilog="Examples: logit last 10 · logit last friday · logit 2026-12-24 · logit standup --copy",
     )
     commands = parser.add_subparsers(required=True, dest="command")
+    local.register(commands)
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
     auth.add_argument("source", choices=providers.CONNECTED)
@@ -67,6 +64,8 @@ def main(argv=None):
             return 1
     try:
         settings = config.load()
+        if args.command in ("add", "block", "link", "unlink"):
+            return local.handle(args, settings)
         if args.command == "setup":
             return setup.wizard(settings)
         if args.command == "config":
@@ -75,86 +74,13 @@ def main(argv=None):
         if args.command == "doctor":
             from .doctor import check
             return check(settings, args)
+        return run_report(parser, args, settings)
+    except sqlite3.Error as exc:
+        print(f"Local storage: {exc}", file=sys.stderr)
+        return 1
     except (EOFError, KeyboardInterrupt):
         print("Setup interrupted.", file=sys.stderr)
         return 1
     except (SourceError, OSError, ValueError, ZoneInfoNotFoundError) as exc:
         print(f"Logit configuration: {exc}", file=sys.stderr)
         return 1
-    return run_report(parser, args, settings)
-
-
-def run_report(parser, args, settings):
-    if args.command == "last":
-        if args.period in dates.WEEKDAYS:
-            args.command = "last " + args.period
-        elif args.period.isdecimal() and len(args.period) < 8 and int(args.period) > 0:
-            args.days = int(args.period)
-        else:
-            parser.error("last requires a positive number of days or a weekday")
-    if (args.edit or args.copy) and args.format in ("rich", "json"):
-        parser.error("--edit and --copy require Markdown or text")
-    try:
-        zone = config.timezone(args.tz or settings.zone)
-        window, selected = dates.select(
-            args.command, datetime.now(zone).date(), zone,
-            days=getattr(args, "days", None), on=getattr(args, "date", None), workdays=settings.weekdays,
-        )
-        window.end  # Validate that the exclusive boundary is representable.
-    except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
-        parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
-    path = (args.path or settings.path).expanduser().resolve()
-    try:
-        sources = providers.names(args.sources) if args.sources is not None else settings.sources
-    except ValueError as exc:
-        parser.error(str(exc))
-    query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
-    if not sources:
-        sources, warnings = asyncio.run(sync.discover(query))
-        for name, warning in warnings.items():
-            print(f"Skipped account check: {name}: {warning}", file=sys.stderr)
-    if "git" in sources and not path.is_dir():
-        parser.error(f"Not a directory: {path}")
-    if sys.stderr.isatty() and len(sources) > 1:
-        from rich.console import Console
-        with Console(stderr=True).status("Fetching " + ", ".join(sources)):
-            results = asyncio.run(sync.run(sources, query))
-    else:
-        results = asyncio.run(sync.run(sources, query))
-    for source, result in results.items():
-        for error in result.errors:
-            print(f"{source}: {error}", file=sys.stderr)
-    report = build(window, results, settings.providers.get("associations"))
-    if selected:
-        report["days"] = {k: v for k, v in report["days"].items() if k in selected}
-    if not display(args, settings, report, selected):
-        return 1
-    if all(r.errors and not r.items for r in results.values()):
-        return 1
-    return 3 if any(r.errors for r in results.values()) else 0
-
-
-def display(args, settings, report, selected):
-    fmt = args.format or ("markdown" if args.edit or args.copy else "rich" if sys.stdout.isatty() else "text")
-    if fmt != "json" and not args.show_empty and not selected:
-        active = {k: v for k, v in report["days"].items() if v}
-        if active:
-            report["days"] = active
-        elif len(report["days"]) > 1:
-            first, last = next(iter(report["days"])), next(reversed(report["days"]))
-            report["days"] = {f"{first} – {last}": []}
-    if fmt == "rich":
-        terminal.show(report, settings.compact if args.compact is None else args.compact)
-    else:
-        output = render(report, fmt)
-        try:
-            if args.edit:
-                output = terminal.edit(output)
-            if args.copy and output:
-                terminal.copy(output)
-                print("Copied report to clipboard", file=sys.stderr)
-        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-            print(f"Export failed: {exc}", file=sys.stderr)
-            return False
-        print(output)
-    return True

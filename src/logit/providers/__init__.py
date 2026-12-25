@@ -5,6 +5,7 @@ from typing import Callable
 
 from ..auth.credentials import vault
 from ..domain import HealthStatus, SyncResult
+from ..storage import database, repositories
 from ..network import SourceError, session
 from . import calendars, git, jira
 from .base import ActivityProvider, BlockingProvider, Query
@@ -30,6 +31,14 @@ class Git(BlockingProvider):
             return HealthStatus(False, f"Check Git installation and projects directory {path}")
         label = "repository" if count == 1 else "repositories"
         return HealthStatus(True, f"{count} {label} in {path}")
+
+
+class Local(BlockingProvider):
+    def configured(self):
+        return database.location().is_file()
+
+    def read(self, window):
+        return SyncResult(items=repositories.activities(window))
 
 
 class Account(BlockingProvider):
@@ -75,8 +84,9 @@ REGISTRY: dict[str, Callable[[Query], ActivityProvider]] = {
     "google": partial(Calendar, "google"),
     "outlook": partial(Calendar, "outlook"),
     "jira": partial(Jira, "jira"),
+    "local": partial(Local, "local"),
 }
-CONNECTED = tuple(name for name in REGISTRY if name != "git")
+CONNECTED = tuple(name for name in REGISTRY if name not in ("git", "local"))
 
 
 def names(value):

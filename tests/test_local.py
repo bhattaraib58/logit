@@ -1,0 +1,39 @@
+import json
+
+import pytest
+
+from logit.cli import main
+from logit.storage import database
+
+
+@pytest.fixture(autouse=True)
+def isolate(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOGIT_DATABASE", str(tmp_path / "logit.db"))
+    monkeypatch.setenv("LOGIT_CONFIG", str(tmp_path / "config.toml"))
+
+
+def test_stored_activity_and_explicit_links(capsys):
+    def rows():
+        assert main(["2026-12-20", "--sources", "local", "--format", "json"]) == 0
+        return json.loads(capsys.readouterr().out)["days"]["2026-12-20"]
+
+    assert not rows()
+    assert not database.location().exists()
+    for command in ("add", "block"):
+        assert main([command, "Investigate", "--ticket", "PAY-142", "--date", "2026-12-20"]) == 0
+    capsys.readouterr()
+    records = rows()
+    assert {r["kind"] for r in records} == {"blocker", "note"}
+    assert {r["work_item"] for r in records} == {"PAY-142"}
+    assert database.location().stat().st_mode & 0o077 == 0
+    key = records[0]["identity"]
+    assert main(["link", key, "API-5"]) == 0
+    assert rows()[0]["work_item"] == "API-5"
+    assert main(["unlink", key]) == 0
+    assert rows()[0]["work_item"] == ""
+
+
+def test_local_markdown(capsys):
+    assert main(["block", "Waiting on support"]) == 0
+    assert main(["--sources", "local", "--format", "markdown"]) == 0
+    assert "Blocker · Waiting on support" in capsys.readouterr().out

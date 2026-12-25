@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -25,7 +25,7 @@ class Activity:
     uid: str = ""
     private: bool = False
     link: str = ""
-    kind: ActivityType = ActivityType.NOTE
+    kind: ActivityType = field(kw_only=True)
     branch: str = ""
     references: tuple[str, ...] = ()
     change_id: str = ""

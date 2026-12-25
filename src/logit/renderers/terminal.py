@@ -4,13 +4,15 @@ import shlex
 import shutil
 import subprocess
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+
+from ..services.summary import description, statistics
 
 
 def clean(value):
@@ -29,15 +31,7 @@ def show(report, compact=False, console=None):
         for row in rows:
             groups[row["group"]].append(row)
         if not compact:
-            commits = sum(row["source"] == "git" for row in rows)
-            tickets = len({row["ticket"] for row in rows if row["ticket"]})
-            meetings = [row for row in rows if row["end"]]
-            minutes = sum((datetime.fromisoformat(r["end"]) - datetime.fromisoformat(r["at"])).total_seconds()
-                          for r in meetings) // 60
-            counts = [f"{n} {label}{'s' if n != 1 else ''}" for n, label in
-                      [(commits, "commit"), (tickets, "ticket"), (len(meetings), "meeting")] if n]
-            if minutes:
-                counts.append(f"{int(minutes)} min scheduled")
+            counts = statistics(rows)
             console.print(Text("  " + "   ·   ".join(counts), style="dim"))
         for group, entries in sorted(groups.items(), key=lambda pair: bool(pair[1][0]["end"])):
             title = Text("  " + clean(group), style="bold cyan" if entries[0]["end"] else "bold green")
@@ -57,7 +51,8 @@ def show(report, compact=False, console=None):
                 body = Text()
                 if row["related"] and row["source"] == "git":
                     body.append(clean(row["project"]) + " · ", style="dim")
-                body.append(clean(row["title"]), style="yellow" if row["ticket"] else "")
+                style = "bold red" if row["kind"] == "blocker" else "yellow" if row["ticket"] else ""
+                body.append(clean(description(row)), style=style)
                 table.add_row("    " + stamp, body)
             console.print(table)
         console.print()
