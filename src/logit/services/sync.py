@@ -4,6 +4,8 @@ import asyncio
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
 from logit.providers.registry import REGISTRY
+from logit.services import history
+from logit.storage import snapshots
 
 
 async def discover(query, requested=None):
@@ -19,8 +21,9 @@ async def discover(query, requested=None):
     return ready, warnings
 
 
-async def run(sources, query, *, diagnose=False, cursors=None):
+async def run(sources, query, *, diagnose=False, cursors=None, mode="live"):
     limit = asyncio.Semaphore(4)
+    saved = history.available(query, sources) if mode == "auto" else {}
 
     async def execute(name):
         async with limit:
@@ -28,6 +31,9 @@ async def run(sources, query, *, diagnose=False, cursors=None):
                 provider = REGISTRY[name](query)
                 if diagnose:
                     return await provider.health_check()
+                if name != "local" and (name in saved or mode in ("offline", "sync", "full")):
+                    key = saved.get(name) or snapshots.scope(name, query)
+                    return await history.read(provider, query, mode=mode, key=key)
                 return await provider.fetch(query.window, (cursors or {}).get(name))
             except SourceError as exc:
                 message = str(exc)

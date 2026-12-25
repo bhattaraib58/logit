@@ -9,4 +9,14 @@ MIGRATIONS = (
         "CREATE INDEX entries_at ON entries(at)",
         "CREATE TABLE associations (identity TEXT PRIMARY KEY, target TEXT NOT NULL)",
     ),
+    (
+        """CREATE TABLE snapshots (
+            source TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            day TEXT NOT NULL,
+            synced INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            PRIMARY KEY(source, scope, day)
+        )""",
+    ),
 )

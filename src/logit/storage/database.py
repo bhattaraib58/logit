@@ -1,4 +1,4 @@
-"""Open a private local store lazily. Plain reports never create a database."""
+"""Open a private local store lazily. Only writes initialize the store."""
 import os
 import sqlite3
 from contextlib import closing, contextmanager

@@ -9,12 +9,20 @@ from logit.domain import dates
 from logit.providers import registry
 from logit.providers.base import Query
 from logit.renderers import render, terminal
-from logit.services import sync
+from logit.services import history, sync
+from logit.cli.sync import show_sync
 from logit.services.standup import build
 from logit.storage.repositories import links
 
 
 def run_report(parser, args, settings):
+    syncing = args.command == "sync"
+    if syncing:
+        if args.days is None and not args.date:
+            args.days = 10
+        mode = "full" if args.full else "sync"
+    else:
+        mode = "offline" if args.offline else "auto"
     if args.command == "last":
         if args.period in dates.WEEKDAYS:
             args.command = "last " + args.period
@@ -22,7 +30,7 @@ def run_report(parser, args, settings):
             args.days = int(args.period)
         else:
             parser.error("last requires a positive number of days or a weekday")
-    if (args.edit or args.copy) and args.format in ("rich", "json"):
+    if not syncing and (args.edit or args.copy) and args.format in ("rich", "json"):
         parser.error("--edit and --copy require Markdown, Slack or text")
     try:
         zone = config.timezone(args.tz or settings.zone)
@@ -39,22 +47,45 @@ def run_report(parser, args, settings):
     except ValueError as exc:
         parser.error(str(exc))
     query = Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
+    warnings = {}
+    if not sources and mode == "offline":
+        saved = history.available(query)
+        sources = [name for name in registry.REGISTRY if name in saved]
+        if registry.REGISTRY["local"](query).configured():
+            sources.append("local")
+        if not sources:
+            print("No saved history for these settings. Run logit sync first.", file=sys.stderr)
+            return 1
     if not sources:
         sources, warnings = asyncio.run(sync.discover(query))
         for name, warning in warnings.items():
             print(f"Skipped account check: {name}: {warning}", file=sys.stderr)
-    if "git" in sources and not path.is_dir():
+    if mode != "offline" and "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
     if sys.stderr.isatty() and len(sources) > 1:
         from rich.console import Console
         with Console(stderr=True).status("Fetching " + ", ".join(sources)):
-            results = asyncio.run(sync.run(sources, query))
+            results = asyncio.run(sync.run(sources, query, mode=mode))
     else:
-        results = asyncio.run(sync.run(sources, query))
+        results = asyncio.run(sync.run(sources, query, mode=mode))
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
+    status = 3 if any(r.errors for r in results.values()) else 0
+    if all(r.errors and not r.items for r in results.values()):
+        status = 1
+    if syncing:
+        if warnings and not status:
+            status = 3
+        show_sync(results)
+        return status
     report = build(window, results, {**settings.providers.get("associations", {}), **links()})
+    report["sync"] = {name: {"cached_days": r.cached_days, "fetched_days": r.fetched_days,
+                              "oldest_sync": r.oldest_sync} for name, r in results.items() if r.oldest_sync}
+    if args.format != "json":
+        for name, r in results.items():
+            if r.cached_days:
+                print(f"{name}: {r.cached_days} saved day(s), oldest sync {r.oldest_sync}", file=sys.stderr)
     if args.command == "work":
         for day, rows in report["days"].items():
             report["days"][day] = [row for row in rows if row["work_item"].casefold() == args.key.casefold()]
@@ -62,9 +93,7 @@ def run_report(parser, args, settings):
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
     if not display(args, settings, report, selected):
         return 1
-    if all(r.errors and not r.items for r in results.values()):
-        return 1
-    return 3 if any(r.errors for r in results.values()) else 0
+    return status
 
 
 def display(args, settings, report, selected):

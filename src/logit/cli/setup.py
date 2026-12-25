@@ -9,6 +9,7 @@ from logit.config.settings import DAYS, Settings, location, save, timezone
 from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.outlook import ics
+from logit.storage import snapshots
 
 
 def describe(settings):
@@ -65,6 +66,7 @@ def wizard(settings):
                     url = getpass("Outlook ICS URL (hidden): ").strip()
                     if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
                         raise SourceError("Expected an ICS feed")
+                    snapshots.clear("outlook")
                     vault("set", "outlook_ics", url)
                     print("Saved Outlook subscription in the system keyring.")
             else:

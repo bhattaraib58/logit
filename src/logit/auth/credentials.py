@@ -4,6 +4,7 @@ from getpass import getpass
 import keyring
 
 from logit.network import SourceError
+from logit.storage import snapshots
 
 
 def vault(action, source, value=None):
@@ -27,6 +28,8 @@ def credential(source):
 
 
 def manage(action, source):
+    if action == "logout":
+        snapshots.clear(source)
     if source == "outlook" and action in ("status", "logout"):
         from logit.providers.outlook.ics import subscription
         if subscription(include_saved=False):
@@ -59,5 +62,6 @@ def manage(action, source):
             raise SourceError("Login requires an interactive terminal") from None
         if not token:
             raise SourceError("No token supplied")
+        snapshots.clear(source)
         vault("set", source, token)
         print(f"Saved {source} login in the system keyring.")
