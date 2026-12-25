@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from rich.console import Console
 from rich.style import Style
+from rich.table import Table
 from rich.text import Text
 
 from logit.services.summary import description, state, statistics, transitions
@@ -17,6 +18,14 @@ from logit.services.summary import description, state, statistics, transitions
 
 def clean(value):
     return "".join(c if c.isprintable() else " " for c in value)
+
+
+def hanging(console, prefix, body, style="", prefix_style="dim"):
+    table = Table.grid()
+    table.add_column(no_wrap=True)
+    table.add_column(overflow="fold")
+    table.add_row(Text(prefix, style=prefix_style), Text(clean(body), style=style))
+    console.print(table)
 
 
 def footer(report, console):
@@ -50,8 +59,8 @@ def work(console, entries, details):
     for row in entries:
         if details or row["kind"] not in ("commit", "ticket_transition"):
             prefix = row["project"] + " · " if row["kind"] == "commit" else ""
-            console.print(Text("    " + row["at"][11:16] + "  " + clean(prefix + description(row)),
-                               style="bold red" if row["kind"] == "blocker" else ""))
+            hanging(console, "    " + row["at"][11:16] + "  ", prefix + description(row),
+                    "bold red" if row["kind"] == "blocker" else "")
 
 
 def show(report, compact=False, console=None, *, details=False):
@@ -87,7 +96,7 @@ def show(report, compact=False, console=None, *, details=False):
                 for row in sorted((r for r in rows if r["end"]), key=lambda r: r["at"]):
                     stamp = row["at"][11:16] + "–" + row["end"][11:16]
                     prefix = row["work_item"] + " · " if row["work_item"] else ""
-                    console.print(Text.assemble(("  " + stamp + "  ", "cyan"), clean(prefix + row["title"])))
+                    hanging(console, "  " + stamp + "  ", prefix + row["title"], prefix_style="cyan")
                 continue
             for group, entries in sections[section].items():
                 if section == "WORK":
@@ -99,7 +108,7 @@ def show(report, compact=False, console=None, *, details=False):
                     branch = "  └── " if index == len(entries) - 1 else "  ├── "
                     stamp = row["at"][11:16] + "  " if details else ""
                     style = "bold red" if row["kind"] == "blocker" else ""
-                    console.print(Text.assemble((branch + stamp, "dim"), (clean(description(row)), style)))
+                    hanging(console, branch + stamp, description(row), style)
     footer(report, console)
 
 
