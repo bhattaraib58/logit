@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfoNotFoundError
 from logit import config, paths, profiles
 from logit.auth import credentials
 from logit.config.settings import save_backend
-from logit.cli import local, setup
+from logit.cli import local, preferences as settings_commands, setup
 from logit.cli.standup import run_report
 from logit.domain import dates
 from logit.network import SourceError
@@ -31,6 +31,7 @@ def make_parser():
     auth_parser.add_argument("source", choices=registry.CONNECTED)
     commands.add_parser("setup", help="Set preferences and connect accounts")
     preferences = commands.add_parser("config", help="Show or change preferences")
+    preferences.add_argument("action", nargs="?", choices=["path", "list", "open", "reset"])
     preferences.add_argument("--auth-backend", choices=credentials.BACKENDS, help="file explicitly opts into plaintext storage")
     preferences.add_argument("--edit", action="store_true", help="Run the settings wizard")
     preferences.add_argument("--persistence", action=argparse.BooleanOptionalAction, help="Allow syncing fetched activity")
@@ -98,6 +99,11 @@ def main(argv=None):
 
 def dispatch(parser, args):
     try:
+        if args.command == "config" and args.action:
+            if args.auth_backend or args.edit or args.persistence is not None or args.retention_days is not None:
+                parser.error("Run config actions separately from preference changes")
+            if args.action != "list":
+                return settings_commands.manage(args.action)
         paths.migrate()
         if args.command == "config" and args.auth_backend:
             if args.edit or args.persistence is not None or args.retention_days is not None:

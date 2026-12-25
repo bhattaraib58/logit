@@ -1,0 +1,36 @@
+"""Manage the selected configuration even if the TOML needs repair."""
+import os
+import shlex
+import subprocess
+from uuid import uuid4
+
+from rich.prompt import Confirm
+
+from logit import paths
+
+
+def manage(action):
+    path = paths.config()
+    if action == "path":
+        print(path)
+        return 0
+    if action == "open":
+        editor = os.getenv("VISUAL") or os.getenv("EDITOR")
+        command = shlex.split(editor) if editor else ["notepad" if os.name == "nt" else "vi"]
+        if not command:
+            raise ValueError("Set EDITOR to an editor command")
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not path.exists():
+            path.touch(mode=0o600, exist_ok=False)
+        return subprocess.run([*command, str(path)]).returncode
+    if not path.exists():
+        print("No settings to reset.")
+        return 0
+    print(f"Reset {path} including provider settings and the credential backend choice?")
+    if Confirm.ask("Keep a backup and restore defaults?", default=False):
+        backup = path.with_name(f"{path.name}.{uuid4().hex[:10]}.bak")
+        path.rename(backup)
+        print(f"Settings backed up to {backup}. Credentials and history are unchanged.")
+    else:
+        print("No changes saved.")
+    return 0

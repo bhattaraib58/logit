@@ -33,3 +33,24 @@ def test_migrate_once(tmp_path, monkeypatch):
     paths.migrate()
     assert not paths.database().exists()
     assert paths.config() == tmp_path / "custom/config.toml"
+
+
+def test_config_actions_repair_and_reset(monkeypatch, capsys):
+    from unittest.mock import patch
+
+    path = paths.config()
+    path.write_text("broken = [")
+    assert main(["config", "path"]) == 0
+    assert capsys.readouterr().out.strip() == str(path)
+    monkeypatch.setenv("VISUAL", "editor -w")
+    with patch("logit.cli.preferences.subprocess.run") as editor:
+        editor.return_value.returncode = 0
+        assert main(["config", "open"]) == 0
+        editor.assert_called_once_with(["editor", "-w", str(path)])
+    with patch("logit.cli.preferences.Confirm.ask", side_effect=[False, True]):
+        assert main(["config", "reset"]) == 0
+        assert path.exists()
+        assert main(["config", "reset"]) == 0
+    assert not path.exists()
+    assert next(path.parent.glob("config.toml.*.bak")).read_text() == "broken = ["
+    assert main(["config", "list"]) == 0
