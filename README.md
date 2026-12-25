@@ -7,32 +7,35 @@ Group Git commits, Jira transitions, pull requests, reviews, meetings and local 
 Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). From the repository root run
 
 ```sh
-uv sync --locked
-uv run logit --sources git
-uv run logit setup
-uv run logit doctor
-uv run logit
+uv tool install --editable .
+logit setup
+logit doctor
+logit
 ```
 
-You can also run any command with `uv run python -m logit`, for example `uv run python -m logit standup -d 10`.
+The editable install follows changes in this checkout. Keep the checkout in place. For a standalone copy, use `uv tool install .`. If the shell cannot find `logit`, run `uv tool update-shell` and reopen your terminal. Setup is optional. Try `logit --sources git` inside a repository to get started without accounts.
 
-uv manages Python 3.13 and the project environment. Setup is optional. Existing logins and calendar files continue to work. To install the command outside this checkout, run `uv tool install .` and omit `uv run` from the examples.
+For development, `uv sync --locked` installs the project environment. All commands also work through `uv run logit` or `uv run python -m logit` in the checkout.
 
 ## Everyday commands
 
-| Command | Dates shown |
+| Command | Result |
 | --- | --- |
-| `uv run logit` | Today |
-| `uv run logit standup` | Previous working day and today, skipping intervening days |
-| `uv run logit yesterday` | Previous calendar day |
-| `uv run logit week` | Monday through today |
-| `uv run logit last 10` | Ten calendar days including today |
-| `uv run logit last friday` | Most recent Friday strictly before today |
-| `uv run logit 2026-12-23` | One historical date |
+| `logit` | Today's activity |
+| `logit yesterday` | Previous calendar day |
+| `logit standup` | Previous working day and today, skipping intervening days |
+| `logit week` | Work grouped across Monday through today |
+| `logit week --details` | Daily timeline for this week |
+| `logit last 10` | Ten calendar days including today |
+| `logit "last friday"` | Most recent Friday strictly before today. Quotes are optional. |
+| `logit 2026-12-23` | One historical date |
+| `logit add "Reviewed deployment plan"` | Save a note |
+| `logit standup --edit --copy` | Edit Markdown locally and copy it |
+| `logit config --edit` | Change preferences interactively |
 
-**Change to the default standup** — On Monday, `standup` shows Friday and Monday with the default workweek. Use `logit` or `logit standup -d 1` for today alone. Explicit `-d N` and `--date YYYY-MM-DD` still override the workday selection. Both 0 and 1 mean today.
+On Monday, `standup` shows Friday and Monday with the default workweek. Use `logit` or `logit standup -d 1` for today alone. Explicit `-d N` and `--date YYYY-MM-DD` still override the workday selection. Both 0 and 1 mean today.
 
-Rich terminal reports show daily counts, scheduled minutes, linked Jira tickets and source status. Scheduled minutes sum event durations, including overlaps. They do not measure attendance. Use `--compact` to hide counts, `--no-compact` to override a saved preference and `--show-empty` to keep inactive dates in a range. JSON always retains the requested dates.
+Rich terminal reports group work by ticket and show separate sections for other development, notes and meetings. Open linked tickets in terminals that support hyperlinks. Symbols reflect the last observed transition for each date. ✓ indicates completion, ◐ active work, ○ a blocker and · an unclassified state. Use `--details` to inspect individual commits and timestamps. Scheduled minutes sum event durations, including overlaps. They do not measure attendance. Use `--compact` to hide counts, `--no-compact` to override a saved preference and `--show-empty` to keep inactive dates in a range. JSON always retains the requested dates.
 
 ```sh
 uv run logit last 10 -p ~/projects --compact
@@ -44,6 +47,10 @@ uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
 `--edit` opens a temporary report in VISUAL, EDITOR or vi. Save and close the editor to print the result. `--copy` copies Markdown by default, or plain text with `--format text`. It uses pbcopy, wl-copy, xclip or clip.exe. Review the report before sharing. Editing does not change source data.
 
 ## Standup summaries
+
+In an interactive terminal press **c** to copy Markdown, **e** to edit the draft, **d** for details or **q** to exit. Copy uses your most recent edit. Nothing is sent. Use `logit standup --no-input` to print and exit. Piped output and explicit formats also skip the controls.
+
+The default brief uses your last recorded Jira transitions to suggest follow-ups for active work. A plan or blocker you record today for the same ticket suppresses the suggestion. Suggestions are labeled separately. A blocked transition shows the last observed status. Another teammate may have changed it since.
 
 `uv run logit standup` groups work by ticket and separates plans, reported blockers and scheduled meetings. It uses recorded activity only. Add a plan explicitly with `logit plan`. Use `standup --details` for the full timeline. Explicit date ranges keep the timeline by default. Try `uv run logit standup -d 10 --summary` for a brief covering ten dates. JSON retains daily activity alongside the generated standup.
 
@@ -77,6 +84,21 @@ JSON rows include `kind`, `identity`, `work_item`, `related` and `branch`. A wor
 
 Automatic discovery includes `local` once you save an entry. If you selected fixed sources, include `local` to see manual entries.
 
+## Profiles and project settings
+
+Use the arrow keys and Space to select workdays and integrations in setup. Press Enter to confirm. Automatic discovery includes Git and connected accounts. Choose fixed sources to restrict reports. Outlook offers an ICS subscription or Microsoft OAuth. OAuth requires your own client registration. Both Google and Outlook accept client JSON files in `~/.config/logit/` as a fallback to project credentials.
+
+```sh
+logit --profile work setup
+logit --profile work sync
+logit --profile work standup
+logit --profile personal setup
+```
+
+Put `--profile NAME` before the command or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate keyring entries and separate databases under `~/.local/share/logit/profiles/NAME/`. The unnamed profile keeps existing paths and reads the project Outlook .env file. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
+
+For an explicit project override, run `LOGIT_CONFIG="$PWD/logit.toml" logit setup` and use the same variable when running reports. This selects a settings file. Use a named profile to separate stored accounts and history.
+
 ## Sync and offline history
 
 Run `sync` to start saving activity for the selected sources and settings. Until then, reports fetch live activity. Sync defaults to ten dates.
@@ -92,6 +114,19 @@ uv run logit cache clear --source jira
 Sync refreshes today and yesterday and fills missing or stale dates. Ordinary reports reuse synced data for five minutes for today and yesterday and 24 hours for older dates. Online reports always refresh today's Git history. Logit fetches adjacent dates together. Use `--full` to pick up older edits immediately. Each Outlook ICS refresh downloads the whole feed.
 
 Offline reports read matching snapshots and local entries without contacting providers. Use the same time zone, project path and source settings as the sync. Missing dates are reported as incomplete. A failed refresh preserves previous snapshots and reports the error. Run `uv run logit doctor --offline` to check saved coverage and last sync times.
+
+### Privacy and retention
+
+```sh
+logit config --retention-days 30
+logit config --no-persistence
+logit config --persistence
+logit config --retention-days 0
+```
+
+**Setting a retention limit immediately deletes older synced dates** across sources in the current database. Logit checks the limit again on reports, sync and other settings-aware commands. The count includes today in the configured time zone. Older dates remain available online. Zero means unlimited retention, the default.
+
+Disabling persistence makes online reports fetch live and disables sync. Existing snapshots remain available with `--offline`. Use `logit cache clear` to remove them. Manual entries and links are always saved until explicitly removed. If you manage a handwritten `[defaults]` table, edit `retention_days` and `persistence` there directly.
 
 SQLite stores notes, plans, blockers, links and synced history in plain text in `~/.local/share/logit/logit.db` with owner-only permissions on creation. Set `LOGIT_DATABASE` to change the location. Refresh deadlines do not delete history. Run `uv run logit cache clear` to remove all snapshots while keeping local entries and manual links.
 
