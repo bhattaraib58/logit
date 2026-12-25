@@ -10,7 +10,7 @@ from logit.domain import Result
 from logit.network import SourceError
 
 
-@patch.dict(os.environ, {}, clear=True)
+@patch.dict(os.environ, {f"LOGIT_{name}_TOKEN": "" for name in ("GOOGLE", "OUTLOOK", "JIRA", "GITHUB", "GITLAB")})
 @patch("logit.providers.outlook.ics.subscription", return_value="")
 @patch("logit.providers.account.vault", return_value=None)
 class Discovery(unittest.TestCase):

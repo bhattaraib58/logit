@@ -58,3 +58,15 @@ class Setup(unittest.TestCase):
         self.path.write_text("[defaults]\nworkdays=[]")
         with self.assertRaises(ValueError):
             config.load()
+
+    def test_wizard_adds_repository_once(self):
+        answers = [str(self.path.parent), "UTC", "mon,tue", "github", "org/repo, org/repo"]
+        with patch("logit.cli.setup.Prompt.ask", side_effect=answers), \
+                patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True, True]), \
+                patch("logit.cli.setup.manage") as auth, redirect_stdout(StringIO()):
+            assert main(["setup"]) == 0
+        auth.assert_called_once_with("login", "github")
+        settings = config.load()
+        assert settings.providers["github"]["repositories"] == ["org/repo"]
+        config.save(settings)
+        assert config.load() == settings

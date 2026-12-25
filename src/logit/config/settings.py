@@ -60,7 +60,7 @@ def load():
         raise ValueError("Check path, zone and compact settings")
     if not isinstance(days, list) or not days or any(day not in DAYS for day in days):
         raise ValueError("Select at least one workday from mon through sun")
-    if not isinstance(sources, list) or any(s not in REGISTRY for s in sources):
+    if not isinstance(sources, list) or any(not isinstance(s, str) or s not in REGISTRY for s in sources):
         raise ValueError("Unknown default sources")
     return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data)
 
@@ -85,6 +85,23 @@ def save(settings):
         raise ValueError("Cannot merge settings. Check for a manually defined [defaults] table.") from None
     if parsed != {**settings.providers, "defaults": values}:
         raise ValueError("Configuration changed during setup. Retry without editing it.")
+    _write(path, content)
+
+
+def add_repositories(source, names):
+    """Add a first code-host section without rewriting hand-edited provider tables."""
+    if source not in ("github", "gitlab"):
+        raise ValueError("Expected github or gitlab")
+    path = location()
+    original = path.read_text(encoding="utf-8") if path.exists() else ""
+    if source in tomllib.loads(original):
+        raise ValueError(f"Edit the existing [{source}] table in {path}")
+    content = original.rstrip() + f"\n\n[{source}]\nrepositories = {json.dumps(names)}\n"
+    tomllib.loads(content)
+    _write(path, content)
+
+
+def _write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as file:
         file.write(content)

@@ -7,7 +7,8 @@ from logit import config
 from logit.domain import DateRange
 from logit.providers import registry
 from logit.providers.base import Query
-from logit.services import sync
+from logit.services import history, sync
+from logit.storage import snapshots
 
 
 def check(settings, args):
@@ -42,4 +43,8 @@ def check(settings, args):
             failed |= not status.ok
             symbol = "✓" if status.ok else "!"
             console.print(f"{symbol} {name:<8} {status.detail}", style="green" if status.ok else "red")
+    inventory = snapshots.inventory()
+    for (name, key), (count, stamp) in inventory.items():
+        if name in candidates and key == snapshots.scope(name, query):
+            console.print(f"  {name} · {count} saved days · last sync {history.timestamp(stamp)}", style="dim")
     return int(failed)

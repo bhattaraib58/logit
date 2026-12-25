@@ -101,3 +101,45 @@ def test_version_one_upgrade():
         db.execute("PRAGMA user_version=1")
     assert snapshots.inventory() == {}
     assert repositories.links() == {"git:abc": "PAY-142"}
+
+
+def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, capsys):
+    from logit.providers.registry import REGISTRY
+
+    day = "2026-12-25"
+    start = datetime(2026, 12, 25, 14, tzinfo=UTC)
+    sources = ",".join(REGISTRY)
+    events = {
+        "git": Activity("git", "abc", start, "Protect retries", "backend", branch="topic",
+                        kind=ActivityType.COMMIT),
+        "jira": Activity("jira", "PAY-5/7", start, "Review → Done", "Retry", ticket="PAY-5",
+                         kind=ActivityType.TICKET_TRANSITION),
+        "github": Activity("github", "org/backend#4", start, "PAY-5 Fix", "org/backend",
+                           branch="topic", kind=ActivityType.PULL_REQUEST, change_id="4"),
+        "gitlab": Activity("gitlab", "org/backend!1/review/6", start, "PAY-5 Reviewed", "org/backend",
+                           kind=ActivityType.CODE_REVIEW, change_id="1"),
+    }
+    for calendar in ("google", "outlook"):
+        events[calendar] = Activity(calendar, "event", start, "Sync", "Scheduled meetings",
+                                    end=start + timedelta(hours=1), uid="mirror", kind=ActivityType.MEETING)
+    for name, event in events.items():
+        provider = Mock()
+        provider.name = name
+        provider.fetch = AsyncMock(return_value=SyncResult([event]))
+        monkeypatch.setitem(REGISTRY, name, Mock(return_value=provider))
+    monkeypatch.setenv("OUTLOOK_ICS_URL", "")
+    assert main(["add", "Pairing", "--ticket", "PAY-5", "--date", day, "--tz", "UTC"]) == 0
+    options = ["--date", day, "--tz", "UTC", "--sources", sources]
+    assert main(["sync", *options]) == 0
+    capsys.readouterr()
+    for name in events:
+        REGISTRY[name].return_value.fetch = AsyncMock(side_effect=AssertionError("unexpected fetch"))
+    assert main(["standup", *options, "--offline", "--summary", "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert all(report["complete"].values())
+    assert len(report["days"][day]) == 6
+    assert len(report["standup"][0]["lines"]) == 1
+    line = report["standup"][0]["lines"][0]
+    assert all(part in line for part in ["PAY-5", "Protect retries", "Reviewed", "Pairing", "Review → Done"])
+    for name in events:
+        REGISTRY[name].return_value.fetch.assert_not_called()

@@ -5,10 +5,11 @@ from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
 from logit.auth.credentials import manage, vault
-from logit.config.settings import DAYS, Settings, location, save, timezone
+from logit.config.settings import DAYS, Settings, add_repositories, location, save, timezone
 from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.outlook import ics
+from logit.providers.changes import repositories
 from logit.storage import snapshots
 
 
@@ -57,8 +58,10 @@ def wizard(settings):
                 continue
             if not Confirm.ask(f"Connect {source}?", default=False):
                 continue
-            if source in ("github", "gitlab") and not settings.providers.get(source):
-                print(f'Add [{source}] and repositories = ["owner/project"] to {location()} to enable discovery.')
+            if source in ("github", "gitlab") and source not in settings.providers:
+                raw = Prompt.ask("Repositories (owner/project, comma-separated)")
+                projects = list(repositories({"repositories": [v.strip() for v in raw.split(",")]}))
+                add_repositories(source, projects)
             if source == "outlook" and Confirm.ask("Use a published ICS feed?", default=True):
                 if ics.subscription(include_saved=False):
                     print("Using the existing Outlook feed from .env or the environment.")
