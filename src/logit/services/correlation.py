@@ -36,7 +36,7 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
             keys = (explicit.upper() if TICKET.fullmatch(explicit) else explicit, *keys)
         candidates[a] = tuple(dict.fromkeys(keys))
         if a.kind == ActivityType.PULL_REQUEST and a.change_id:
-            changes[(a.source, a.project, a.change_id)] = keys or (f"{a.project}!{a.change_id}",)
+            changes[(a.source, a.project, a.change_id)] = keys or (a.identity.split(":", 1)[1],)
 
     buckets = defaultdict(list)
     related = defaultdict(dict)
@@ -47,6 +47,8 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
             keys = (*parent, *keys)
         elif a.kind == ActivityType.PULL_REQUEST and parent and not keys:
             keys = parent
+        elif a.kind == ActivityType.CODE_REVIEW and a.change_id and not keys:
+            keys = (a.id.split("/review/")[0],)
         key = keys[0] if keys else ""
         # Unrelated activity stays in its original project or category.
         group = (key, "" if key else a.project or a.kind.value.replace("_", " ").title())
@@ -60,5 +62,6 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
         key, fallback = group
         ticket = titles.get(key)
         title = f"{key} · {ticket.project}" if ticket else key or fallback
-        work.append(WorkItem(key, title, tuple(items), tuple(related[group]), ticket.link if ticket else ""))
+        link = ticket.link if ticket else next((a.link for a in items if a.link), "")
+        work.append(WorkItem(key, title, tuple(items), tuple(related[group]), link))
     return work

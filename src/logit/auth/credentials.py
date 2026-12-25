@@ -1,4 +1,5 @@
 import os
+from getpass import getpass
 import keyring
 
 from ..network import SourceError
@@ -44,12 +45,15 @@ def manage(action, source):
             vault("delete", source)
     else:
         vault("get", source)
-        if source == "jira":
-            from ..providers.jira import login
-        else:
-            from .oauth import login
         try:
-            token = login() if source == "jira" else login(source)
+            if source in ("github", "gitlab"):
+                token = getpass(f"{source} read-only token: ").strip()
+            elif source == "jira":
+                from ..providers.jira import login
+                token = login()
+            else:
+                from .oauth import login
+                token = login(source)
         except EOFError:
             raise SourceError("Login requires an interactive terminal") from None
         if not token:

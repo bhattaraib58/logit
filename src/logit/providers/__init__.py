@@ -1,3 +1,4 @@
+import asyncio
 import os
 from functools import partial
 from shutil import which
@@ -7,7 +8,7 @@ from ..auth.credentials import vault
 from ..domain import HealthStatus, SyncResult
 from ..storage import database, repositories
 from ..network import SourceError, session
-from . import calendars, git, jira
+from . import calendars, git, github, gitlab, jira
 from .base import ActivityProvider, BlockingProvider, Query
 from .outlook import ics
 
@@ -20,7 +21,6 @@ class Git(BlockingProvider):
         return git.collect(window, self.query.path, self.query.aliases)
 
     async def health_check(self):
-        import asyncio
         return await asyncio.to_thread(self.check_repository)
 
     def check_repository(self):
@@ -74,6 +74,15 @@ class Calendar(Account):
         return calendars.collect(window, self.name, options)
 
 
+class CodeHost(Account):
+    def configured(self):
+        return bool(self.query.settings.get(self.name)) and super().configured()
+
+    def activities(self, window, options):
+        provider = github if self.name == "github" else gitlab
+        return provider.collect(window, options)
+
+
 class Jira(Account):
     def activities(self, window, options):
         return jira.collect(window, options)
@@ -84,6 +93,8 @@ REGISTRY: dict[str, Callable[[Query], ActivityProvider]] = {
     "google": partial(Calendar, "google"),
     "outlook": partial(Calendar, "outlook"),
     "jira": partial(Jira, "jira"),
+    "github": partial(CodeHost, "github"),
+    "gitlab": partial(CodeHost, "gitlab"),
     "local": partial(Local, "local"),
 }
 CONNECTED = tuple(name for name in REGISTRY if name not in ("git", "local"))
