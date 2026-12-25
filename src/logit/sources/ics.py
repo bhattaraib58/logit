@@ -4,16 +4,15 @@ import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from io import StringIO
-from urllib.error import HTTPError
+import httpx
 from urllib.parse import urlsplit
-from urllib.request import Request, build_opener
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
 from ..credentials import vault
-from ..network import NoRedirect, SourceError
+from ..network import session, SourceError
 from ..oauth import project_root
 
 
@@ -39,15 +38,16 @@ def download(url):
         raise SourceError("Use an HTTPS Outlook calendar subscription URL")
     limit = 16 * 1024 * 1024
     try:
-        req = Request(url, headers={"Accept": "text/calendar"})
-        with build_opener(NoRedirect).open(req, timeout=20) as response:
-            raw = response.read(limit + 1)
-        if len(raw) > limit:
-            raise SourceError("Outlook feed exceeds 16 MiB")
+        with session() as client, client.stream("GET", url, headers={"Accept": "text/calendar"}, timeout=20) as response:
+            if not response.is_success:
+                raise SourceError(f"Outlook feed returned HTTP {response.status_code}. Check the published ICS link.")
+            raw = bytearray()
+            for chunk in response.iter_bytes(chunk_size=65536):
+                raw.extend(chunk)
+                if len(raw) > limit:
+                    raise SourceError("Outlook feed exceeds 16 MiB")
         return raw.decode("utf-8-sig")
-    except HTTPError as exc:
-        raise SourceError(f"Outlook feed returned HTTP {exc.code}. Check the published ICS link.") from None
-    except (OSError, ValueError):
+    except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
         raise SourceError("Could not download the Outlook ICS feed. Check connectivity and the link.") from None
 
 

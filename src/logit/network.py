@@ -1,36 +1,47 @@
-import json
+"""One HTTP connection pool per provider run. Never expose URLs in errors."""
 import time
-from urllib.error import HTTPError
-from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+import httpx
 
 
 class SourceError(Exception):
     """Safe to display. Do not include request data or response bodies."""
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+_current: ContextVar[httpx.Client | None] = ContextVar("http_client", default=None)
+
+
+@contextmanager
+def session():
+    active = _current.get()
+    if active is not None:
+        yield active
+        return
+    with httpx.Client(timeout=15, follow_redirects=False) as client:
+        token = _current.set(client)
+        try:
+            yield client
+        finally:
+            _current.reset(token)
 
 
 def request(url, *, auth=None, params=None, form=None):
-    if params:
-        url += "?" + urlencode(params)
-    data = urlencode(form).encode() if form else None
     headers = {"Accept": "application/json"}
     if auth:
         headers["Authorization"] = auth
-    req = Request(url, data=data, headers=headers)
-    for attempt in range(3):
-        try:
-            with build_opener(NoRedirect).open(req, timeout=15) as response:
-                return json.load(response)
-        except HTTPError as exc:
-            delay = exc.headers.get("Retry-After", str(2 ** attempt))
-            if (form or attempt == 2 or exc.code not in (429, 502, 503, 504)
-                    or not delay.isdigit() or int(delay) > 10):
-                raise SourceError(f"HTTP {exc.code}. Check permissions and account settings.") from None
-            time.sleep(int(delay))
-        except (OSError, ValueError):
-            raise SourceError("Network error or invalid response") from None
+    with session() as client:
+        for attempt in range(3):
+            try:
+                response = client.request("POST" if form else "GET", url, params=params, data=form, headers=headers)
+                if response.is_success:
+                    return response.json()
+                code = response.status_code
+                delay = response.headers.get("Retry-After", str(2 ** attempt))
+                if (form or attempt == 2 or code not in (429, 502, 503, 504)
+                        or not delay.isdigit() or int(delay) > 10):
+                    raise SourceError(f"HTTP {code}. Check permissions and account settings.")
+                time.sleep(int(delay))
+            except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
+                raise SourceError("Network error or invalid response") from None
