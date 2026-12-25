@@ -7,10 +7,10 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from .. import config, providers
 from ..domain import dates
-from . import local, setup
-from .standup import run_report
 from ..auth.credentials import manage
 from ..network import SourceError
+from . import local, setup
+from .standup import run_report
 
 
 def make_parser():

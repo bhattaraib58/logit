@@ -56,6 +56,8 @@ def wizard(settings):
                 continue
             if not Confirm.ask(f"Connect {source}?", default=False):
                 continue
+            if source in ("github", "gitlab") and not settings.providers.get(source):
+                print(f'Add [{source}] and repositories = ["owner/project"] to {location()} to enable discovery.')
             if source == "outlook" and Confirm.ask("Use a published ICS feed?", default=True):
                 if ics.subscription(include_saved=False):
                     print("Using the existing Outlook feed from .env or the environment.")

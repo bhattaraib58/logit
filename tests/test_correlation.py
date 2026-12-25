@@ -49,3 +49,11 @@ class Correlation(unittest.TestCase):
             self.assertFalse(result.errors)
             self.assertEqual({i.title: i.branch for i in result.items},
                              {"Shared": "", "First": "feature/PAY-123", "Second": "feature/PAY-123"})
+
+    def test_explicit_issue_url_and_project_reference_match(self):
+        now = datetime.now(UTC)
+        first = Activity("git", "sha", now, "Fix https://github.com/acme/repo-2/issues/17",
+                         kind=Kind.COMMIT)
+        second = Activity("local", "note", now, "Check #17", "acme/repo-2", kind=Kind.NOTE)
+        work, = correlate([first, second])
+        self.assertEqual(work.key, "acme/repo-2#17")

@@ -25,6 +25,11 @@ def check(settings, args):
         if name in warnings:
             console.print(f"! {name:<8} {warnings[name]}", style="yellow")
             failed = True
+        elif name in ("github", "gitlab") and not settings.providers.get(name):
+            console.print(f"· {name:<8} No repositories configured")
+            failed |= bool(requested)
+        elif name == "local" and name not in connected:
+            console.print("· local    No local entries yet. Use logit add or logit block.")
         elif name not in connected:
             console.print(f"· {name:<8} No usable credential found. Run logit setup.")
             failed |= bool(requested)

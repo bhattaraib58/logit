@@ -14,7 +14,9 @@ def references(item: Activity) -> tuple[str, ...]:
         return ()
     keys, issues = [], []
     for text in (*item.references, item.title, item.branch):
-        keys.extend(key.upper() for key in TICKET.findall(text))
+        # Do not interpret a repository slug in an issue URL as a Jira key.
+        subject = re.sub(r"https://(?:github|gitlab)\.com/[^ ]+", " ", text)
+        keys.extend(key.upper() for key in TICKET.findall(subject))
         for project, number in ISSUE.findall(text):
             if project or item.project:
                 issues.append(f"{project or item.project}#{number}")
@@ -50,7 +52,8 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
         elif a.kind == ActivityType.PULL_REQUEST and parent and not keys:
             keys = parent
         elif a.kind == ActivityType.CODE_REVIEW and a.change_id and not keys:
-            keys = (a.id.split("/review/")[0],)
+            parent_id = a.id.split("/review/")[0]
+            keys = (manual.get(f"{a.source}:{parent_id}", parent_id),)
         key = keys[0] if keys else ""
         # Unrelated activity stays in its original project or category.
         group = (key, "" if key else a.project or a.kind.value.replace("_", " ").title())
