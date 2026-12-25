@@ -4,7 +4,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from . import accounts
+from . import providers
 from .config import DAYS, Settings, location, save, timezone
 from .credentials import manage, vault
 from .network import SourceError
@@ -40,7 +40,7 @@ def wizard(settings):
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
     automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
-    sources = () if automatic else choose("Sources (git,google,outlook,jira)", ("git", *accounts.CONNECTED),
+    sources = () if automatic else choose("Sources (git,google,outlook,jira)", ("git", *providers.CONNECTED),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
     new = Settings(path.resolve(), zone, days, sources, compact, settings.providers)
@@ -51,7 +51,7 @@ def wizard(settings):
     save(new)
     print("Preferences saved. Existing logins are unchanged.")
     if Confirm.ask("Connect or update accounts now?", default=False):
-        for source in accounts.CONNECTED:
+        for source in providers.CONNECTED:
             if sources and source not in sources:
                 continue
             if not Confirm.ask(f"Connect {source}?", default=False):

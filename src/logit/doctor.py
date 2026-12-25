@@ -3,7 +3,7 @@ from shutil import which
 
 from rich.console import Console
 
-from . import accounts, config
+from . import providers, config
 from .domain import Window
 from .sources import git
 
@@ -13,9 +13,7 @@ def check(settings, args):
     zone = config.timezone(settings.zone)
     window = Window.ending(datetime.now(zone).date(), 1, zone)
     path = (args.path or settings.path).expanduser().resolve()
-    requested = tuple(s.strip() for s in args.sources.split(",")) if args.sources else settings.sources
-    if any(s not in ("git", *accounts.CONNECTED) for s in requested):
-        raise ValueError("Unknown activity source")
+    requested = providers.names(args.sources) if args.sources is not None else settings.sources
     console.print(f"Logit · {config.location()} · {window.last} ({settings.zone})", style="bold")
     failed = False
     if not requested or "git" in requested:
@@ -26,23 +24,22 @@ def check(settings, args):
             console.print(f"! git      Check Git installation and projects directory {path}", style="yellow")
         else:
             console.print(f"✓ git      {count} repositories in {path}", style="green")
-    connected, warnings = accounts.discover(requested or accounts.CONNECTED)
-    for warning in warnings:
-        console.print(f"! {warning}", style="yellow")
-        failed = True
-    for name in accounts.CONNECTED:
-        if requested and name not in requested:
-            continue
-        if name not in connected:
+    candidates = [name for name in (requested or providers.CONNECTED) if name != "git"]
+    connected, warnings = providers.discover(candidates)
+    query = providers.Query(window, path, frozenset(), settings.providers)
+    results = {} if args.offline else providers.collect(connected, query)
+    for name in candidates:
+        if name in warnings:
+            console.print(f"! {name:<8} {warnings[name]}", style="yellow")
+            failed = True
+        elif name not in connected:
             console.print(f"· {name:<8} No usable credential found. Run logit setup.")
             failed |= bool(requested)
         elif args.offline:
             console.print(f"· {name:<8} Configured locally (access unverified)")
+        elif results[name].errors:
+            failed = True
+            console.print(f"! {name:<8} {results[name].errors[0]}", style="red")
         else:
-            result = accounts.collect(name, window, settings.providers)
-            if result.errors:
-                failed = True
-                console.print(f"! {name:<8} {result.errors[0]}", style="red")
-            else:
-                console.print(f"✓ {name:<8} Connected · {len(result.items)} items today", style="green")
+            console.print(f"✓ {name:<8} Connected · {len(results[name].items)} items today", style="green")
     return int(failed)

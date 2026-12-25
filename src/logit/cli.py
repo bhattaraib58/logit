@@ -5,19 +5,18 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import accounts, config, dates, setup, terminal
+from . import providers, config, dates, setup, terminal
 from .credentials import manage
 from .network import SourceError
 from .report import build, render
-from .sources import git
 
 
-def main(argv=None):
+def make_parser():
     parser = argparse.ArgumentParser(prog="logit")
     commands = parser.add_subparsers(required=True, dest="command")
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
-    auth.add_argument("source", choices=accounts.CONNECTED)
+    auth.add_argument("source", choices=providers.CONNECTED)
     commands.add_parser("setup", help="Set preferences and connect accounts")
     commands.add_parser("config", help="Show preferences without secrets")
     doctor = commands.add_parser("doctor", help="Check Git and connected accounts")
@@ -43,6 +42,11 @@ def main(argv=None):
     commands.add_parser("week", parents=[options], help="Monday through today")
     last = commands.add_parser("last", parents=[options], help="Last N days or last Friday")
     last.add_argument("period", type=str.lower, metavar="N|WEEKDAY")
+    return parser
+
+
+def main(argv=None):
+    parser = make_parser()
     args = parser.parse_args(dates.normalize(sys.argv[1:] if argv is None else argv))
     if args.command == "auth":
         try:
@@ -67,6 +71,10 @@ def main(argv=None):
     except (SourceError, OSError, ValueError, ZoneInfoNotFoundError) as exc:
         print(f"Logit configuration: {exc}", file=sys.stderr)
         return 1
+    return run_report(parser, args, settings)
+
+
+def run_report(parser, args, settings):
     if args.command == "last":
         if args.period in dates.WEEKDAYS:
             args.command = "last " + args.period
@@ -86,32 +94,34 @@ def main(argv=None):
     except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
     path = (args.path or settings.path).expanduser().resolve()
-    if args.sources is None and settings.sources:
-        sources = settings.sources
-    elif args.sources is None:
-        sources, warnings = accounts.discover()
-        for warning in warnings:
-            print(f"Skipped account check: {warning}", file=sys.stderr)
-    else:
-        sources = list(dict.fromkeys(s.strip() for s in args.sources.split(",")))
-        if not set(sources) <= {"git", *accounts.CONNECTED}:
-            parser.error("Unknown activity source")
+    try:
+        sources = providers.names(args.sources) if args.sources is not None else settings.sources
+    except ValueError as exc:
+        parser.error(str(exc))
+    if not sources:
+        sources, warnings = providers.discover()
+        for name, warning in warnings.items():
+            print(f"Skipped account check: {name}: {warning}", file=sys.stderr)
     if "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
-    results = {}
-    for source in sources:
-        if source == "git":
-            results[source] = git.collect(window, path, {s.casefold() for s in args.email})
-        else:
-            results[source] = accounts.collect(source, window, settings.providers)
+    query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
+    results = providers.collect(sources, query)
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
     report = build(window, results)
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
+    if not display(args, settings, report):
+        return 1
+    if all(r.errors and not r.items for r in results.values()):
+        return 1
+    return 3 if any(r.errors for r in results.values()) else 0
+
+
+def display(args, settings, report):
     fmt = args.format or ("markdown" if args.edit or args.copy else "rich" if sys.stdout.isatty() else "text")
-    if fmt != "json" and not args.show_empty and not selected:
+    if fmt != "json" and not args.show_empty and not (args.command == "standup" and args.days is None):
         active = {k: v for k, v in report["days"].items() if v}
         if active:
             report["days"] = active
@@ -127,8 +137,6 @@ def main(argv=None):
                 print("Copied report to clipboard", file=sys.stderr)
         except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             print(f"Export failed: {exc}", file=sys.stderr)
-            return 1
+            return False
         print(output)
-    if all(r.errors and not r.items for r in results.values()):
-        return 1
-    return 3 if any(r.errors for r in results.values()) else 0
+    return True

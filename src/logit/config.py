@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 from .dates import WEEKDAYS
+from .providers import REGISTRY
 
 DAYS = tuple(day[:3] for day in WEEKDAYS)
 START = "# >>> logit setup >>>"
@@ -56,7 +57,7 @@ def load():
         raise ValueError("Check path, zone and compact settings")
     if not isinstance(days, list) or not days or any(day not in DAYS for day in days):
         raise ValueError("Select at least one workday from mon through sun")
-    if not isinstance(sources, list) or any(s not in ("git", "jira", "google", "outlook") for s in sources):
+    if not isinstance(sources, list) or any(s not in REGISTRY for s in sources):
         raise ValueError("Unknown default sources")
     return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data)
 
