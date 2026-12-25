@@ -43,20 +43,27 @@ uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
 
 `--edit` opens a temporary report in VISUAL, EDITOR or vi. Save and close the editor to print the result. `--copy` copies Markdown by default, or plain text with `--format text`. It uses pbcopy, wl-copy, xclip or clip.exe. Review the report before sharing. Editing does not change source data.
 
+## Standup summaries
+
+`uv run logit standup` groups work by ticket and separates plans, reported blockers and scheduled meetings. It uses recorded activity only. Add a plan explicitly with `logit plan`. Use `standup --details` for the full timeline. Explicit date ranges keep the timeline by default. Try `uv run logit standup -d 10 --summary` for a brief covering ten dates. JSON retains daily activity alongside the generated standup.
+
 ## Work items and manual links
 
 Inspect one ticket over the past ten dates or set a longer window. Keys can come from local activity even if Jira is disconnected.
 
 ```sh
 uv run logit add "Investigated refund retries" --ticket PAY-142
+uv run logit plan "Test the retry limit" --ticket PAY-142
 uv run logit block "Waiting for staging credentials" --ticket PAY-142
 uv run logit work PAY-142 -d 14
 uv run logit work PAY-142 --sources local --format slack
 ```
 
-Use `--date YYYY-MM-DD` on `add` or `block` to backdate an entry. A blocker records a point in time. The report does not infer whether it is still open. Slack output is copyable text and sends nothing.
+Use `--date YYYY-MM-DD` on `add`, `plan` or `block` to backdate an entry. A blocker records a point in time. The report does not infer whether it is still open. Slack output is copyable text and sends nothing.
 
-Logit groups each activity once. Jira status changes stay on their original ticket. For other entries, a manual link wins over inferred references. Matching looks for ticket keys in subjects, pull request titles and branch names, then repository-scoped issue references such as `team/project#42` and GitHub or GitLab issue URLs. Reviews follow the parent change when available. Git uses currently visible branch tips and avoids assigning ambiguous shared ancestry. Deleted branch names cannot always be recovered. Meeting titles never trigger automatic links.
+Use the ID printed when saving an entry to update it with `uv run logit edit local:ID "Revised text"` or delete it with `uv run logit remove local:ID`. These commands affect only local entries.
+
+Logit groups each activity once. Jira status changes stay on their original ticket. For other entries, a manual link wins over inferred references. Matching looks for ticket keys in subjects, pull request titles and branch names, then repository-scoped issue references such as `team/project#42` and GitHub or GitLab issue URLs. Reviews follow the parent change when available. Git uses currently visible branch tips and avoids assigning ambiguous shared ancestry. An unambiguous match between a Git branch and a pull or merge request in a matching repository can associate commits with the ticket in its title. Deleted branch names cannot always be recovered. Meeting titles never trigger automatic links.
 
 To override a match, find the row's `identity` in JSON. Replace the example identity below with the complete value, including the source prefix. Unlinking restores automatic matching.
 
@@ -68,7 +75,25 @@ uv run logit unlink git:FULL_COMMIT_SHA
 
 JSON rows include `kind`, `identity`, `work_item`, `related` and `branch`. A work query filters by the primary work item. Explicit links also work through an optional `[associations]` table in your settings with entries such as `"git:FULL_COMMIT_SHA" = "PAY-142"`. SQLite links take precedence.
 
-Local notes, blockers and links live in `~/.local/share/logit/logit.db`. Set `LOGIT_DATABASE` to select another file. SQLite stores these entries as plain text with owner-only file permissions on creation. Reports do not persist fetched account history. Automatic discovery includes the local source once the database exists. If you selected fixed sources, include `local` to see manual entries.
+Automatic discovery includes `local` once you save an entry. If you selected fixed sources, include `local` to see manual entries.
+
+## Sync and offline history
+
+Run `sync` to start saving activity for the selected sources and settings. Until then, reports fetch live activity. Sync defaults to ten dates.
+
+```sh
+uv run logit sync -d 10
+uv run logit last 10 --offline
+uv run logit cache status
+uv run logit sync --source jira -d 30 --full
+uv run logit cache clear --source jira
+```
+
+Sync refreshes today and yesterday and fills missing or stale dates. Ordinary reports reuse synced data for five minutes for today and yesterday and 24 hours for older dates. Online reports always refresh today's Git history. Logit fetches adjacent dates together. Use `--full` to pick up older edits immediately. Each Outlook ICS refresh downloads the whole feed.
+
+Offline reports read matching snapshots and local entries without contacting providers. Use the same time zone, project path and source settings as the sync. Missing dates are reported as incomplete. A failed refresh preserves previous snapshots and reports the error. Run `uv run logit doctor --offline` to check saved coverage and last sync times.
+
+SQLite stores notes, plans, blockers, links and synced history in plain text in `~/.local/share/logit/logit.db` with owner-only permissions on creation. Set `LOGIT_DATABASE` to change the location. Refresh deadlines do not delete history. Run `uv run logit cache clear` to remove all snapshots while keeping local entries and manual links.
 
 ## Preferences and diagnostics
 
@@ -178,7 +203,7 @@ Save the file and test the feed. Skip `auth login outlook` for ICS.
 uv run logit standup --sources outlook -d 10
 ```
 
-Logit fetches the feed on each run. Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file and both take precedence over a saved feed. Set `OUTLOOK_ICS_URL` to an empty string to use Graph instead. `uv run logit auth logout outlook` removes both Keychain entries for Graph and ICS. It leaves your external settings untouched. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
+Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file and both take precedence over a saved feed. Set `OUTLOOK_ICS_URL` to an empty string to use Graph instead. `uv run logit auth logout outlook` removes both Keychain entries for Graph and ICS. It leaves your external settings untouched. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
 
 The reader handles timed meetings, daily through yearly recurrence rules, exclusions and rescheduled instances. It skips cancelled and all-day events. A feed may omit your RSVP status. Use Graph for account-specific RSVP filtering and multiple calendars.
 
@@ -197,7 +222,7 @@ uv run logit standup --sources git,google,outlook -d 10
 
 ## GitHub and GitLab
 
-Both integrations are optional. Add only the repositories you want to read to `~/.config/logit/config.toml` alongside any existing settings.
+Both integrations are optional. Setup prompts for repositories when connecting a code host for the first time. To configure them manually, add only the repositories you want to read to `~/.config/logit/config.toml` alongside any existing settings.
 
 ```toml
 [github]
@@ -217,7 +242,7 @@ uv run logit doctor --sources gitlab
 uv run logit last 10 --sources git,github,gitlab
 ```
 
-The environment alternatives are `LOGIT_GITHUB_TOKEN` and `LOGIT_GITLAB_TOKEN`. The readers query GitHub.com and GitLab.com only. GitHub includes your [opened pull requests](https://docs.github.com/en/rest/pulls/pulls) and [submitted reviews](https://docs.github.com/en/rest/pulls/reviews). GitLab includes your [opened merge requests](https://docs.gitlab.com/api/merge_requests/) and [diff comments](https://docs.gitlab.com/api/notes/). General discussion and approval history are outside the GitLab reader's coverage. Large projects may require many requests.
+The environment alternatives are `LOGIT_GITHUB_TOKEN` and `LOGIT_GITLAB_TOKEN`. The readers query GitHub.com and GitLab.com only. GitHub includes your [opened pull requests](https://docs.github.com/en/rest/pulls/pulls) and [submitted reviews](https://docs.github.com/en/rest/pulls/reviews). GitLab includes your [opened merge requests](https://docs.gitlab.com/api/merge_requests/) and [diff comments](https://docs.gitlab.com/api/notes/). Both providers include merges of requests you authored, even when opened before the report window. General discussion and approval history are outside the GitLab reader's coverage. Large projects may require many requests.
 
 ## Verify the combined report
 
@@ -237,7 +262,7 @@ Run `uv run pytest -q`. The suite uses temporary Git repositories and simulated 
 - `providers/base.py` defines the async `ActivityProvider` contract. Each integration owns its `providers/<name>/provider.py` class. Register it in `providers/registry.py`. Existing blocking clients run off the event loop. The cursor argument is reserved for providers supporting incremental reads. Current providers fetch complete requested windows.
 - `services/` coordinates bounded parallel reads, correlation, daily reports and counts.
 - `cli/`, `config/`, `auth/` and `renderers/` handle commands, preferences, credentials and output separately.
-- `storage/` contains the SQLite repository and versioned migrations for user-entered data.
+- `storage/` contains the SQLite repository and versioned migrations for user-entered data and daily source snapshots.
 
 ## License
 
