@@ -23,7 +23,8 @@ def check(settings, args):
             failed = True
             console.print(f"! git      Check Git installation and projects directory {path}", style="yellow")
         else:
-            console.print(f"✓ git      {count} repositories in {path}", style="green")
+            label = "repository" if count == 1 else "repositories"
+            console.print(f"✓ git      {count} {label} in {path}", style="green")
     candidates = [name for name in (requested or providers.CONNECTED) if name != "git"]
     connected, warnings = providers.discover(candidates)
     query = providers.Query(window, path, frozenset(), settings.providers)

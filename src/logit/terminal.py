@@ -20,7 +20,7 @@ def clean(value):
 def show(report, compact=False, console=None):
     console = console or Console()
     for day, rows in report["days"].items():
-        heading = date.fromisoformat(day).strftime("%A, %b %d · %Y")
+        heading = date.fromisoformat(day).strftime("%A, %b %d · %Y") if rows else day
         console.rule(Text(heading, style="bold cyan"), align="left", style="dim cyan")
         if not rows:
             console.print("  No activity found" if all(report["complete"].values()) else "  Incomplete data", style="dim")

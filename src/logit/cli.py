@@ -12,7 +12,11 @@ from .report import build, render
 
 
 def make_parser():
-    parser = argparse.ArgumentParser(prog="logit")
+    parser = argparse.ArgumentParser(
+        prog="logit",
+        description="Show today’s activity, or choose a report below.",
+        epilog="Examples: logit last 10 · logit last friday · logit 2026-12-24 · logit standup --copy",
+    )
     commands = parser.add_subparsers(required=True, dest="command")
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
@@ -105,26 +109,34 @@ def run_report(parser, args, settings):
     if "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
     query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
-    results = providers.collect(sources, query)
+    if sys.stderr.isatty() and len(sources) > 1:
+        from rich.console import Console
+        with Console(stderr=True).status("Fetching " + ", ".join(sources)):
+            results = providers.collect(sources, query)
+    else:
+        results = providers.collect(sources, query)
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
     report = build(window, results)
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
-    if not display(args, settings, report):
+    if not display(args, settings, report, selected):
         return 1
     if all(r.errors and not r.items for r in results.values()):
         return 1
     return 3 if any(r.errors for r in results.values()) else 0
 
 
-def display(args, settings, report):
+def display(args, settings, report, selected):
     fmt = args.format or ("markdown" if args.edit or args.copy else "rich" if sys.stdout.isatty() else "text")
-    if fmt != "json" and not args.show_empty and not (args.command == "standup" and args.days is None):
+    if fmt != "json" and not args.show_empty and not selected:
         active = {k: v for k, v in report["days"].items() if v}
         if active:
             report["days"] = active
+        elif len(report["days"]) > 1:
+            first, last = next(iter(report["days"])), next(reversed(report["days"]))
+            report["days"] = {f"{first} – {last}": []}
     if fmt == "rich":
         terminal.show(report, settings.compact if args.compact is None else args.compact)
     else:

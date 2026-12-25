@@ -1,6 +1,6 @@
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from io import StringIO
 from unittest.mock import patch
@@ -47,6 +47,13 @@ class Shortcuts(unittest.TestCase):
     @patch("logit.terminal.copy")
     @patch("logit.terminal.edit", return_value="edited")
     def test_edit_before_copy(self, edit, copy, git):
-        with redirect_stdout(StringIO()):
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             main(["standup", "--sources", "git", "--edit", "--copy"])
         copy.assert_called_once_with("edited")
+
+    @patch("logit.sources.git.collect", return_value=Result())
+    def test_empty_ranges(self, git):
+        for flags, count in [([], 1), (["--show-empty"], 10)]:
+            with redirect_stdout(StringIO()) as output:
+                main(["last", "10", "--sources", "git", "--format", "rich", *flags])
+            self.assertEqual(output.getvalue().count("No activity found"), count)
