@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field, fields
-from typing import Any
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 
 class ActivityType(StrEnum):

@@ -1,15 +1,17 @@
 """Bounded concurrency with stable ordering and source-local failures."""
 import asyncio
 import sqlite3
+from collections.abc import Mapping, Sequence
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
+from logit.providers.base import Query
 from logit.providers.registry import REGISTRY
 from logit.services import history
 from logit.storage import snapshots
 
 
-async def discover(query, requested=None):
+async def discover(query: Query, requested: Sequence[str] | None = None) -> tuple[list[str], dict[str, str]]:
     """Check local configuration in registry order and isolate unreadable accounts."""
     ready, warnings = [], {}
     for name in requested if requested is not None else REGISTRY:
@@ -25,12 +27,15 @@ async def discover(query, requested=None):
     return ready, warnings
 
 
-async def run(sources, query, *, diagnose=False, cursors=None, mode="live"):
+async def run(
+    sources: Sequence[str], query: Query, *, diagnose: bool = False,
+    cursors: Mapping[str, str] | None = None, mode: str = "live",
+) -> dict[str, HealthStatus | SyncResult]:
     """Fetch or diagnose sources concurrently and return results in request order."""
     limit = asyncio.Semaphore(4)
     saved = history.available(query, sources) if mode in ("auto", "refresh") else {}
 
-    async def execute(name):
+    async def execute(name: str) -> HealthStatus | SyncResult:
         """Isolate one provider failure so the other providers can finish."""
         async with limit:
             try:

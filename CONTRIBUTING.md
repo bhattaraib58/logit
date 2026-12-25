@@ -105,3 +105,18 @@ Licensed under [The License](LICENSE).
 4. Run `ruby -c Formula/logit.rb`. After the tap is available, run `brew install --build-from-source bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` in a clean environment. The tap command is in the README.
 
 CI builds and tests the distribution without publishing it.
+
+### Code quality
+
+Run these checks from the repository root. The lint and type-check tools use isolated uv environments so they do not ship with Logit.
+
+```sh
+uv sync --locked --python 3.13
+uvx ruff@0.12.11 check src tests
+uvx pyright@1.1.405 --pythonpath .venv/bin/python
+uv run --locked pytest -q
+```
+
+Ruff checks source and tests, including public API docstrings in application code. Pyright initially covers the domain, services and provider protocol. On Windows, use `.venv/Scripts/python.exe` for the interpreter path.
+
+Keep command parsing in `cli/arguments.py` and command dispatch in `cli/app.py`. Providers translate external data into activities. Services handle correlations, sync policy and report construction. Renderers format the resulting rows. Document assumptions near the code that relies on them, especially for calendar boundaries, privacy and partial failures.

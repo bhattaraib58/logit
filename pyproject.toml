@@ -29,3 +29,20 @@ include = ["logit*"]
 
 [dependency-groups]
 dev = ["pytest>=9"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "D101", "D102", "D103", "D105", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "basic"
+include = ["src/logit/domain", "src/logit/services", "src/logit/providers/base.py"]
+extraPaths = ["src"]

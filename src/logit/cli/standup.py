@@ -104,7 +104,7 @@ def _sources(parser, args, settings, query: Query, mode: str):
         return asyncio.run(sync.discover(query))
     saved = history.available(query)
     sources = [name for name in registry.REGISTRY if name in saved]
-    if registry.REGISTRY["local"](query).configured():
+    if asyncio.run(registry.REGISTRY["local"](query).is_configured()):
         sources.append("local")
     return sources, {}
 
