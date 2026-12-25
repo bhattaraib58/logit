@@ -3,6 +3,7 @@ from logit.storage import snapshots
 
 
 def cache(args):
+    """Inspect or clear fetched snapshots without changing manual entries."""
     if args.action == "clear":
         count = snapshots.clear(args.source)
         print(f"Cleared {count} saved source-days. Local entries and links were preserved.")
@@ -19,6 +20,7 @@ def cache(args):
 
 
 def show_sync(results):
+    """Summarize fetched and reused dates for each provider."""
     for name, result in results.items():
         state = "incomplete" if result.errors else "ok"
         print(f"{name} · {state} · {len(result.items)} activities · "

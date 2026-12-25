@@ -10,6 +10,7 @@ COMMANDS = {*KINDS, "link", "unlink", "edit", "remove"}
 
 
 def register(commands):
+    """Register note, plan, blocker and manual association commands."""
     for command, label in KINDS.items():
         cmd = commands.add_parser(command, help=f"Save a local {label}")
         cmd.add_argument("message", help="Text to record")
@@ -29,6 +30,7 @@ def register(commands):
 
 
 def handle(args, settings):
+    """Apply one local change using the profile time zone for backdated entries."""
     target = getattr(args, "ticket", None)
     if target is not None and not target.strip():
         raise ValueError("Enter a work item key")

@@ -19,6 +19,7 @@ from logit.storage import snapshots
 
 
 def describe(settings):
+    """Display the effective preferences without printing provider credentials."""
     console = Console(markup=False, highlight=False)
     console.print(f"Settings   {location()}")
     console.print(f"Database   {paths.database()}")
@@ -34,6 +35,7 @@ def describe(settings):
 
 
 def choose(prompt, allowed, default):
+    """Collect a validated list through a checklist or comma-separated input."""
     if interactive.enabled():
         return interactive.checklist(prompt, {v: v.title() for v in allowed}, default.split(","))
     while True:
@@ -44,9 +46,8 @@ def choose(prompt, allowed, default):
         print("Choose comma-separated values from " + ", ".join(allowed))
 
 
-def wizard(settings):
-    console = Console()
-    console.rule("Welcome to Logit")
+def _preferences(settings):
+    """Collect and validate report defaults without writing the configuration."""
     path = Path(Prompt.ask("Projects directory", default=str(settings.path.resolve()))).expanduser()
     if not path.is_dir():
         raise ValueError("Choose an existing directory")
@@ -57,6 +58,11 @@ def wizard(settings):
     sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(registry.REGISTRY),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
+    return replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
+
+
+def _choose_backend() -> str | None:
+    """Request explicit consent before switching to a plaintext credential file."""
     backend = credentials.backend()
     if interactive.enabled() and not os.getenv("LOGIT_AUTH_BACKEND"):
         labels = {"auto": "Automatic (environment or system keyring)", "keyring": "System keyring",
@@ -64,10 +70,68 @@ def wizard(settings):
         backend, = interactive.checklist("Credential storage", labels, (backend,), single=True)
         if backend == "file" and credentials.backend() != "file":
             if not Confirm.ask("Store tokens unencrypted in secrets.toml?", default=False):
-                print("No changes saved.")
-                return 0
+                return None
         credentials.configure({"backend": backend})
-    new = replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
+    return backend
+
+
+def _accounts(sources):
+    """Ask only about providers enabled by the selected source list."""
+    labels = {"google": "Google Calendar", "outlook": "Outlook Calendar", "jira": "Jira",
+              "github": "GitHub", "gitlab": "GitLab"}
+    choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
+    if interactive.enabled():
+        if not choices:
+            return ()
+        return interactive.checklist("Connect or update accounts (optional)", choices, (), optional=True)
+    if not Confirm.ask("Connect or update accounts now?", default=False):
+        return ()
+    return (source for source in choices if Confirm.ask(f"Connect {source}?", default=False))
+
+
+def _outlook() -> None:
+    """Connect one Outlook method without silently overriding an existing subscription."""
+    if interactive.enabled():
+        methods = {"ics": "Calendar subscription (ICS)", "graph": "Microsoft OAuth"}
+        use_feed = interactive.checklist("Connect Outlook", methods, ("ics",), single=True) == ("ics",)
+    else:
+        use_feed = Confirm.ask("Use a published ICS feed?", default=True)
+    if not use_feed:
+        if ics.subscription():
+            raise SourceError("Disable the existing Outlook subscription before selecting Microsoft OAuth")
+        manage("login", "outlook")
+        return
+    if ics.subscription(include_saved=False):
+        print("Using the existing Outlook feed from .env or the environment.")
+        return
+    url = getpass("Outlook ICS URL (hidden): ").strip()
+    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
+        raise SourceError("Expected an ICS feed")
+    snapshots.clear("outlook")
+    vault("set", "outlook_ics", url)
+    print(f"Saved Outlook subscription in {credentials.storage_label()}.")
+
+
+def _connect(source, settings) -> None:
+    """Collect any provider-specific settings before starting account login."""
+    if source in ("github", "gitlab") and source not in settings.providers:
+        raw = Prompt.ask("Repositories (owner/project, comma-separated)")
+        projects = list(repositories({"repositories": [value.strip() for value in raw.split(",")]}))
+        add_repositories(source, projects)
+    if source == "outlook":
+        _outlook()
+    else:
+        manage("login", source)
+
+
+def wizard(settings) -> int:
+    """Confirm preferences before offering optional per-account setup."""
+    Console().rule("Welcome to Logit")
+    new = _preferences(settings)
+    backend = _choose_backend()
+    if backend is None:
+        print("No changes saved.")
+        return 0
     describe(new)
     if not Confirm.ask("Save preferences?", default=True):
         print("No changes saved.")
@@ -80,45 +144,7 @@ def wizard(settings):
         print("Use logit doctor to check your connections.")
         return 0
     print("Preferences saved. Existing logins are unchanged.")
-    if interactive.enabled():
-        labels = {"google": "Google Calendar", "outlook": "Outlook Calendar", "jira": "Jira",
-                  "github": "GitHub", "gitlab": "GitLab"}
-        choices = {k: v for k, v in labels.items() if not sources or k in sources}
-        accounts = interactive.checklist("Connect or update accounts (optional)", choices, (), optional=True) if choices else ()
-    else:
-        accounts = None
-    if accounts or (accounts is None and Confirm.ask("Connect or update accounts now?", default=False)):
-        for source in registry.CONNECTED:
-            if sources and source not in sources:
-                continue
-            if accounts is not None and source not in accounts:
-                continue
-            if accounts is None and not Confirm.ask(f"Connect {source}?", default=False):
-                continue
-            if source in ("github", "gitlab") and source not in settings.providers:
-                raw = Prompt.ask("Repositories (owner/project, comma-separated)")
-                projects = list(repositories({"repositories": [v.strip() for v in raw.split(",")]}))
-                add_repositories(source, projects)
-            use_feed = False
-            if source == "outlook":
-                if interactive.enabled():
-                    methods = {"ics": "Calendar subscription (ICS)", "graph": "Microsoft OAuth"}
-                    use_feed = interactive.checklist("Connect Outlook", methods, ("ics",), single=True) == ("ics",)
-                else:
-                    use_feed = Confirm.ask("Use a published ICS feed?", default=True)
-                if not use_feed and ics.subscription():
-                    raise SourceError("Disable the existing Outlook subscription before selecting Microsoft OAuth")
-            if use_feed:
-                if ics.subscription(include_saved=False):
-                    print("Using the existing Outlook feed from .env or the environment.")
-                else:
-                    url = getpass("Outlook ICS URL (hidden): ").strip()
-                    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
-                        raise SourceError("Expected an ICS feed")
-                    snapshots.clear("outlook")
-                    vault("set", "outlook_ics", url)
-                    print(f"Saved Outlook subscription in {credentials.storage_label()}.")
-            else:
-                manage("login", source)
+    for source in _accounts(new.sources):
+        _connect(source, new)
     print("Run logit doctor to check your connections.")
     return 0

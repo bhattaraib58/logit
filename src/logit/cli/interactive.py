@@ -10,10 +10,12 @@ from logit.renderers import render, terminal
 
 
 def enabled():
+    """Allow prompts only when both input and output are interactive."""
     return sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM") != "dumb"
 
 
 def key():
+    """Read one key or arrow sequence and restore terminal settings even on interruption."""
     if os.name == "nt":
         import msvcrt
         value = msvcrt.getwch()
@@ -42,6 +44,7 @@ def key():
 
 
 def actions(report, compact):
+    """Keep an editable draft in memory while showing details from the original report."""
     console = Console(markup=False, highlight=False)
     draft = render(report, "markdown")
     while True:
@@ -63,6 +66,7 @@ def actions(report, compact):
 
 
 def checklist(title, choices, selected, *, single=False, optional=False):
+    """Return selected values in display order or interrupt setup on cancellation."""
     from rich.live import Live
 
     selected = set(selected)

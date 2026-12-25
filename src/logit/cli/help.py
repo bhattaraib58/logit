@@ -3,6 +3,7 @@ import argparse
 import difflib
 import sys
 from io import StringIO
+from typing import NoReturn
 
 from rich.console import Console
 from rich.table import Table
@@ -51,11 +52,13 @@ MORE = {
 }
 
 
-def output():
-    return Console(file=StringIO(), force_terminal=sys.stdout.isatty(), highlight=False, markup=False)
+def output(buffer: StringIO) -> Console:
+    """Capture Rich output using the user's terminal width and color capability."""
+    return Console(file=buffer, force_terminal=sys.stdout.isatty(), highlight=False, markup=False)
 
 
 def section(console, title, rows):
+    """Lay out examples side by side, stacking descriptions on narrow terminals."""
     console.print(Text(title, style="bold cyan"))
     table = Table.grid(padding=(0, 2), expand=True)
     narrow = console.width < 60
@@ -74,7 +77,9 @@ def section(console, title, rows):
 
 
 def guide(topic=""):
-    console = output()
+    """Render the daily shortcuts, a command group or the full command index."""
+    buffer = StringIO()
+    console = output(buffer)
     if topic in GROUPS:
         sections = [(topic.title(), GROUPS[topic])]
     elif topic == "all":
@@ -99,7 +104,7 @@ def guide(topic=""):
     else:
         hint = "logit help standup" if console.width < 60 else "logit --profile work standup   ·   logit help standup"
     console.print(Text(hint, style="cyan"))
-    return "\n".join(line.rstrip() for line in console.file.getvalue().splitlines()) + "\n"
+    return "\n".join(line.rstrip() for line in buffer.getvalue().splitlines()) + "\n"
 
 
 SYNTAX = {
@@ -120,20 +125,24 @@ EXAMPLES = {
 class Parser(argparse.ArgumentParser):
     """Keep errors concise even when argparse knows many compatibility aliases."""
 
-    example = None
+    example: str | None = None
+    command_names: tuple[str, ...] = ()
 
     def format_help(self):
+        """Use the short guide at the root and argparse's generated options for each command."""
         if self.prog == "logit":
             return guide()
-        console = output()
+        buffer = StringIO()
+        console = output(buffer)
         for line in super().format_help().splitlines():
             style = "bold cyan" if line and not line.startswith(" ") else ""
             console.print(Text(line, style=style))
         if self.example:
             console.print(Text("\nExample  " + self.example, style="cyan"))
-        return console.file.getvalue()
+        return buffer.getvalue()
 
     def configure_command(self, name):
+        """Attach concise usage, examples and the trailing profile option to a command."""
         syntax = SYNTAX.get(name, "")
         self.usage = " ".join(filter(None, ("%(prog)s", syntax, "[options]")))
         args, description = (REPORTS | NOTES | SETTINGS | MORE).get(name, ("", ""))
@@ -144,11 +153,13 @@ class Parser(argparse.ArgumentParser):
         # Accept a trailing profile without replacing the value supplied at the root.
         self.add_argument("--profile", default=argparse.SUPPRESS, metavar="NAME", help="Use a named profile")
 
-    def error(self, message):
+    def error(self, message: str) -> NoReturn:
+        """Exit with a focused diagnostic instead of repeating the entire command list."""
         self.exit(2, f"{self.prog}: {message}\nTry '{self.prog} --help'.\n")
 
 
 def unknown(parser, name, choices, prefix="logit"):
+    """Suggest a close spelling without executing it."""
     matches = difflib.get_close_matches(name, choices, n=1, cutoff=0.6)
     hint = f" Did you mean '{prefix} {matches[0]}'?" if matches else ""
     parser.error(f"Unknown command {name!r}.{hint}")

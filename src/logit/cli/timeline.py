@@ -11,7 +11,9 @@ from logit.services.summary import description
 
 
 class Timeline:
+    """Maintain the current date, source filter, expanded groups and selection."""
     def __init__(self, report):
+        """Start at the latest date with all sources visible."""
         self.report = report
         self.dates = list(report["days"])
         self.index = len(self.dates) - 1
@@ -21,6 +23,7 @@ class Timeline:
         self.cursor = 0
 
     def rows(self):
+        """Build the visible group headings and child entries for the current filter."""
         groups = defaultdict(list)
         source = self.filters[self.filter_index]
         for row in self.report["days"][self.dates[self.index]]:
@@ -42,6 +45,7 @@ class Timeline:
         return lines
 
     def move(self, key):
+        """Apply a navigation key and keep the selection valid after expanding or filtering."""
         if key in ("left", "right", "s"):
             if key == "s":
                 self.filter_index = (self.filter_index + 1) % len(self.filters)
@@ -61,6 +65,7 @@ class Timeline:
             self.expanded.symmetric_difference_update([group])
 
     def view(self, height, width):
+        """Render the visible page and a wrapped preview of the selected line."""
         rows = self.rows()
         source = self.filters[self.filter_index] or "All sources"
         output = Text(no_wrap=True, overflow="ellipsis")
@@ -87,6 +92,7 @@ class Timeline:
 
 
 def browse(report, rich=False):
+    """Use Textual when available, otherwise navigate the report in a Rich screen."""
     model = Timeline(report)
     if not rich and find_spec("textual") is not None:
         from logit.cli.dashboard import Dashboard

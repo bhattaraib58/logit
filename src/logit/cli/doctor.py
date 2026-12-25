@@ -15,6 +15,7 @@ from logit.storage import database, snapshots
 
 
 def check(settings, args):
+    """Check the active profile's integrations, history integrity and snapshot age."""
     console = Console(markup=False, highlight=False)
     zone = config.timezone(settings.zone)
     window = DateRange.ending(datetime.now(zone).date(), 1, zone)
@@ -31,6 +32,13 @@ def check(settings, args):
     connected, warnings = asyncio.run(sync.discover(query, candidates))
     checks = [name for name in connected if name == "git" or not args.offline]
     results = asyncio.run(sync.run(checks, query, diagnose=True))
+    failed = _show_sources(console, settings, candidates, connected, warnings, results, bool(requested))
+    healthy = _check_storage(console, candidates, query)
+    return int(failed or not healthy)
+
+
+def _show_sources(console, settings, candidates, connected, warnings, results, required: bool) -> bool:
+    """Return whether a check failed. Missing optional sources are informational."""
     failed = False
     for name in candidates:
         if name in warnings:
@@ -38,12 +46,12 @@ def check(settings, args):
             failed = True
         elif name in ("github", "gitlab") and not settings.providers.get(name):
             console.print(f"· {name:<8} No repositories configured")
-            failed |= bool(requested)
+            failed |= required
         elif name == "local" and name not in connected:
             console.print("· local    No local entries yet. Use logit add or logit block.")
         elif name not in connected:
             console.print(f"· {name:<8} No usable credential found. Run logit setup.")
-            failed |= bool(requested)
+            failed |= required
         elif name not in results:
             console.print(f"· {name:<8} Configured locally (access unverified)")
         else:
@@ -51,6 +59,11 @@ def check(settings, args):
             failed |= not status.ok
             symbol = "✓" if status.ok else "!"
             console.print(f"{symbol} {name:<8} {status.detail}", style="green" if status.ok else "red")
+    return failed
+
+
+def _check_storage(console, candidates, query: Query) -> bool:
+    """Verify SQLite integrity without initializing a database on a new installation."""
     try:
         if database.location().exists():
             with database.connect() as db:
@@ -63,18 +76,22 @@ def check(settings, args):
             inventory = {}
     except (sqlite3.Error, OSError):
         console.print("! Database  Cannot read or verify history. Check permissions and backups.", style="red")
-        return 1
+        return False
     latest = None
     for (name, key), (count, stamp) in inventory.items():
         if name in candidates and key == snapshots.scope(name, query):
             latest = max(latest or stamp, stamp)
             console.print(f"  {name} · {count} saved days · last sync {history.timestamp(stamp)}", style="dim")
-    if latest is not None:
-        seconds = max(0, int(datetime.now(UTC).timestamp()) - latest)
-        amount, unit = ((seconds // 86400, "day") if seconds >= 86400 else
-                        (seconds // 3600, "hour") if seconds >= 3600 else (seconds // 60, "minute"))
-        age = f"{amount} {unit}{'s' if amount != 1 else ''} ago" if amount else "just now"
-        console.print(f"Last sync   {age}")
-    else:
-        console.print("Last sync   No saved dates for these settings")
-    return int(failed)
+    age = _age(latest) if latest is not None else "No saved dates for these settings"
+    console.print(f"Last sync   {age}")
+    return True
+
+
+def _age(stamp: int) -> str:
+    """Show the largest whole unit elapsed since the last successful sync."""
+    seconds = int(datetime.now(UTC).timestamp()) - stamp
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if seconds >= size:
+            count = seconds // size
+            return f"{count} {unit}{'s' if count != 1 else ''} ago"
+    return "just now"
