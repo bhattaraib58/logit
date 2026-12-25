@@ -82,7 +82,7 @@ def main(argv=None):
             from logit.cli.sync import cache
             return cache(args)
         settings = config.load()
-        if args.command in ("add", "block", "link", "unlink"):
+        if args.command in local.COMMANDS:
             return local.handle(args, settings)
         if args.command == "setup":
             return setup.wizard(settings)

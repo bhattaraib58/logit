@@ -47,3 +47,15 @@ def test_work_item_timeline(capsys):
     text = capsys.readouterr().out
     assert "Ask &lt;@someone&gt;" in text
     assert "Other" not in text
+
+
+def test_plan_edit_and_remove(capsys):
+    assert main(["plan", "Try patch", "--ticket", "PAY-5"]) == 0
+    identity = capsys.readouterr().out.strip().split()[-1]
+    assert main(["edit", identity, "Ship patch"]) == 0
+    assert main(["--sources", "local", "--format", "text"]) == 0
+    assert "Plan · Ship patch" in capsys.readouterr().out
+    assert main(["remove", identity]) == 0
+    assert main(["--sources", "local", "--format", "json"]) == 0
+    assert not any(json.loads(capsys.readouterr().out)["days"].values())
+    assert main(["remove", "git:abc"]) == 1

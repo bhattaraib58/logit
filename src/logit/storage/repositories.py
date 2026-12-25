@@ -44,3 +44,19 @@ def activities(window):
                           (window.start.isoformat(), window.end.isoformat()))
         return [Activity("local", key, datetime.fromisoformat(at), title, kind=ActivityType(kind))
                 for key, at, kind, title in rows]
+
+
+def revise(identity, message):
+    if not identity.startswith("local:") or not location().exists():
+        raise ValueError("Use a full local:ID from a local entry")
+    if message is not None and not message.strip():
+        raise ValueError("Enter a nonempty description")
+    with connect() as db:
+        key = identity.removeprefix("local:")
+        if message is None:
+            changed = db.execute("DELETE FROM entries WHERE id=?", (key,))
+            db.execute("DELETE FROM associations WHERE identity=?", (identity,))
+        else:
+            changed = db.execute("UPDATE entries SET title=? WHERE id=?", (message.strip(), key))
+        if not changed.rowcount:
+            raise ValueError("Local entry not found")

@@ -10,6 +10,7 @@ class ActivityType(StrEnum):
     PULL_REQUEST = "pull_request"
     CODE_REVIEW = "code_review"
     NOTE = "note"
+    PLAN = "plan"
     BLOCKER = "blocker"
 
 

@@ -30,17 +30,28 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
     manual = associations or {}
     titles = {a.ticket.upper(): a for a in ordered if a.kind == ActivityType.TICKET_TRANSITION and a.ticket}
     changes = {}
+    branches = defaultdict(set)
     candidates = {}
+    hosts = {ActivityType.PULL_REQUEST, ActivityType.CODE_REVIEW}
     for a in ordered:
         explicit = manual.get(a.identity, a.association)
         keys = references(a)
         if a.ticket:
             keys = (a.ticket.upper(), *keys)
+        if a.kind in hosts and a.change_id:
+            parent_id = a.id.split("/review/")[0].removesuffix("/merged")
+            parent_link = manual.get(f"{a.source}:{parent_id}")
+            if parent_link and not explicit:
+                explicit = parent_link
+            if not keys and a.kind == ActivityType.PULL_REQUEST:
+                keys = (parent_id,)
         if explicit and a.kind != ActivityType.TICKET_TRANSITION:
             keys = (explicit.upper() if TICKET.fullmatch(explicit) else explicit, *keys)
         candidates[a] = tuple(dict.fromkeys(keys))
         if a.kind == ActivityType.PULL_REQUEST and a.change_id:
-            changes[(a.source, a.project, a.change_id)] = keys or (a.identity.split(":", 1)[1],)
+            changes.setdefault((a.source, a.project, a.change_id), keys)
+        if a.kind in hosts and keys and a.branch and a.branch not in ("main", "master", "develop", "trunk"):
+            branches[(a.project.split("/")[-1], a.branch)].add(keys[0])
 
     buckets = defaultdict(list)
     related = defaultdict(dict)
@@ -49,11 +60,12 @@ def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | 
         parent = changes.get((a.source, a.project, a.change_id))
         if a.kind == ActivityType.CODE_REVIEW and parent and not (manual.get(a.identity) or a.association or a.ticket):
             keys = (*parent, *keys)
-        elif a.kind == ActivityType.PULL_REQUEST and parent and not keys:
-            keys = parent
-        elif a.kind == ActivityType.CODE_REVIEW and a.change_id and not keys:
-            parent_id = a.id.split("/review/")[0]
-            keys = (manual.get(f"{a.source}:{parent_id}", parent_id),)
+        if a.kind == ActivityType.CODE_REVIEW and not keys:
+            keys = (a.id.split("/review/")[0],)
+        if a.kind == ActivityType.COMMIT and not keys:
+            matches = branches.get((a.project, a.branch), set())
+            if len(matches) == 1:
+                keys = tuple(matches)
         key = keys[0] if keys else ""
         # Unrelated activity stays in its original project or category.
         group = (key, "" if key else a.project or a.kind.value.replace("_", " ").title())

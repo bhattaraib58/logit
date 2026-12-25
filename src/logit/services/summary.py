@@ -9,6 +9,7 @@ LABELS = {
     ActivityType.MEETING: "Meeting",
     ActivityType.PULL_REQUEST: "Pull request",
     ActivityType.CODE_REVIEW: "Review",
+    ActivityType.PLAN: "Plan",
     ActivityType.NOTE: "Note",
     ActivityType.BLOCKER: "Blocker",
 }

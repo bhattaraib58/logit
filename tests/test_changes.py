@@ -40,3 +40,29 @@ def test_attributed_review_and_pr(monkeypatch, source):
     work, = correlate(events)
     assert work.key == "PAY-9"
     assert len(work.activities) == 3
+
+
+def test_merge_in_window_for_older_authored_pr():
+    from logit.providers.changes import activity
+
+    window = DateRange.ending(date(2026, 1, 2), 1, UTC)
+    pr = {"created_at": "2025-12-25T12:00:00Z", "merged_at": "2026-01-02T12:00:00Z", "title": "Fix"}
+    items = list(activity(window, "github", "org/repo", pr, 17, "topic", ""))
+    assert [item.id for item in items] == ["org/repo#17/merged"]
+    assert items[0].title == "Merged · Fix"
+
+
+def test_unambiguous_branch_and_review_override():
+    from logit.domain import Activity
+
+    window = DateRange.ending(date(2026, 1, 2), 1, UTC)
+    commit = Activity("git", "sha", window.start, "Fix", "repo", branch="fix", kind=ActivityType.COMMIT)
+    pr = Activity("github", "org/repo#17", window.start, "PAY-8 fix", "org/repo", branch="fix",
+                  kind=ActivityType.PULL_REQUEST, change_id="17")
+    review = Activity("github", "org/repo#17/review/1", window.start, "PAY-8 fix", "org/repo",
+                      branch="fix", kind=ActivityType.CODE_REVIEW, change_id="17")
+    assert len(correlate([commit, pr, review])) == 1
+    assert correlate([review], {pr.identity: "OPS-7"})[0].key == "OPS-7"
+    other = Activity("gitlab", "other/repo!2", window.start, "OPS-2", "other/repo",
+                     branch="fix", kind=ActivityType.PULL_REQUEST, change_id="2")
+    assert any(not w.key and commit in w.activities for w in correlate([commit, pr, other]))

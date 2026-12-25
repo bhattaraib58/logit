@@ -39,8 +39,6 @@ def activity(window, source, project, change, number, branch, link, *, review=No
     row = review or change
     time = row.get("submitted_at") or row["created_at"]
     at = timestamp(time)
-    if not window.start <= at < window.end:
-        return
     marker = "#" if source == "github" else "!"
     reference = f"{project}{marker}{number}"
     title = change["title"]
@@ -50,5 +48,13 @@ def activity(window, source, project, change, number, branch, link, *, review=No
         native += f"/review/{review['id']}"
         title = f"{label} · {title}"
         kind = ActivityType.CODE_REVIEW
-    yield Activity(source, native, at, title, project, kind=kind, change_id=str(number),
-                   branch=branch or "", link=link, references=(change["title"],))
+    def event(identity, when, subject):
+        return Activity(source, identity, when, subject, project, kind=kind, change_id=str(number),
+                        branch=branch or "", link=link, references=(change["title"],))
+
+    if window.start <= at < window.end:
+        yield event(native, at, title if review else f"Opened · {title}")
+    if not review and change.get("merged_at"):
+        merged = timestamp(change["merged_at"])
+        if window.start <= merged < window.end:
+            yield event(native + "/merged", merged, f"Merged · {title}")

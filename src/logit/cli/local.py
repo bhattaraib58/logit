@@ -5,13 +5,22 @@ from logit.domain import ActivityType
 from logit.storage import repositories
 
 
+KINDS = {"add": ActivityType.NOTE, "block": ActivityType.BLOCKER, "plan": ActivityType.PLAN}
+COMMANDS = {*KINDS, "link", "unlink", "edit", "remove"}
+
+
 def register(commands):
-    for command, label in (("add", "note"), ("block", "blocker")):
+    for command, label in KINDS.items():
         cmd = commands.add_parser(command, help=f"Save a local {label}")
         cmd.add_argument("message")
         cmd.add_argument("--ticket")
         cmd.add_argument("--date", type=date.fromisoformat)
         cmd.add_argument("--tz")
+    for action in ("edit", "remove"):
+        entry_parser = commands.add_parser(action, help=f"{action.title()} one local entry by its full ID")
+        entry_parser.add_argument("identity", metavar="local:ID")
+        if action == "edit":
+            entry_parser.add_argument("message")
     for action in ("link", "unlink"):
         cmd = commands.add_parser(action, help=f"{action.title()} an activity and a work item")
         cmd.add_argument("identity", metavar="SOURCE:ID")
@@ -26,7 +35,10 @@ def handle(args, settings):
     if args.command in ("link", "unlink"):
         repositories.link(args.identity, target)
         return 0
-    kind = ActivityType.NOTE if args.command == "add" else ActivityType.BLOCKER
+    if args.command in ("edit", "remove"):
+        repositories.revise(args.identity, getattr(args, "message", None))
+        return 0
+    kind = KINDS[args.command]
     zone = timezone(args.tz or settings.zone)
     now = datetime.now(zone)
     at = datetime.combine(args.date, now.time(), zone) if args.date else now
