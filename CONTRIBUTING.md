@@ -53,6 +53,13 @@ If you have any suggestions or new feature requests, create an [issue](https://g
 - Use the present tense ("Add feature" not "Added feature")
 - Use the imperative mood ("Move file to..." not "Moves file to...")
 
+### Imports and package layout
+
+- Use absolute imports rooted at `logit` throughout the package and tests, including imports between modules in the same package. For example, use `from logit.domain import Activity`.
+- Leave `__init__.py` empty or use it to re-export a small public API with `__all__`. Define functions, classes, registries and migration data in named modules.
+- Implement each integration in `src/logit/providers/<name>/provider.py`. Keep provider-specific clients and authentication helpers alongside it. Register the class in `src/logit/providers/registry.py`.
+- Run `uv run --locked pytest -q` from the repository root to check these conventions and the CLI.
+
 ### Code Format
 
 **Be Consistent.** If you're writing/editing code, take a few minutes to look at the code around you and determine it's style. If the code use spaces around if clauses, you should too. If the comments have little boxes of stars around them, make your comments have little boxes of stars around them too.

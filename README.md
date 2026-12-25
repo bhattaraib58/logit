@@ -234,7 +234,7 @@ Run `uv run pytest -q`. The suite uses temporary Git repositories and simulated 
 ### Code layout
 
 - `domain/` defines `ActivityType`, `Activity`, `WorkItem`, `DateRange`, `HealthStatus` and `SyncResult`.
-- `providers/base.py` defines the async `ActivityProvider` contract. Register a factory in `providers/__init__.py`. Existing blocking clients run off the event loop. The cursor argument is reserved for providers supporting incremental reads. Current providers fetch complete requested windows.
+- `providers/base.py` defines the async `ActivityProvider` contract. Each integration owns its `providers/<name>/provider.py` class. Register it in `providers/registry.py`. Existing blocking clients run off the event loop. The cursor argument is reserved for providers supporting incremental reads. Current providers fetch complete requested windows.
 - `services/` coordinates bounded parallel reads, correlation, daily reports and counts.
 - `cli/`, `config/`, `auth/` and `renderers/` handle commands, preferences, credentials and output separately.
 - `storage/` contains the SQLite repository and versioned migrations for user-entered data.
