@@ -1,0 +1,87 @@
+"""Load one settings snapshot per invocation. Never put secrets in the wizard block."""
+import json
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from zoneinfo import ZoneInfo
+
+from .dates import WEEKDAYS
+
+DAYS = tuple(day[:3] for day in WEEKDAYS)
+START = "# >>> logit setup >>>"
+END = "# <<< logit setup <<<"
+
+
+def location():
+    return Path(os.getenv("LOGIT_CONFIG", "~/.config/logit/config.toml")).expanduser()
+
+
+def timezone(name):
+    if name and name != "local":
+        return ZoneInfo(name)
+    if os.getenv("TZ"):
+        return ZoneInfo(os.environ["TZ"])
+    with open("/etc/localtime", "rb") as local:
+        return ZoneInfo.from_file(local)
+
+
+@dataclass(frozen=True)
+class Settings:
+    path: Path = field(default_factory=Path.cwd)
+    zone: str = "local"
+    workdays: tuple = DAYS[:5]
+    sources: tuple = ()
+    compact: bool = False
+    providers: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def weekdays(self):
+        return tuple(DAYS.index(day) for day in self.workdays)
+
+
+def load():
+    path = location()
+    data = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    defaults = data.pop("defaults", {})
+    if not isinstance(defaults, dict):
+        raise ValueError("Expected a [defaults] table")
+    root = defaults.get("path", ".")
+    zone = defaults.get("zone", "local")
+    compact = defaults.get("compact", False)
+    days = defaults.get("workdays", list(DAYS[:5]))
+    sources = defaults.get("sources", [])
+    if not isinstance(root, str) or not isinstance(zone, str) or not isinstance(compact, bool):
+        raise ValueError("Check path, zone and compact settings")
+    if not isinstance(days, list) or not days or any(day not in DAYS for day in days):
+        raise ValueError("Select at least one workday from mon through sun")
+    if not isinstance(sources, list) or any(s not in ("git", "jira", "google", "outlook") for s in sources):
+        raise ValueError("Unknown default sources")
+    return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data)
+
+
+def save(settings):
+    path = location()
+    original = path.read_text(encoding="utf-8") if path.exists() else ""
+    before, marker, tail = original.partition(START)
+    if marker:
+        _, end, after = tail.partition(END)
+        if not end:
+            raise ValueError("Incomplete setup block. Check the configuration file.")
+    else:
+        after = ""
+    values = dict(path=str(settings.path), zone=settings.zone, workdays=list(settings.workdays),
+                  sources=list(settings.sources), compact=settings.compact)
+    block = "\n".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in values.items())
+    content = before.rstrip() + ("\n\n" if before.strip() else "") + f"{START}\n[defaults]\n{block}\n{END}" + (after or "\n")
+    try:
+        parsed = tomllib.loads(content)
+    except tomllib.TOMLDecodeError:
+        raise ValueError("Cannot merge settings. Check for a manually defined [defaults] table.") from None
+    if parsed != {**settings.providers, "defaults": values}:
+        raise ValueError("Configuration changed during setup. Retry without editing it.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as file:
+        file.write(content)
+    Path(file.name).replace(path)

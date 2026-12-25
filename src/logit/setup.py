@@ -1,0 +1,71 @@
+from getpass import getpass
+from pathlib import Path
+
+from rich.console import Console
+from rich.prompt import Confirm, Prompt
+
+from . import accounts
+from .config import DAYS, Settings, location, save, timezone
+from .credentials import manage, vault
+from .network import SourceError
+from .sources import ics
+
+
+def describe(settings):
+    console = Console(markup=False, highlight=False)
+    console.print(f"Settings   {location()}")
+    console.print(f"Projects   {settings.path.resolve()}")
+    console.print(f"Time zone  {settings.zone}")
+    console.print(f"Workdays   {', '.join(settings.workdays)}")
+    console.print(f"Sources    {', '.join(settings.sources) or 'auto'}")
+    console.print(f"Compact    {'yes' if settings.compact else 'no'}")
+
+
+def choose(prompt, allowed, default):
+    while True:
+        answer = Prompt.ask(prompt, default=default).lower()
+        values = tuple(dict.fromkeys(v.strip() for v in answer.split(",")))
+        if all(v in allowed for v in values):
+            return values
+        print("Choose comma-separated values from " + ", ".join(allowed))
+
+
+def wizard(settings):
+    console = Console()
+    console.rule("Logit setup")
+    path = Path(Prompt.ask("Projects directory", default=str(settings.path.resolve()))).expanduser()
+    if not path.is_dir():
+        raise ValueError("Choose an existing directory")
+    zone = Prompt.ask("Time zone (local or IANA name)", default=settings.zone)
+    timezone(zone)
+    days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
+    automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
+    sources = () if automatic else choose("Sources (git,google,outlook,jira)", ("git", *accounts.CONNECTED),
+                                          ",".join(settings.sources) or "git")
+    compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
+    new = Settings(path.resolve(), zone, days, sources, compact, settings.providers)
+    describe(new)
+    if not Confirm.ask("Save preferences?", default=True):
+        print("No changes saved.")
+        return 0
+    save(new)
+    print("Preferences saved. Existing logins are unchanged.")
+    if Confirm.ask("Connect or update accounts now?", default=False):
+        for source in accounts.CONNECTED:
+            if sources and source not in sources:
+                continue
+            if not Confirm.ask(f"Connect {source}?", default=False):
+                continue
+            if source == "outlook" and Confirm.ask("Use a published ICS feed?", default=True):
+                if ics.subscription(include_saved=False):
+                    print("Using the existing Outlook feed from .env or the environment.")
+                else:
+                    url = getpass("Outlook ICS URL (hidden): ").strip()
+                    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
+                        raise SourceError("Expected an ICS feed")
+                    vault("set", "outlook_ics", url)
+                    print("Saved Outlook subscription in the system keyring.")
+            else:
+                manage("login", source)
+    print("Run logit doctor to check your connections.")
+    return 0

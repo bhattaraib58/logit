@@ -1,0 +1,60 @@
+import os
+import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from logit import config
+from logit.cli import main
+
+
+class Setup(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "config.toml"
+        env = patch.dict(os.environ, {"LOGIT_CONFIG": str(self.path)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_preserve_provider_tables(self):
+        original = '# custom settings\n[google]\nhide_titles = true\n'
+        self.path.write_text(original)
+        settings = replace(config.load(), sources=("git",), workdays=("sun",), compact=True)
+        config.save(settings)
+        config.save(config.load())
+        self.assertIn(original, self.path.read_text())
+        self.assertEqual(self.path.read_text().count("[defaults]"), 1)
+        self.assertEqual(config.load().weekdays, (6,))
+        self.assertEqual(config.load().providers, {"google": {"hide_titles": True}})
+
+    def test_wizard(self):
+        answers = [str(self.path.parent), "UTC", "mon,tue,sun", "git"]
+        with patch("logit.setup.Prompt.ask", side_effect=answers), \
+                patch("logit.setup.Confirm.ask", side_effect=[False, True, True, False]), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(main(["setup"]), 0)
+        self.assertEqual(config.load().sources, ("git",))
+        self.assertEqual(config.load().workdays, ("mon", "tue", "sun"))
+        self.assertEqual(config.load().zone, "UTC")
+        self.assertTrue(config.load().compact)
+
+    def test_doctor_git_only(self):
+        with patch("logit.accounts.vault", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
+            self.assertEqual(main(["doctor", "--sources", "git", "-p", str(Path(__file__).parent.parent)]), 0)
+        self.assertIn("git", out.getvalue())
+
+    def test_doctor_offline(self):
+        with patch("logit.accounts.vault", return_value="sensitive"), \
+                patch("logit.accounts.collect", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
+            self.assertEqual(main(["doctor", "--offline", "--sources", "google"]), 0)
+        self.assertIn("unverified", out.getvalue())
+        self.assertNotIn("sensitive", out.getvalue())
+
+    def test_empty_workdays_rejected(self):
+        self.path.write_text("[defaults]\nworkdays=[]")
+        with self.assertRaises(ValueError):
+            config.load()

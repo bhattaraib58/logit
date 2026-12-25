@@ -12,11 +12,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
+from ..credentials import vault
 from ..network import NoRedirect, SourceError
 from ..oauth import project_root
 
 
-def subscription():
+def subscription(*, include_saved=True):
     if "OUTLOOK_ICS_URL" in os.environ:
         return os.environ["OUTLOOK_ICS_URL"].strip()
     path = project_root() / ".env"
@@ -25,6 +26,8 @@ def subscription():
             key, _, value = line.partition("=")
             if key.strip() == "OUTLOOK_ICS_URL":
                 return value.strip().strip("\"'")
+    if include_saved and not os.getenv("LOGIT_OUTLOOK_TOKEN"):
+        return vault("get", "outlook_ics") or ""
     return ""
 
 

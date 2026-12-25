@@ -24,10 +24,14 @@ def repositories(path, errors, depth=3):
             errors.append(f"Cannot scan {path}")
 
 
+def discover(path, errors):
+    root = next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
+    return repositories(root, errors)
+
+
 def collect(window, path, aliases):
     result = Result()
-    root = next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
-    for repo in repositories(root, result.errors):
+    for repo in discover(path, result.errors):
         try:
             try:
                 author = git(repo, "config", "user.name").strip()

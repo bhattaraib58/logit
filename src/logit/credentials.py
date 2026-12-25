@@ -25,6 +25,18 @@ def credential(source):
 
 
 def manage(action, source):
+    if source == "outlook" and action in ("status", "logout"):
+        from .sources.ics import subscription
+        if subscription(include_saved=False):
+            print("Outlook feed configured externally. Remove OUTLOOK_ICS_URL to disable it.")
+        if vault("get", "outlook_ics"):
+            if action == "logout":
+                vault("delete", "outlook_ics")
+            else:
+                print("ICS subscription saved")
+        if action == "status":
+            print("Graph login saved" if vault("get", source) else "No saved Graph login")
+            return
     if action == "status":
         print("Saved" if vault("get", source) else "No saved account")
     elif action == "logout":
