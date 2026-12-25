@@ -7,6 +7,7 @@ from logit.providers.jira.client import connect, project_filter, validate
 
 
 def login():
+    """Validate the selected projects and token before serializing the account for storage."""
     site = input("Jira Cloud site (team.atlassian.net): ").strip().lower().removeprefix("https://").rstrip("/")
     email = input("Atlassian account email: ").strip()
     keys = input("Project keys (e.g. PAY,OPS): ").upper()

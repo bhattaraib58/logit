@@ -6,6 +6,7 @@ from logit.network import SourceError, request
 
 
 def validate(site, projects):
+    """Check the Jira Cloud hostname and project key syntax before building requests."""
     if not re.fullmatch(r"[a-zA-Z0-9-]+\.atlassian\.net", site):
         raise SourceError("Enter a Jira Cloud site such as team.atlassian.net")
     if not isinstance(projects, list) or not projects or not all(
@@ -15,6 +16,7 @@ def validate(site, projects):
 
 
 def connect(config, token):
+    """Verify the account and return an authenticated API reader and user ID."""
     site = config.get("site", "")
     validate(site, config.get("projects"))
     email = config.get("email")
@@ -31,6 +33,7 @@ def connect(config, token):
     auth = b64encode(f"{email}:{token}".encode()).decode()
 
     def get(path, **params):
+        """Send a read-only request to the selected Jira site's REST API."""
         return request(f"{base}/rest/api/3/{path}", auth="Basic " + auth, params=params)
 
     account = get("myself")
@@ -40,4 +43,5 @@ def connect(config, token):
 
 
 def project_filter(projects):
+    """Build the JQL project clause from validated project keys."""
     return "project in (" + ", ".join(f'"{key}"' for key in projects) + ")"

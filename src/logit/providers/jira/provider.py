@@ -10,12 +10,15 @@ from logit.providers.jira.client import connect, project_filter
 
 
 class JiraProvider(AccountProvider):
+    """Report transitions made by the configured Jira Cloud user."""
     name = "jira"
 
     def activities(self, window, options):
+        """Read the account's status transitions for this window."""
         return collect(window, options)
 
     async def health_check(self):
+        """Verify issue access and count configured projects without printing their names."""
         status = await super().health_check()
         if not status.ok:
             return status
@@ -25,6 +28,7 @@ class JiraProvider(AccountProvider):
 
 
 def account(config):
+    """Accept both saved account bundles and legacy token-only credentials."""
     token = credential("jira")
     # Older logins stored just the token and used the TOML profile.
     if token.startswith("{"):
@@ -33,41 +37,56 @@ def account(config):
     return config, token
 
 
-def collect(window, config):
-    config, token = account(config)
-    get, me = connect(config, token)
-    site = config["site"]
-    # Jira interprets JQL dates in the account zone. Apply exact UTC bounds below.
+def _issues(get, window, projects, account_id):
+    """Find candidate issues using Jira's cursor-based search pagination."""
+    # Jira interprets JQL in the account zone. Widen the search, then filter exact instants.
     since = window.start.date() - timedelta(days=1)
     until = window.end.date() + timedelta(days=2)
-    query = (f"{project_filter(config['projects'])} AND status CHANGED "
-             f"BY {json.dumps(me)} DURING ('{since}', '{until}')")
+    query = (
+        f"{project_filter(projects)} AND status CHANGED "
+        f"BY {json.dumps(account_id)} DURING ('{since}', '{until}')"
+    )
     params = {"jql": query, "fields": "summary", "maxResults": 100}
     while True:
         page = get("search/jql", **params)
-        for issue in page["issues"]:
-            key = issue["key"]
-            offset = 0
-            while True:
-                history = get(f"issue/{key}/changelog", startAt=offset, maxResults=100)
-                for change in history["values"]:
-                    at = datetime.fromisoformat(change["created"]).astimezone(UTC)
-                    if not window.start <= at < window.end or (change.get("author") or {}).get("accountId") != me:
-                        continue
-                    for item in change["items"]:
-                        if (item.get("fieldId") or item.get("field")) == "status":
-                            title = f"{item['fromString']} → {item['toString']}"
-                            yield Activity("jira", f"{key}/{change['id']}", at, title,
-                                           issue["fields"]["summary"], key, link=f"https://{site}/browse/{key}",
-                                           kind=ActivityType.TICKET_TRANSITION)
-                offset += len(history["values"])
-                if history.get("isLast") or offset >= history["total"]:
-                    break
-                if not history["values"]:
-                    raise SourceError("Incomplete Jira history")
+        yield from page["issues"]
         token = page.get("nextPageToken")
         if not token:
-            break
+            return
         if token == params.get("nextPageToken"):
             raise SourceError("Repeated Jira page")
         params["nextPageToken"] = token
+
+
+def _changes(get, key: str):
+    """Read an issue's complete changelog, which uses offsets rather than search tokens."""
+    offset = 0
+    while True:
+        history = get(f"issue/{key}/changelog", startAt=offset, maxResults=100)
+        yield from history["values"]
+        offset += len(history["values"])
+        if history.get("isLast") or offset >= history["total"]:
+            return
+        if not history["values"]:
+            raise SourceError("Incomplete Jira history")
+
+
+def collect(window, config):
+    """Emit only status changes made by the authenticated account within the window."""
+    config, token = account(config)
+    get, me = connect(config, token)
+    for issue in _issues(get, window, config["projects"], me):
+        key = issue["key"]
+        for change in _changes(get, key):
+            at = datetime.fromisoformat(change["created"]).astimezone(UTC)
+            author = (change.get("author") or {}).get("accountId")
+            if not window.start <= at < window.end or author != me:
+                continue
+            for item in change["items"]:
+                if (item.get("fieldId") or item.get("field")) != "status":
+                    continue
+                yield Activity(
+                    "jira", f"{key}/{change['id']}", at, f"{item['fromString']} → {item['toString']}",
+                    issue["fields"]["summary"], key, link=f"https://{config['site']}/browse/{key}",
+                    kind=ActivityType.TICKET_TRANSITION,
+                )

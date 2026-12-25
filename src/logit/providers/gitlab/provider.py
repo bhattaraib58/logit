@@ -7,20 +7,25 @@ from logit.providers.changes import activity, issues, pages, repositories
 
 
 class GitLabProvider(AccountProvider):
+    """Collect personal merge requests, reviews and issue events from GitLab."""
     name = "gitlab"
 
     def configured(self):
+        """Require both selected projects and a usable local credential."""
         return bool(self.query.settings.get(self.name)) and super().configured()
 
     def activities(self, window, options):
+        """Read GitLab activity using the configured projects."""
         return collect(window, options)
 
 
 def collect(window, config):
+    """Attribute merge events and review notes to the authenticated GitLab user."""
     projects = repositories(config)
     auth = "Bearer " + credential("gitlab")
 
     def get(path, **params):
+        """Send an authenticated request relative to the GitLab API root."""
         return request("https://gitlab.com/api/v4/" + path, auth=auth, params=params)
 
     me = get("user")["id"]

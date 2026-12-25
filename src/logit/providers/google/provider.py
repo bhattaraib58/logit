@@ -5,13 +5,16 @@ from logit.providers.account import AccountProvider
 
 
 class GoogleProvider(AccountProvider):
+    """Retrieve timed Google Calendar events for the active profile."""
     name = "google"
 
     def activities(self, window, options):
+        """Normalize Google events using the shared calendar privacy policy."""
         return calendars.collect(window, self.name, options, google_events)
 
 
 def google_events(window, calendar, auth, request):
+    """Page through expanded instances, skipping cancelled, all-day and declined events."""
     url = f"https://www.googleapis.com/calendar/v3/calendars/{quote(calendar, safe='')}/events"
     params = dict(timeMin=window.start.isoformat(), timeMax=window.end.isoformat(),
                   singleEvents="true", fields="nextPageToken,items(id,iCalUID,status,visibility,summary,start,end,attendees(self,responseStatus))")

@@ -16,10 +16,12 @@ HELP = "Cannot access the system keyring. Set LOGIT_AUTH_BACKEND=env or choose s
 
 
 def backend():
+    """Resolve the process override before the profile's saved backend."""
     return os.getenv("LOGIT_AUTH_BACKEND") or selected.get()
 
 
 def configure(options):
+    """Validate both selections and bind the profile choice to this invocation."""
     if not isinstance(options, dict) or options.get("backend", "auto") not in BACKENDS:
         raise ValueError("Choose auto, keyring, file or env for auth.backend")
     selected.set(options.get("backend", "auto"))
@@ -28,11 +30,13 @@ def configure(options):
 
 
 def storage_label():
+    """Describe the active credential store without revealing its contents."""
     return {"file": "plaintext secrets.toml", "env": "environment variables"}.get(backend(), "system keyring")
 
 
 def native():
     # A third-party keyring plugin can use plaintext. Only use native stores.
+    """Choose a supported OS keyring, refusing unknown or plaintext plugins."""
     driver = keyring.get_keyring()
     choices = driver.backends if type(driver).__module__ == "keyring.backends.chainer" else [driver]
     modules = {f"keyring.backends.{name}" for name in ("macOS", "Windows", "SecretService", "kwallet", "libsecret")}
@@ -43,6 +47,7 @@ def native():
 
 
 def diagnose():
+    """Check the selected store without printing or changing account credentials."""
     if backend() == "env":
         return "Environment variables only"
     if backend() == "file":
@@ -56,6 +61,7 @@ def diagnose():
 
 
 def vault(action, source, value=None):
+    """Read, save or delete one profile-scoped secret in the selected store."""
     if backend() == "env":
         if action != "get":
             raise SourceError("Environment mode cannot save credentials. Set tokens in the environment.")
@@ -76,6 +82,7 @@ def vault(action, source, value=None):
 
 
 def credential(source):
+    """Prefer a token supplied for this process over an existing saved login."""
     token = os.getenv(f"LOGIT_{source.upper()}_TOKEN") or vault("get", source)
     if not token:
         if backend() == "env":
@@ -84,54 +91,73 @@ def credential(source):
     return token
 
 
-def manage(action, source):
-    variable = f"LOGIT_{source.upper()}_TOKEN"
-    if backend() == "env":
-        if action == "status":
-            present = os.getenv(variable) or (source == "outlook" and os.getenv("OUTLOOK_ICS_URL"))
-            print("Configured in environment" if present else "No environment credential")
-            return
-        hint = variable + (" or OUTLOOK_ICS_URL" if source == "outlook" else "")
-        if action == "logout":
-            snapshots.clear(source)
-            raise SourceError(f"Unset {hint} in your shell to log out.")
-        raise SourceError(f"Set {hint} in your shell. Environment mode does not save logins.")
-    if os.getenv(variable):
-        print(f"{variable} overrides saved credentials.")
+def _environment(action: str, source: str, variable: str) -> None:
+    """Explain shell-managed credentials without attempting to modify the parent process."""
+    if action == "status":
+        present = os.getenv(variable) or (source == "outlook" and os.getenv("OUTLOOK_ICS_URL"))
+        print("Configured in environment" if present else "No environment credential")
+        return
+    hint = variable + (" or OUTLOOK_ICS_URL" if source == "outlook" else "")
     if action == "logout":
         snapshots.clear(source)
-    if source == "outlook" and action in ("status", "logout"):
-        from logit.providers.outlook.ics import subscription
-        if subscription(include_saved=False):
-            print("Outlook feed configured externally. Remove OUTLOOK_ICS_URL to disable it.")
-        if vault("get", "outlook_ics"):
-            if action == "logout":
-                vault("delete", "outlook_ics")
-            else:
-                print("ICS subscription saved")
-        if action == "status":
-            print("Graph login saved" if vault("get", source) else "No saved Graph login")
-            return
-    if action == "status":
-        print("Saved" if vault("get", source) else "No saved account")
-    elif action == "logout":
-        if vault("get", source):
-            vault("delete", source)
-    else:
-        vault("get", source)
-        try:
-            if source in ("github", "gitlab"):
-                token = getpass(f"{source} read-only token: ").strip()
-            elif source == "jira":
-                from logit.providers.jira.auth import login
-                token = login()
-            else:
-                from logit.auth.oauth import login
-                token = login(source)
-        except EOFError:
-            raise SourceError("Login requires an interactive terminal") from None
-        if not token:
-            raise SourceError("No token supplied")
+        raise SourceError(f"Unset {hint} in your shell to log out.")
+    raise SourceError(f"Set {hint} in your shell. Environment mode does not save logins.")
+
+
+def _outlook_feed(action: str) -> None:
+    """Check or remove the saved subscription independently of the Graph account."""
+    from logit.providers.outlook.ics import subscription
+
+    if subscription(include_saved=False):
+        print("Outlook feed configured externally. Remove OUTLOOK_ICS_URL to disable it.")
+    if vault("get", "outlook_ics"):
+        if action == "logout":
+            vault("delete", "outlook_ics")
+        else:
+            print("ICS subscription saved")
+
+
+def _login(source: str) -> None:
+    """Check the store before prompting and keep the previous login if authorization fails."""
+    vault("get", source)
+    try:
+        if source in ("github", "gitlab"):
+            token = getpass(f"{source} read-only token: ").strip()
+        elif source == "jira":
+            from logit.providers.jira.auth import login as jira_login
+            token = jira_login()
+        else:
+            from logit.auth.oauth import login as oauth_login
+            token = oauth_login(source)
+    except EOFError:
+        raise SourceError("Login requires an interactive terminal") from None
+    if not token:
+        raise SourceError("No token supplied")
+    # Keyring credentials are excluded from scope hashes. Clear the old account's
+    # snapshots before the new account can read them under the same scope.
+    snapshots.clear(source)
+    vault("set", source, token)
+    print(f"Saved {source} login in {storage_label()}.")
+
+
+def manage(action: str, source: str) -> None:
+    """Log in, report credential presence or remove the selected profile's login."""
+    variable = f"LOGIT_{source.upper()}_TOKEN"
+    if backend() == "env":
+        return _environment(action, source, variable)
+    if os.getenv(variable):
+        print(f"{variable} overrides saved credentials.")
+    if action == "login":
+        return _login(source)
+    if action == "logout":
         snapshots.clear(source)
-        vault("set", source, token)
-        print(f"Saved {source} login in {storage_label()}.")
+    if source == "outlook":
+        _outlook_feed(action)
+    saved = vault("get", source)
+    if action == "logout":
+        if saved:
+            vault("delete", source)
+    elif source == "outlook":
+        print("Graph login saved" if saved else "No saved Graph login")
+    else:
+        print("Saved" if saved else "No saved account")

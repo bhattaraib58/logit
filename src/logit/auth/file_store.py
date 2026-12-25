@@ -13,6 +13,7 @@ from logit.network import SourceError
 
 @contextmanager
 def _lock(directory):
+    """Serialize writers using a separate file that survives replacement of secrets.toml."""
     with (directory / ".secrets.lock").open("a+b") as handle:
         if os.name == "nt":
             import msvcrt
@@ -25,6 +26,7 @@ def _lock(directory):
 
 
 def _check(path, directory=False):
+    """Reject redirected paths and files with unsafe Unix ownership or permissions."""
     info = path.lstat()
     expected = stat.S_ISDIR if directory else stat.S_ISREG
     if not expected(info.st_mode) or path.is_junction():
@@ -34,6 +36,7 @@ def _check(path, directory=False):
 
 
 def _read(path):
+    """Load a flat credential table, treating a missing file as an empty store."""
     if not path.exists() and not path.is_symlink():
         return {}
     _check(path)
@@ -44,6 +47,7 @@ def _read(path):
 
 
 def _write(path, data):
+    """Flush a temporary credential file before replacing the previous version atomically."""
     with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
         temp = Path(handle.name)
         try:
@@ -59,6 +63,7 @@ def _write(path, data):
 
 
 def access(action, source, value=None):
+    """Perform one file-store operation without exposing malformed input in error messages."""
     path = paths.secrets()
     try:
         if action == "get" and not path.parent.exists():

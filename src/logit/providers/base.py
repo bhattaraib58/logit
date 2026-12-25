@@ -10,6 +10,7 @@ from logit.domain import DateRange, HealthStatus, SyncResult
 
 @dataclass(frozen=True)
 class Query:
+    """Describe the requested dates, Git identity, provider settings and retention floor."""
     window: DateRange
     path: Path
     aliases: frozenset[str]
@@ -18,11 +19,20 @@ class Query:
 
 
 class ActivityProvider(Protocol):
-    name: str
+    """Contract for locally discoverable sources that fetch normalized activity."""
+    name: ClassVar[str]
 
-    async def is_configured(self) -> bool: ...
-    async def health_check(self) -> HealthStatus: ...
-    async def fetch(self, window: DateRange, cursor: str | None = None) -> SyncResult: ...
+    async def is_configured(self) -> bool:
+        """Check local prerequisites without contacting the remote service."""
+        ...
+
+    async def health_check(self) -> HealthStatus:
+        """Check access and return a safe diagnostic without activity titles."""
+        ...
+
+    async def fetch(self, window: DateRange, cursor: str | None = None) -> SyncResult:
+        """Read one date window and report partial failures alongside successful activity."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -32,20 +42,25 @@ class BlockingProvider:
     query: Query
 
     def configured(self) -> bool:
+        """Inspect local settings in the provider's worker thread."""
         raise NotImplementedError
 
     def read(self, window: DateRange) -> SyncResult:
+        """Perform the blocking provider read for this window."""
         raise NotImplementedError
 
     async def is_configured(self) -> bool:
+        """Check local prerequisites without contacting the remote service."""
         return await asyncio.to_thread(self.configured)
 
     async def health_check(self) -> HealthStatus:
+        """Check access and return a safe diagnostic without activity titles."""
         result = await self.fetch(self.query.window)
         return HealthStatus(not result.errors, result.errors[0] if result.errors else
                             f"Connected · {len(result.items)} items today")
 
     async def fetch(self, window: DateRange, cursor: str | None = None) -> SyncResult:
+        """Read one date window and report partial failures alongside successful activity."""
         if cursor is not None:
             return SyncResult(errors=["This provider only supports complete date windows"])
         return await asyncio.to_thread(self.read, window)

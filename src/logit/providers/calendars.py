@@ -6,11 +6,13 @@ from logit.network import SourceError, request
 
 
 def instant(value):
+    """Normalize a calendar timestamp to UTC, treating offset-free Graph values as UTC."""
     dt = datetime.fromisoformat(value)
     return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def collect(window, source, config, events):
+    """Authorize once and read the configured calendars, defaulting to the primary calendar."""
     auth = "Bearer " + access(source)
     calendars = config.get("calendars", ["primary"])
     if not isinstance(calendars, list) or not calendars:
@@ -20,6 +22,7 @@ def collect(window, source, config, events):
 
 
 def meetings(window, source, config, calendar, entries):
+    """Filter by overlap and redact meeting titles before building shared activity objects."""
     for native, uid, start, end, title, private, tentative in entries:
         at, until = instant(start), instant(end)
         if until <= window.start or at >= window.end:

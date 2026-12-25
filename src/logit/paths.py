@@ -9,15 +9,18 @@ from logit import profiles
 
 
 def home():
+    """Resolve the user root, honoring an explicit LOGIT_HOME."""
     return Path(os.environ["LOGIT_HOME"]).expanduser() if os.getenv("LOGIT_HOME") else Path.home() / ".config/logit"
 
 
 def config():
+    """Select the profile's settings file relative to the configuration override."""
     path = Path(os.getenv("LOGIT_CONFIG") or home() / "config.toml").expanduser()
     return path.parent / "profiles" / f"{profiles.name()}.toml" if profiles.name() else path
 
 
 def database():
+    """Resolve the active database, retaining the legacy layout for explicit overrides."""
     if os.getenv("LOGIT_DATABASE"):
         path = Path(os.environ["LOGIT_DATABASE"]).expanduser()
         return path.parent / "profiles" / profiles.name() / path.name if profiles.name() else path
@@ -26,6 +29,7 @@ def database():
 
 
 def secrets():
+    """Return the profile-specific path used only by the plaintext backend."""
     directory = home() / "credentials"
     if profiles.name():
         directory = directory / "profiles" / profiles.name()
@@ -33,10 +37,12 @@ def secrets():
 
 
 def client(source):
+    """Locate shared OAuth application registration data for a calendar source."""
     return home() / "credentials" / f"{source}.json"
 
 
 def _import(old, target, *, sqlite=False):
+    """Stage a consistent copy and link it into place only if the destination is absent."""
     if target.exists() or not old.is_file():
         return
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

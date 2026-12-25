@@ -26,12 +26,14 @@ PROVIDERS = {
 
 
 def project_root():
+    """Locate the editable checkout or use the current directory for standalone installs."""
     package = Path(__file__).resolve().parents[1]
     # Anchor editable installs to Logit, independent of the Git scan path.
     return package.parent.parent if package.parent.name == "src" else Path.cwd()
 
 
 def google_credentials_path():
+    """Prefer project OAuth credentials, then centralized and legacy user files."""
     local = project_root() / "google-credentials.json"
     if not local.exists() and paths.client("google").is_file():
         return paths.client("google")
@@ -40,6 +42,7 @@ def google_credentials_path():
 
 
 def client(source):
+    """Load Desktop client fields from the environment or a Google download."""
     name = f"LOGIT_{source.upper()}_CLIENT_ID"
     if source == "google" and not os.getenv(name):
         path = google_credentials_path()
@@ -65,6 +68,7 @@ def client(source):
 
 
 def oauth_config(source):
+    """Resolve provider endpoints, tenant and scopes for an OAuth flow."""
     authorize, endpoint, scope = PROVIDERS[source]
     if source != "outlook":
         return authorize, endpoint, scope, client(source)
@@ -90,21 +94,18 @@ def oauth_config(source):
     return base + "authorize", base + "token", scope, {"client_id": client_id}
 
 
-def login(source):
-    authorize, endpoint, scope, fields = oauth_config(source)
-    state = secrets.token_urlsafe(32)
-    verifier = secrets.token_urlsafe(64)
-    digest = hashlib.sha256(verifier.encode()).digest()
-    challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
-    response = {}
-
+def _callback(state: str, response: dict[str, str]):
+    """Bind the callback to a single login attempt and its random state value."""
     class Callback(BaseHTTPRequestHandler):
+        """Receive the browser redirect for the current login attempt."""
         timeout = 5
 
         def log_message(self, *args):
+            """Suppress HTTP request logs because the URL contains the authorization code."""
             pass
 
         def do_GET(self):
+            """Accept only the expected callback path and matching state, then release the browser."""
             parsed = urlsplit(self.path)
             query = parse_qs(parsed.query)
             if parsed.path != "/" or not hmac.compare_digest(query.get("state", [""])[0].encode(), state.encode()):
@@ -115,7 +116,20 @@ def login(source):
             self.end_headers()
             self.wfile.write(b"Return to Logit. You can close this tab.")
 
-    with HTTPServer(("127.0.0.1", 0), Callback) as server:
+    return Callback
+
+
+def login(source):
+    """Authorize in a browser via a loopback callback and return the refresh token."""
+    authorize, endpoint, scope, fields = oauth_config(source)
+    state = secrets.token_urlsafe(32)
+    # Send the challenge in the browser and keep the verifier for token exchange.
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+    response: dict[str, str] = {}
+
+    with HTTPServer(("127.0.0.1", 0), _callback(state, response)) as server:
         redirect = f"http://{'localhost' if source == 'outlook' else '127.0.0.1'}:{server.server_port}/"
         params = dict(client_id=fields["client_id"], redirect_uri=redirect, scope=scope,
                       response_type="code", state=state, code_challenge=challenge,
@@ -138,6 +152,7 @@ def login(source):
 
 
 def access(source):
+    """Use a supplied access token or exchange and rotate a saved refresh token."""
     token = os.getenv(f"LOGIT_{source.upper()}_TOKEN")
     if token:
         return token

@@ -7,13 +7,17 @@ from logit.providers.base import BlockingProvider
 
 
 class AccountProvider(BlockingProvider):
+    """Share token discovery, connection pooling and partial-result handling across accounts."""
     def configured(self):
+        """Check for an environment token or an existing profile credential."""
         return bool(os.getenv(f"LOGIT_{self.name.upper()}_TOKEN") or vault("get", self.name))
 
     def activities(self, window, options):
+        """Yield provider-specific events for a date window and source configuration."""
         raise NotImplementedError
 
     def read(self, window):
+        """Deduplicate provider IDs and retain completed pages if a later page fails."""
         result = SyncResult()
         seen = set()
         try:

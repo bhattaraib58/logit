@@ -18,6 +18,7 @@ CONNECTED = tuple(name for name in REGISTRY if name not in ("git", "local"))
 
 
 def names(value):
+    """Validate comma-separated provider names and preserve the first occurrence of each."""
     selected = tuple(dict.fromkeys(s.strip() for s in value.split(",")))
     if any(s not in REGISTRY for s in selected):
         raise ValueError("Choose from " + ", ".join(REGISTRY))

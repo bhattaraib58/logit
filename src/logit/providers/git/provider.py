@@ -7,18 +7,23 @@ from logit.providers.git import repository
 
 
 class GitProvider(BlockingProvider):
+    """Collect local commits without contacting Git remotes."""
     name = "git"
 
     def configured(self):
+        """Make Git available by default even before running setup."""
         return True
 
     def read(self, window):
+        """Read the requested history using the selected directory and author identities."""
         return repository.collect(window, self.query.path, self.query.aliases)
 
     async def health_check(self):
+        """Run repository discovery outside the event loop."""
         return await asyncio.to_thread(self.check_repository)
 
     def check_repository(self):
+        """Check the Git executable and count repositories without reading commit content."""
         path = self.query.path
         errors = []
         count = sum(1 for _ in repository.discover(path, errors)) if path.is_dir() else 0

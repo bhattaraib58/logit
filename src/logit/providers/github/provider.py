@@ -5,20 +5,25 @@ from logit.providers.changes import activity, issues, pages, repositories, times
 
 
 class GitHubProvider(AccountProvider):
+    """Collect personal pull requests, reviews and issue events from GitHub."""
     name = "github"
 
     def configured(self):
+        """Require both selected repositories and a usable local credential."""
         return bool(self.query.settings.get(self.name)) and super().configured()
 
     def activities(self, window, options):
+        """Read GitHub activity using the configured repositories."""
         return collect(window, options)
 
 
 def collect(window, config):
+    """Match authored changes, merges and reviews to the authenticated GitHub user."""
     projects = repositories(config)
     auth = "Bearer " + credential("github")
 
     def get(path, **params):
+        """Send an authenticated request relative to the GitHub API root."""
         return request("https://api.github.com/" + path, auth=auth, params=params)
 
     me = get("user")["id"]

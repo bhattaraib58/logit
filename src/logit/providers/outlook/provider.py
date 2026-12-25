@@ -9,17 +9,21 @@ from logit.providers.outlook import ics
 
 
 class OutlookProvider(AccountProvider):
+    """Read Outlook through a published calendar subscription or Microsoft Graph."""
     name = "outlook"
 
     def configured(self):
+        """Check for a subscription before looking up Graph credentials."""
         return bool(ics.subscription()) or super().configured()
 
     async def health_check(self):
+        """Verify calendar access and identify an active subscription in diagnostics."""
         feed = await asyncio.to_thread(ics.subscription)
         status = await super().health_check()
         return HealthStatus(True, "ICS subscription active") if feed and status.ok else status
 
     def activities(self, window, options):
+        """Prefer a configured ICS feed over Graph for the same account."""
         url = ics.subscription()
         if url:
             entries = ics.parse(ics.download(url), window)
@@ -28,6 +32,7 @@ class OutlookProvider(AccountProvider):
 
 
 def outlook_events(window, calendar, auth, request):
+    """Follow Graph calendar-view pages and yield timed, non-declined occurrences."""
     prefix = "" if calendar == "primary" else f"calendars/{quote(calendar, safe='')}/"
     url = f"https://graph.microsoft.com/v1.0/me/{prefix}calendarView"
     params = {"startDateTime": window.start.isoformat(), "endDateTime": window.end.isoformat(),

@@ -4,10 +4,10 @@ import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from io import StringIO
-import httpx
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import httpx
 from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
@@ -18,6 +18,7 @@ from logit.auth.oauth import project_root
 
 
 def subscription(*, include_saved=True):
+    """Resolve environment, project and saved feed settings in precedence order."""
     if "OUTLOOK_ICS_URL" in os.environ:
         return os.environ["OUTLOOK_ICS_URL"].strip()
     if backend() == "env":
@@ -34,6 +35,7 @@ def subscription(*, include_saved=True):
 
 
 def download(url):
+    """Read a size-limited Outlook feed without disclosing its private URL in errors."""
     parts = urlsplit(url)
     if parts.scheme != "https" or parts.netloc.lower() not in {
         "outlook.live.com", "outlook.office.com", "outlook.office365.com"
@@ -55,6 +57,7 @@ def download(url):
 
 
 def properties(block):
+    """Index repeated ICS properties and parameters while ignoring embedded alarms."""
     fields = defaultdict(list)
     for line in re.sub(r"(?ms)^BEGIN:VALARM.*?^END:VALARM", "", block).splitlines():
         head, _, value = line.partition(":")
@@ -64,10 +67,46 @@ def properties(block):
 
 
 def value(fields, key, default=""):
+    """Read the first value of an optional ICS property."""
     return fields.get(key, [("", default)])[0][1]
 
 
+def _duration(event, start: datetime, timestamp) -> timedelta:
+    """Read an explicit end time or a relative duration from a timed event."""
+    if "DTEND" in event:
+        return timestamp(event["DTEND"][0]) - start
+    match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value(event, "DURATION"))
+    if not match:
+        raise SourceError("Missing or unsupported Outlook meeting duration")
+    days, hours, minutes, seconds = (int(x or 0) for x in match.groups())
+    return timedelta(days=days, hours=hours, minutes=minutes, seconds=seconds)
+
+
+def _occurrences(event, window, timestamp, overrides):
+    """Expand one recurrence series, excluding removed or explicitly replaced instances."""
+    uid = value(event, "UID")
+    start = timestamp(event["DTSTART"][0])
+    duration = _duration(event, start, timestamp)
+    excluded = {timestamp((head, raw)).astimezone(UTC)
+                for head, values in event["EXDATE"] for raw in values.split(",")}
+    starts = [start]
+    if "RRULE" in event and "RECURRENCE-ID" not in event:
+        rule = value(event, "RRULE")
+        if not re.search(r"(?:^|;)FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;|$)", rule):
+            raise SourceError("Unsupported Outlook recurrence frequency")
+        # Include meetings that begin before the window but overlap its first day.
+        starts = rrulestr(rule, dtstart=start).between(window.start - duration, window.end, inc=True)
+    for at in starts:
+        instant = at.astimezone(UTC)
+        if instant in excluded or ("RECURRENCE-ID" not in event and (uid, instant) in overrides):
+            continue
+        if instant < window.end and at + duration > window.start:
+            yield instant, (at + duration).astimezone(UTC)
+
+
 def parse(text, window):
+    """Unfold an ICS feed and yield normalized, timed occurrences in the requested window."""
+    # A leading space or tab continues the previous physical line in iCalendar.
     text = re.sub(r"\r?\n[ \t]", "", text).replace("\r\n", "\n").strip()
     if not text.startswith("BEGIN:VCALENDAR") or not text.endswith("END:VCALENDAR"):
         raise SourceError("Expected an Outlook ICS calendar. Check that the link is ICS, not HTML.")
@@ -77,6 +116,7 @@ def parse(text, window):
         zones[name] = block
 
     def timestamp(pair):
+        """Resolve explicit offsets, IANA zones, embedded definitions or floating local times."""
         head, raw = pair
         dt = datetime.fromisoformat(raw)
         if dt.tzinfo:
@@ -94,39 +134,20 @@ def parse(text, window):
         return dt.replace(tzinfo=zone)
 
     events = [properties(block) for block in re.findall(r"(?ms)^BEGIN:VEVENT\n(.*?)^END:VEVENT", text)]
-    overrides = {(value(e, "UID"), timestamp(e["RECURRENCE-ID"][0]).astimezone(UTC))
-                 for e in events if "RECURRENCE-ID" in e}
+    # Even a cancelled override suppresses the original occurrence. Index these
+    # before filtering cancellations, independently of their position in the feed.
+    overrides = {
+        (value(event, "UID"), timestamp(event["RECURRENCE-ID"][0]).astimezone(UTC))
+        for event in events if "RECURRENCE-ID" in event
+    }
     for event in events:
         if value(event, "STATUS") == "CANCELLED" or value(event, "X-MICROSOFT-CDO-ALLDAYEVENT") == "TRUE":
             continue
         if "T" not in value(event, "DTSTART"):
             continue
-        start = timestamp(event["DTSTART"][0])
-        if "DTEND" in event:
-            duration = timestamp(event["DTEND"][0]) - start
-        else:
-            match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value(event, "DURATION"))
-            if not match:
-                raise SourceError("Missing or unsupported Outlook meeting duration")
-            days, hours, minutes, seconds = (int(x or 0) for x in match.groups())
-            duration = timedelta(days=days, hours=hours, minutes=minutes, seconds=seconds)
         uid = value(event, "UID")
-        excluded = {timestamp((head, raw)).astimezone(UTC)
-                    for head, values in event["EXDATE"] for raw in values.split(",")}
-        starts = [start]
-        if "RRULE" in event and "RECURRENCE-ID" not in event:
-            rule = value(event, "RRULE")
-            if not re.search(r"(?:^|;)FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;|$)", rule):
-                raise SourceError("Unsupported Outlook recurrence frequency")
-            starts = rrulestr(rule, dtstart=start).between(window.start - duration, window.end, inc=True)
-        for at in starts:
-            instant = at.astimezone(UTC)
-            if instant in excluded or ("RECURRENCE-ID" not in event and (uid, instant) in overrides):
-                continue
-            if instant >= window.end or at + duration <= window.start:
-                continue
-            title = re.sub(r"\\([nN,;\\])", lambda m: " " if m[1] in "nN" else m[1], value(event, "SUMMARY"))
-            private = value(event, "CLASS", "PUBLIC") != "PUBLIC"
-            tentative = value(event, "STATUS") == "TENTATIVE" or value(event, "X-MICROSOFT-CDO-BUSYSTATUS") == "TENTATIVE"
-            yield (f"{uid}/{instant.isoformat()}", uid, instant.isoformat(),
-                   (at + duration).isoformat(), title, private, tentative)
+        title = re.sub(r"\\([nN,;\\])", lambda m: " " if m[1] in "nN" else m[1], value(event, "SUMMARY"))
+        private = value(event, "CLASS", "PUBLIC") != "PUBLIC"
+        tentative = value(event, "STATUS") == "TENTATIVE" or value(event, "X-MICROSOFT-CDO-BUSYSTATUS") == "TENTATIVE"
+        for start, end in _occurrences(event, window, timestamp, overrides):
+            yield (f"{uid}/{start.isoformat()}", uid, start.isoformat(), end.isoformat(), title, private, tentative)

@@ -3,6 +3,7 @@ import json
 import os
 import tomllib
 from dataclasses import dataclass, field
+from datetime import tzinfo
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
@@ -16,7 +17,8 @@ START = "# >>> logit setup >>>"
 END = "# <<< logit setup <<<"
 
 
-def timezone(name):
+def timezone(name: str) -> tzinfo:
+    """Resolve an explicit IANA name or the platform's local time zone."""
     if name and name != "local":
         return ZoneInfo(name)
     if os.getenv("TZ"):
@@ -30,10 +32,11 @@ def timezone(name):
 
 @dataclass(frozen=True)
 class Settings:
+    """Validated defaults and provider tables for one profile and invocation."""
     path: Path = field(default_factory=Path.cwd)
     zone: str = "local"
-    workdays: tuple = DAYS[:5]
-    sources: tuple = ()
+    workdays: tuple[str, ...] = DAYS[:5]
+    sources: tuple[str, ...] = ()
     compact: bool = False
     providers: dict = field(default_factory=dict, repr=False)
 
@@ -42,11 +45,13 @@ class Settings:
     emails: tuple[str, ...] = ()
 
     @property
-    def weekdays(self):
+    def weekdays(self) -> tuple[int, ...]:
+        """Translate the saved weekday names to Python's Monday-based numbering."""
         return tuple(DAYS.index(day) for day in self.workdays)
 
 
-def load():
+def load() -> Settings:
+    """Validate defaults and retain provider-specific sections for the receiving integrations."""
     path = location()
     data = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     links = data.get("associations", {})
@@ -73,11 +78,21 @@ def load():
         raise ValueError("Select at least one workday from mon through sun")
     if not isinstance(sources, list) or any(not isinstance(s, str) or s not in REGISTRY for s in sources):
         raise ValueError("Unknown default sources")
-    return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data, persist, retention,
-                    tuple(e.strip().casefold() for e in emails))
+    return Settings(
+        path=Path(root).expanduser(),
+        zone=zone,
+        workdays=tuple(days),
+        sources=tuple(dict.fromkeys(sources)),
+        compact=compact,
+        providers=data,
+        persistence=persist,
+        retention_days=retention,
+        emails=tuple(email.strip().casefold() for email in emails),
+    )
 
 
-def save(settings):
+def save(settings: Settings) -> None:
+    """Replace the managed defaults block only after verifying other TOML values survive."""
     path = location()
     original = path.read_text(encoding="utf-8") if path.exists() else ""
     before, marker, tail = original.partition(START)
@@ -115,6 +130,7 @@ def add_repositories(source, names):
 
 
 def _write(path, content):
+    """Write a complete settings file before atomically replacing the original."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as file:
         file.write(content)

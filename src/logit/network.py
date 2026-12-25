@@ -15,6 +15,7 @@ _current: ContextVar[httpx.Client | None] = ContextVar("http_client", default=No
 
 @contextmanager
 def session():
+    """Reuse an HTTP client within one provider task and close it at the outer boundary."""
     active = _current.get()
     if active is not None:
         yield active
@@ -28,6 +29,7 @@ def session():
 
 
 def request(url, *, auth=None, params=None, form=None):
+    """Fetch JSON with bounded retries for transient reads and sanitized failure messages."""
     headers = {"Accept": "application/json"}
     if auth:
         headers["Authorization"] = auth

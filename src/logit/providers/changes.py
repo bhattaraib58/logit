@@ -7,6 +7,7 @@ from logit.network import SourceError
 
 
 def repositories(config):
+    """Validate and deduplicate repository paths before using them in API URLs."""
     projects = config.get("repositories", [])
     if not isinstance(projects, list) or not projects:
         raise SourceError("Configure repositories in the provider's TOML section")
@@ -19,6 +20,7 @@ def repositories(config):
 
 
 def pages(get, path, **params):
+    """Yield each page of a code-host list endpoint until the last partial page."""
     page = 1
     while True:
         rows = get(path, page=page, per_page=100, **params)
@@ -31,6 +33,7 @@ def pages(get, path, **params):
 
 
 def timestamp(raw):
+    """Convert an API timestamp to an aware UTC instant."""
     return datetime.fromisoformat(raw).astimezone(UTC)
 
 
@@ -40,15 +43,16 @@ def activity(window, source, project, change, number, branch, link, *, review=No
     time = row.get("submitted_at") or row["created_at"]
     at = timestamp(time)
     marker = "#" if source == "github" else "!"
-    reference = f"{project}{marker}{number}"
+    native = f"{project}{marker}{number}"
     title = change["title"]
-    native = reference
     kind = ActivityType.PULL_REQUEST
     if review:
         native += f"/review/{review['id']}"
         title = f"{label} · {title}"
         kind = ActivityType.CODE_REVIEW
+
     def event(identity, when, subject):
+        """Build a review, opening or merge with the parent change's branch and title."""
         return Activity(source, identity, when, subject, project, kind=kind, change_id=str(number),
                         branch=branch or "", link=link, references=(change["title"],))
 
