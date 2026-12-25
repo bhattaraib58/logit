@@ -87,6 +87,10 @@ class Accounts(unittest.TestCase):
             client("google")
 
     def test_project_google_credentials(self):
+        import os
+        environment = patch.dict(os.environ, {"LOGIT_HOME": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
         from contextlib import chdir
         from pathlib import Path
         from tempfile import TemporaryDirectory

@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from logit import config, profiles
+from logit import config, paths, profiles
 from logit.auth.credentials import manage
 from logit.cli import local, setup
 from logit.cli.standup import run_report
@@ -93,15 +93,12 @@ def main(argv=None):
 
 
 def dispatch(parser, args):
-    if args.command == "auth":
-        try:
+    try:
+        paths.migrate()
+        settings = config.load()
+        if args.command == "auth":
             manage(args.action, args.source)
             return 0
-        except (SourceError, OSError, sqlite3.Error) as exc:
-            print(exc, file=sys.stderr)
-            return 1
-    try:
-        settings = config.load()
         if args.command == "config" and (args.persistence is not None or args.retention_days is not None):
             if args.edit:
                 parser.error("Run config --edit separately from storage changes")

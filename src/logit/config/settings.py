@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
-from logit import profiles
+from logit.paths import config as location
 from logit.domain.dates import WEEKDAYS
 from logit.providers.registry import REGISTRY
 
@@ -16,16 +16,14 @@ START = "# >>> logit setup >>>"
 END = "# <<< logit setup <<<"
 
 
-def location():
-    path = Path(os.getenv("LOGIT_CONFIG", "~/.config/logit/config.toml")).expanduser()
-    return path.parent / "profiles" / f"{profiles.name()}.toml" if profiles.name() else path
-
-
 def timezone(name):
     if name and name != "local":
         return ZoneInfo(name)
     if os.getenv("TZ"):
         return ZoneInfo(os.environ["TZ"])
+    if os.name == "nt":
+        from dateutil.tz import tzlocal
+        return tzlocal()
     with open("/etc/localtime", "rb") as local:
         return ZoneInfo.from_file(local)
 

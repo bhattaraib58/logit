@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from logit import paths
 from logit.auth.credentials import vault
 from logit.network import SourceError, request
 
@@ -32,7 +33,9 @@ def project_root():
 
 def google_credentials_path():
     local = project_root() / "google-credentials.json"
-    legacy = Path.home() / ".config/logit/google-credentials.json"
+    if not local.exists() and paths.client("google").is_file():
+        return paths.client("google")
+    legacy = paths.home() / "google-credentials.json"
     return legacy if not local.exists() and legacy.is_file() else local
 
 
@@ -68,7 +71,9 @@ def oauth_config(source):
 
     path = project_root() / "outlook-credentials.json"
     if not path.exists():
-        path = Path.home() / ".config/logit/outlook-credentials.json"
+        path = paths.client("outlook")
+        if not path.exists():
+            path = paths.home() / "outlook-credentials.json"
     client_id = os.getenv("LOGIT_OUTLOOK_CLIENT_ID")
     tenant = os.getenv("LOGIT_OUTLOOK_TENANT_ID")
     try:

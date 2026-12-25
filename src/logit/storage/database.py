@@ -1,16 +1,9 @@
 """Open a private local store lazily. Only writes initialize the store."""
-import os
 import sqlite3
 from contextlib import closing, contextmanager
-from pathlib import Path
 
-from logit import profiles
+from logit.paths import database as location
 from logit.storage.migrations import MIGRATIONS
-
-
-def location():
-    path = Path(os.getenv("LOGIT_DATABASE", "~/.local/share/logit/logit.db")).expanduser()
-    return path.parent / "profiles" / profiles.name() / path.name if profiles.name() else path
 
 
 @contextmanager

@@ -133,3 +133,6 @@ dmypy.json
 google-credentials.json
 client_secret*.json
 outlook-credentials.json
+
+# Local credential storage
+secrets.toml
