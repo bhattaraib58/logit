@@ -13,6 +13,16 @@ def work_line(group, rows):
     commits = [r for r in rows if r["kind"] == Kind.COMMIT]
     chain = transitions(rows)
     parts = [chain] if chain else []
+    if chain:
+        latest = next(r for r in reversed(rows) if r["kind"] == Kind.TICKET_TRANSITION)
+        subject = f"{latest['project']} ({latest['ticket']})" if latest["project"] else group
+        target = chain.rsplit(" → ", 1)[-1]
+        if target.casefold() in ("completed", "done"):
+            group = "Completed " + subject
+        elif target.casefold() == "reopened":
+            group = "Reopened " + subject
+        else:
+            group = f"Moved {subject} to {target}"
     if commits:
         count = len(commits)
         subjects = unique(r["title"] for r in commits)
@@ -72,7 +82,9 @@ def generate(report, today, previous_pair=False, weekly=False):
             if state(rows) == "blocked":
                 blockers.append(f"{latest['at'][:10]}  {latest['group']} · Last observed status: {latest['title']}")
             elif state(rows) == "active" and ticket not in planned:
-                suggestions.append("Follow up on " + latest["group"])
+                target = latest["title"].rsplit(" → ", 1)[-1].casefold()
+                action = "Continue work on " if target in ("in progress", "in development") else "Follow up on "
+                suggestions.append(action + latest["group"])
     for heading, lines in [("Plans", plans), ("Suggested next steps", suggestions), ("Blockers reported", blockers), ("Scheduled meetings", meetings)]:
         if lines:
             sections.append({"heading": heading, "lines": unique(lines)})

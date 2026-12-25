@@ -22,7 +22,7 @@ def test_workday_summary_separates_plans_meetings_and_blockers():
     ]
     report = build(window, {"fixture": SyncResult(events), "outlook": SyncResult(errors=["unavailable"])})
     report["standup"] = generate(report, "2026-12-24", True)
-    assert report["standup"][0]["lines"] == ["PAY-5 · Refund — Open → Review → Done · 1 commit — Guard retries"]
+    assert report["standup"][0]["lines"] == ["Completed Refund (PAY-5) — Open → Review → Done · 1 commit — Guard retries"]
     for fmt in ("text", "markdown", "slack"):
         output = render(report, fmt)
         assert "Incomplete data for outlook" in output

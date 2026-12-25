@@ -136,7 +136,7 @@ def dispatch(parser, args):
         print(f"Local storage: {exc}", file=sys.stderr)
         return 1
     except (EOFError, KeyboardInterrupt):
-        print("Setup interrupted.", file=sys.stderr)
+        print("Interrupted.", file=sys.stderr)
         return 1
     except (SourceError, OSError, ValueError, ZoneInfoNotFoundError) as exc:
         print(f"Logit configuration: {exc}", file=sys.stderr)
