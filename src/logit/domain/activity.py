@@ -1,9 +1,11 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from typing import Any
 from datetime import datetime
 from enum import StrEnum
 
 
 class ActivityType(StrEnum):
+    """Identify what happened independently of the provider that reported it."""
     COMMIT = "commit"
     TICKET_TRANSITION = "ticket_transition"
     MEETING = "meeting"
@@ -17,6 +19,7 @@ class ActivityType(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Activity:
+    """An immutable provider event with an aware timestamp and optional work references."""
     source: str
     id: str
     at: datetime
@@ -33,7 +36,8 @@ class Activity:
     change_id: str = ""
     association: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Reject ambiguous timestamps and meetings with invalid durations at ingestion."""
         if not isinstance(self.kind, ActivityType):
             raise TypeError("Expected ActivityType")
         if self.at.utcoffset() is None or (self.end and self.end.utcoffset() is None):
@@ -43,4 +47,10 @@ class Activity:
 
     @property
     def identity(self) -> str:
+        """Namespace the native ID so manual links survive later imports."""
         return f"{self.source}:{self.id}"
+
+    def as_record(self) -> dict[str, Any]:
+        """Return a shallow copy of the activity fields for reports and persistence."""
+        # asdict deep-copies tzinfo, which fails for zones loaded from /etc/localtime.
+        return {field.name: getattr(self, field.name) for field in fields(self)}

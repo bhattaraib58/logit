@@ -1,43 +1,74 @@
-from dataclasses import fields
+"""Build the shared daily report consumed by every renderer."""
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime, time, timedelta
+from typing import Any
 
-
+from logit.domain import Activity, DateRange, SyncResult, WorkItem
 from logit.services.correlation import correlate, references
 
 
-def build(window, results, associations=None):
-    days = {}
-    for offset in range((window.last - window.first).days + 1):
-        days[str(window.first + timedelta(days=offset))] = []
-    items = [item for result in results.values() for item in result.items]
+def _deduplicate(items: Iterable[Activity]) -> list[Activity]:
+    """Keep one copy of each calendar occurrence and all non-calendar activity."""
+    work = []
     meetings = {}
     for item in items:
-        if item.end:
-            identity = (item.uid, item.at) if item.uid else (item.source, item.id)
-            if identity not in meetings or item.private:
-                meetings[identity] = item
-    items = [item for item in items if not item.end] + list(meetings.values())
-    groups = {a: work for work in correlate(items, associations) for a in work.activities}
-    for item in sorted(items, key=lambda x: (x.at, x.source, x.id)):
-        work = groups[item]
-        row = {field.name: getattr(item, field.name) for field in fields(item)}
-        row["identity"] = item.identity
-        row["work_item"] = work.key
-        row["related"] = list(dict.fromkeys((work.key, *references(item)))) if work.key else []
-        row["work_link"] = work.link
-        row["group"] = work.title
-        row["link"] = row["link"] or work.link
-        row["at"] = item.at.astimezone(window.zone).isoformat()
-        if item.end:
-            cursor = max(window.start, item.at)
-            while cursor < min(window.end, item.end):
-                local = cursor.astimezone(window.zone)
-                tomorrow = datetime.combine(local.date() + timedelta(days=1), time.min, window.zone)
-                stop = min(tomorrow.astimezone(UTC), item.end)
-                days[str(local.date())].append(dict(row, at=local.isoformat(),
-                                                  end=stop.astimezone(window.zone).isoformat()))
-                cursor = stop
-        else:
-            days[row["at"][:10]].append(row)
-    return {"version": 1, "days": days,
-            "complete": {name: not r.errors for name, r in results.items()}}
+        if not item.end:
+            work.append(item)
+            continue
+        # Calendar mirrors share a UID, but each occurrence in a series needs its own start.
+        identity = (item.uid, item.at) if item.uid else (item.source, item.id)
+        if identity not in meetings or item.private:
+            # A private copy must win even if the other account disclosed the title.
+            meetings[identity] = item
+    return [*work, *meetings.values()]
+
+
+def _row(item: Activity, work: WorkItem) -> dict[str, Any]:
+    """Attach the primary work item and secondary references to a report row."""
+    row = item.as_record()
+    row.update(
+        identity=item.identity,
+        work_item=work.key,
+        related=list(dict.fromkeys((work.key, *references(item)))) if work.key else [],
+        work_link=work.link,
+        group=work.title,
+        link=item.link or work.link,
+    )
+    return row
+
+
+def _segments(item: Activity, window: DateRange) -> Iterator[tuple[datetime, datetime | None]]:
+    """Clip a meeting to the window and split it at local midnight."""
+    if item.end is None:
+        yield item.at.astimezone(window.zone), None
+        return
+
+    cursor = max(window.start, item.at)
+    end = min(window.end, item.end)
+    while cursor < end:
+        local = cursor.astimezone(window.zone)
+        tomorrow = datetime.combine(local.date() + timedelta(days=1), time.min, window.zone)
+        # Compare instants in UTC even when the local clock repeats an hour.
+        stop = min(tomorrow.astimezone(UTC), end)
+        yield local, stop.astimezone(window.zone)
+        cursor = stop
+
+
+def build(
+    window: DateRange,
+    results: Mapping[str, SyncResult],
+    associations: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Correlate the entire window before allocating activity to individual days."""
+    days: dict[str, list[dict[str, Any]]] = {str(day): [] for day in window}
+    items = _deduplicate(item for result in results.values() for item in result.items)
+    groups = {item: work for work in correlate(items, associations) for item in work.activities}
+    for item in sorted(items, key=lambda event: (event.at, event.source, event.id)):
+        row = _row(item, groups[item])
+        for start, end in _segments(item, window):
+            days[str(start.date())].append(dict(row, at=start.isoformat(), end=end.isoformat() if end else None))
+    return {
+        "version": 1,
+        "days": days,
+        "complete": {name: not result.errors for name, result in results.items()},
+    }

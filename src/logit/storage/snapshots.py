@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-from dataclasses import fields
 from datetime import date, datetime, timedelta
 
 from logit.domain import Activity, ActivityType
@@ -10,6 +9,7 @@ from logit.storage.database import connect, location
 
 
 def scope(name, query):
+    """Identify compatible snapshots without storing raw tokens or subscription URLs."""
     zone = query.window.zone
     # A local ZoneInfo loaded from /etc/localtime has no IANA key.
     zone_id = getattr(zone, "key", None) or (str(zone) if str(zone) == "UTC" else os.path.realpath("/etc/localtime"))
@@ -29,12 +29,13 @@ def scope(name, query):
 
 
 def dates(window):
-    for offset in range((window.last - window.first).days + 1):
-        yield window.first + timedelta(days=offset)
+    """Iterate local dates for callers working with stored snapshots."""
+    return iter(window)
 
 
 def encode(item):
-    row = {field.name: getattr(item, field.name) for field in fields(item)}
+    """Serialize timestamps and redact private event titles before writing to SQLite."""
+    row = item.as_record()
     row["at"] = item.at.isoformat()
     if item.end:
         row["end"] = item.end.isoformat()
@@ -44,6 +45,7 @@ def encode(item):
 
 
 def decode(row):
+    """Restore aware timestamps, enum values and immutable references from JSON."""
     row["at"] = datetime.fromisoformat(row["at"])
     if row["end"]:
         row["end"] = datetime.fromisoformat(row["end"])
@@ -53,6 +55,7 @@ def decode(row):
 
 
 def load(name, key, window):
+    """Return each saved date's sync time and events, leaving unsynced dates absent."""
     if not location().is_file():
         return {}
     with connect() as db:
@@ -65,6 +68,7 @@ def load(name, key, window):
 
 
 def store(name, key, window, items, stamp):
+    """Replace complete dates, including empty ones, without overwriting a newer sync."""
     buckets = {day: [] for day in dates(window)}
     for item in items:
         if item.at >= window.end or (item.end <= window.start if item.end else item.at < window.start):
@@ -86,6 +90,7 @@ def store(name, key, window, items, stamp):
 
 
 def inventory():
+    """Return the number of saved dates and latest write time for each source and scope."""
     if not location().is_file():
         return {}
     with connect() as db:
@@ -94,6 +99,7 @@ def inventory():
 
 
 def clear(source=None):
+    """Delete fetched history for one source or all sources, leaving manual work intact."""
     if not location().is_file():
         return 0
     with connect() as db:

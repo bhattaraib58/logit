@@ -10,6 +10,7 @@ from logit.storage import snapshots
 
 
 async def discover(query, requested=None):
+    """Check local configuration in registry order and isolate unreadable accounts."""
     ready, warnings = [], {}
     for name in requested if requested is not None else REGISTRY:
         try:
@@ -25,10 +26,12 @@ async def discover(query, requested=None):
 
 
 async def run(sources, query, *, diagnose=False, cursors=None, mode="live"):
+    """Fetch or diagnose sources concurrently and return results in request order."""
     limit = asyncio.Semaphore(4)
     saved = history.available(query, sources) if mode in ("auto", "refresh") else {}
 
     async def execute(name):
+        """Isolate one provider failure so the other providers can finish."""
         async with limit:
             try:
                 provider = REGISTRY[name](query)

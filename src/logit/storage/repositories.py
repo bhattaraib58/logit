@@ -6,6 +6,7 @@ from logit.storage.database import connect, location
 
 
 def add(kind, title, at, target=None):
+    """Save an entry and optional ticket association atomically, returning its public ID."""
     if not title.strip():
         raise ValueError("Enter a nonempty description")
     identity = uuid4().hex
@@ -18,6 +19,7 @@ def add(kind, title, at, target=None):
 
 
 def link(identity, target):
+    """Assign a primary work item or delete the override when target is None."""
     if not all(identity.partition(":")[::2]):
         raise ValueError("Use a source:id from the JSON report")
     if identity.startswith("jira:"):
@@ -30,6 +32,7 @@ def link(identity, target):
 
 
 def links():
+    """Load manual overrides without creating a database on first use."""
     if not location().exists():
         return {}
     with connect() as db:
@@ -37,6 +40,7 @@ def links():
 
 
 def activities(window):
+    """Read local entries by UTC timestamp, excluding the next day's midnight."""
     if not location().exists():
         return []
     with connect() as db:
@@ -47,6 +51,7 @@ def activities(window):
 
 
 def revise(identity, message):
+    """Edit a local entry or delete it and its manual link when message is None."""
     if not identity.startswith("local:") or not location().exists():
         raise ValueError("Use a full local:ID from a local entry")
     if message is not None and not message.strip():

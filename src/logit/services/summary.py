@@ -17,6 +17,7 @@ LABELS = {
 
 
 def statistics(rows):
+    """Count activity by kind and sum scheduled time, including overlapping meetings."""
     counts = Counter(row["kind"] for row in rows)
     result = []
     tickets = len({r["work_item"] for r in rows if r["work_item"]})
@@ -38,6 +39,7 @@ def statistics(rows):
 
 
 def description(row):
+    """Label entries whose raw titles do not identify the type of activity."""
     kind = row["kind"]
     if kind in (ActivityType.MEETING, ActivityType.COMMIT, ActivityType.TICKET_TRANSITION):
         return row["title"]
@@ -45,6 +47,7 @@ def description(row):
 
 
 def transitions(rows):
+    """Join adjacent Jira transitions only when the next source status matches."""
     chains = []
     for row in rows:
         if row["kind"] != ActivityType.TICKET_TRANSITION:
@@ -59,6 +62,7 @@ def transitions(rows):
 
 
 def state(rows):
+    """Classify the last observed status for display and follow-up suggestions."""
     latest = transitions(rows).rsplit(" → ", 1)[-1].strip().casefold()
     if latest in {"done", "closed", "resolved", "completed", "released"}:
         return "done"

@@ -8,6 +8,7 @@ from logit.storage.migrations import MIGRATIONS
 
 @contextmanager
 def connect():
+    """Open a private SQLite file and apply pending migrations in the caller's transaction."""
     path = location()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not path.exists():

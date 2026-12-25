@@ -6,10 +6,12 @@ from logit.services.summary import state, transitions
 
 
 def unique(values):
+    """Remove duplicates while preserving the order in which evidence appeared."""
     return list(dict.fromkeys(values))
 
 
 def work_line(group, rows):
+    """Summarize one work item with its status chain and two latest distinct commit subjects."""
     commits = [r for r in rows if r["kind"] == Kind.COMMIT]
     chain = transitions(rows)
     parts = [chain] if chain else []
