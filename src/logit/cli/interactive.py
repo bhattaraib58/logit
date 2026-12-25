@@ -18,7 +18,7 @@ def key():
         import msvcrt
         value = msvcrt.getwch()
         if value in ("\x00", "\xe0"):
-            return {"H": "up", "P": "down"}.get(msvcrt.getwch(), "")
+            return {"H": "up", "P": "down", "K": "left", "M": "right"}.get(msvcrt.getwch(), "")
         return value.lower()
     import select
     import termios
@@ -35,7 +35,7 @@ def key():
                 if not byte:
                     break
                 sequence += byte
-            return {b"[A": "up", b"[B": "down"}.get(sequence, "escape")
+            return {b"[A": "up", b"[B": "down", b"[C": "right", b"[D": "left"}.get(sequence, "escape")
         return value.decode(errors="ignore").lower()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)

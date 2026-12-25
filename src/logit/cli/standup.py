@@ -36,7 +36,12 @@ def run_report(parser, args, settings, cutoff=None):
             args.days = int(args.period)
         else:
             parser.error("last requires a positive number of days or a weekday")
-    if not syncing and (args.edit or args.copy) and args.format in ("rich", "json"):
+    if args.command == "ui":
+        if not interactive.enabled():
+            parser.error("logit ui requires an interactive terminal. Use logit last N for redirected output.")
+        if args.days <= 0:
+            parser.error("Choose a positive number of days")
+    elif not syncing and (args.edit or args.copy) and args.format in ("rich", "json"):
         parser.error("--edit and --copy require Markdown, Slack or text")
     try:
         zone = config.timezone(args.tz or settings.zone)
@@ -98,6 +103,10 @@ def run_report(parser, args, settings, cutoff=None):
     report = build(window, results, {**settings.providers.get("associations", {}), **links()})
     report["sync"] = {name: {"cached_days": r.cached_days, "fetched_days": r.fetched_days,
                               "oldest_sync": r.oldest_sync, "last_sync": r.last_sync} for name, r in results.items() if r.oldest_sync}
+    if args.command == "ui":
+        from logit.cli.timeline import browse
+        browse(report, args.rich)
+        return status
     if args.format != "json":
         for name, r in results.items():
             if r.cached_days:

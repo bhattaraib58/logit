@@ -14,6 +14,7 @@ jobs:
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --no-sync pytest -q
       - run: uv run --no-sync logit --help
+      - run: uv run --no-sync --with "textual>=1" pytest -q tests/test_timeline.py
 
   storage:
     strategy:
