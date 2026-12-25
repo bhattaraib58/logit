@@ -12,10 +12,10 @@ COMMANDS = {*KINDS, "link", "unlink", "edit", "remove"}
 def register(commands):
     for command, label in KINDS.items():
         cmd = commands.add_parser(command, help=f"Save a local {label}")
-        cmd.add_argument("message")
-        cmd.add_argument("--ticket")
-        cmd.add_argument("--date", type=date.fromisoformat)
-        cmd.add_argument("--tz")
+        cmd.add_argument("message", help="Text to record")
+        cmd.add_argument("--ticket", help="Associate with a ticket, e.g. PAY-42")
+        cmd.add_argument("--date", type=date.fromisoformat, help="Date to record (YYYY-MM-DD)")
+        cmd.add_argument("--tz", help="IANA time zone")
     for action in ("edit", "remove"):
         entry_parser = commands.add_parser(action, help=f"{action.title()} one local entry by its full ID")
         entry_parser.add_argument("identity", metavar="local:ID")
