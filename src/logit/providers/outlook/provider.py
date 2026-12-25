@@ -1,5 +1,6 @@
 from urllib.parse import quote, urlsplit
 
+from logit.domain import HealthStatus
 from logit.network import SourceError
 from logit.providers import calendars
 from logit.providers.account import AccountProvider
@@ -11,6 +12,12 @@ class OutlookProvider(AccountProvider):
 
     def configured(self):
         return bool(ics.subscription()) or super().configured()
+
+    async def health_check(self):
+        import asyncio
+        feed = await asyncio.to_thread(ics.subscription)
+        status = await super().health_check()
+        return HealthStatus(True, "ICS subscription active") if feed and status.ok else status
 
     def activities(self, window, options):
         url = ics.subscription()

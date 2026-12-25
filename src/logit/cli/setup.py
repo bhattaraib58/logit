@@ -24,6 +24,7 @@ def describe(settings):
     console.print(f"Database   {paths.database()}")
     console.print(f"Auth       {credentials.backend()} · {credentials.storage_label()}")
     console.print(f"Projects   {settings.path.resolve()}")
+    console.print(f"Git author {', '.join(settings.emails) or 'repository default'}")
     console.print(f"Time zone  {settings.zone}")
     console.print(f"Workdays   {', '.join(settings.workdays)}")
     console.print(f"Sources    {', '.join(settings.sources) or 'auto'}")

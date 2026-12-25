@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 from logit.auth.credentials import credential
-from logit.domain import Activity, ActivityType
+from logit.domain import Activity, ActivityType, HealthStatus
 from logit.network import SourceError
 from logit.providers.account import AccountProvider
 from logit.providers.jira.client import connect, project_filter
@@ -15,12 +15,27 @@ class JiraProvider(AccountProvider):
         return collect(window, options)
 
 
-def collect(window, config):
+    async def health_check(self):
+        import asyncio
+        status = await super().health_check()
+        if not status.ok:
+            return status
+        config, _ = await asyncio.to_thread(account, self.query.settings.get("jira", {}))
+        count = len(config["projects"])
+        return HealthStatus(True, f"Connected · {count} configured project{'s' if count != 1 else ''}")
+
+
+def account(config):
     token = credential("jira")
     # Older logins stored just the token and used the TOML profile.
     if token.startswith("{"):
         saved = json.loads(token)
         config, token = saved["config"], saved["token"]
+    return config, token
+
+
+def collect(window, config):
+    config, token = account(config)
     get, me = connect(config, token)
     site = config["site"]
     # Jira interprets JQL dates in the account zone. Apply exact UTC bounds below.

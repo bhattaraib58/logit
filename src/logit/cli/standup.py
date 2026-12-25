@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from logit import config
 from logit.cli import interactive
-from logit.domain import dates
+from logit.domain import DateRange, dates
 from logit.providers import registry
 from logit.providers.base import Query
 from logit.renderers import brief, render, terminal
@@ -45,10 +45,13 @@ def run_report(parser, args, settings, cutoff=None):
             args.command, today, zone,
             days=getattr(args, "days", None), on=getattr(args, "date", None), workdays=settings.weekdays,
         )
+        if args.command == "report":
+            if args.end < args.start:
+                parser.error("--to must be on or after --from")
+            window = DateRange(args.start, args.end, zone)
         if syncing and cutoff and window.first < cutoff:
             if window.last < cutoff:
                 parser.error("Requested date is outside the configured retention period")
-            from logit.domain import DateRange
             print(f"Retention limits sync to {cutoff} onwards.", file=sys.stderr)
             window = DateRange(cutoff, window.last, window.zone)
         window.end  # Validate that the exclusive boundary is representable.
@@ -59,7 +62,7 @@ def run_report(parser, args, settings, cutoff=None):
         sources = registry.names(args.sources) if args.sources is not None else settings.sources
     except ValueError as exc:
         parser.error(str(exc))
-    query = Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers, cutoff)
+    query = Query(window, path, frozenset(s.casefold() for s in (args.email or settings.emails)), settings.providers, cutoff)
     warnings = {}
     if not sources and mode == "offline":
         saved = history.available(query)
@@ -106,8 +109,9 @@ def run_report(parser, args, settings, cutoff=None):
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
     if args.command == "standup" and (args.summary or (selected and not args.details)):
         report["standup"] = generate(report, today.isoformat(), previous_pair=bool(selected))
-    if args.command == "week" and not (args.details or args.show_empty):
-        report["standup"] = generate(report, today.isoformat(), weekly=True)
+    periods = {"week": "This week", "month": "This month", "report": "Report"}
+    if args.command in periods and not (args.details or args.show_empty):
+        report["standup"] = generate(report, today.isoformat(), period=periods[args.command])
     if not display(args, settings, report, selected):
         return 1
     return status

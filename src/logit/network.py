@@ -39,6 +39,8 @@ def request(url, *, auth=None, params=None, form=None):
                     return response.json()
                 code = response.status_code
                 delay = response.headers.get("Retry-After", str(2 ** attempt))
+                if code == 401:
+                    raise SourceError("HTTP 401. Authentication expired or invalid. Renew your login.")
                 if (form or attempt == 2 or code not in (429, 502, 503, 504)
                         or not delay.isdigit() or int(delay) > 10):
                     raise SourceError(f"HTTP {code}. Check permissions and account settings.")

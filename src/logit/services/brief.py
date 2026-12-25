@@ -40,13 +40,13 @@ def work_line(group, rows):
     return f"{group} — {text}" if group else text
 
 
-def generate(report, today, previous_pair=False, weekly=False):
+def generate(report, today, previous_pair=False, period=None):
     """Keep explicit intent, actual activity and bookings in separate sections."""
     sections = []
     meetings, plans, blockers = [], [], []
     tickets = defaultdict(list)
     planned = set()
-    weekly_groups = defaultdict(list)
+    period_groups = defaultdict(list)
     for day, rows in report["days"].items():
         groups = defaultdict(list)
         for row in rows:
@@ -65,16 +65,16 @@ def generate(report, today, previous_pair=False, weekly=False):
             else:
                 group = row["group"] if row["work_item"] or row["project"] else ""
                 groups[group].append(row)
-                if weekly:
-                    weekly_groups[group].append(row)
+                if period:
+                    period_groups[group].append(row)
         label = "Today" if day == today else "Previous workday" if previous_pair else "Activity"
-        if not weekly and (groups or previous_pair):
+        if not period and (groups or previous_pair):
             sections.append({"heading": f"{label} · {day}",
                              "lines": [work_line(group, items) for group, items in groups.items()]})
-    if weekly:
+    if period:
         days = list(report["days"])
-        sections.append({"heading": f"This week · {days[0]} – {days[-1]}",
-                         "lines": [work_line(group, rows) for group, rows in weekly_groups.items()]})
+        sections.append({"heading": f"{period} · {days[0]} – {days[-1]}",
+                         "lines": [work_line(group, rows) for group, rows in period_groups.items()]})
     suggestions = []
     if previous_pair and report["complete"].get("jira", True):
         for ticket, rows in tickets.items():

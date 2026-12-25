@@ -16,6 +16,8 @@ def select(command, today, zone, *, days=None, on=None, workdays=range(5)):
         while previous.weekday() not in workdays:
             previous -= timedelta(days=1)
         return Window(previous, today, zone), {str(previous), str(today)}
+    if command == "month":
+        return Window(today.replace(day=1), today, zone), None
     if command == "week":
         return Window.ending(today, today.weekday() + 1, zone), None
     if command == "yesterday":

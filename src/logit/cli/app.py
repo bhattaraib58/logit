@@ -33,6 +33,7 @@ def make_parser():
     preferences = commands.add_parser("config", help="Show or change preferences")
     preferences.add_argument("action", nargs="?", choices=["path", "list", "open", "reset"])
     preferences.add_argument("--auth-backend", choices=credentials.BACKENDS, help="file explicitly opts into plaintext storage")
+    preferences.add_argument("--email", action="append", help="Save exact Git author emails (repeatable)")
     preferences.add_argument("--edit", action="store_true", help="Run the settings wizard")
     preferences.add_argument("--persistence", action=argparse.BooleanOptionalAction, help="Allow syncing fetched activity")
     preferences.add_argument("--retention-days", type=int, help="Keep N activity dates, 0 for unlimited")
@@ -75,6 +76,10 @@ def make_parser():
     work_parser.add_argument("-d", "--days", type=int, default=10, help="History length (default 10 days)")
     commands.add_parser("yesterday", parents=[report_parser], help="Previous calendar day")
     commands.add_parser("week", parents=[report_parser], help="Monday through today")
+    commands.add_parser("month", parents=[report_parser], help="First of this month through today")
+    custom = commands.add_parser("report", parents=[report_parser], help="Summarize an inclusive date range")
+    custom.add_argument("--from", dest="start", required=True, type=date.fromisoformat)
+    custom.add_argument("--to", dest="end", required=True, type=date.fromisoformat)
     last_parser = commands.add_parser("last", parents=[report_parser], help="Last N days or last Friday")
     last_parser.add_argument("period", type=str.lower, metavar="N|WEEKDAY")
     return parser
@@ -100,13 +105,13 @@ def main(argv=None):
 def dispatch(parser, args):
     try:
         if args.command == "config" and args.action:
-            if args.auth_backend or args.edit or args.persistence is not None or args.retention_days is not None:
+            if args.auth_backend or args.edit or args.email or args.persistence is not None or args.retention_days is not None:
                 parser.error("Run config actions separately from preference changes")
             if args.action != "list":
                 return settings_commands.manage(args.action)
         paths.migrate()
         if args.command == "config" and args.auth_backend:
-            if args.edit or args.persistence is not None or args.retention_days is not None:
+            if args.edit or args.email or args.persistence is not None or args.retention_days is not None:
                 parser.error("Change --auth-backend separately from other preferences")
             save_backend(args.auth_backend)
         settings = config.load()
@@ -114,9 +119,14 @@ def dispatch(parser, args):
         if args.command == "auth":
             credentials.manage(args.action, args.source)
             return 0
-        if args.command == "config" and (args.persistence is not None or args.retention_days is not None):
+        if args.command == "config" and (args.email or args.persistence is not None or args.retention_days is not None):
             if args.edit:
                 parser.error("Run config --edit separately from storage changes")
+            if args.email:
+                emails = tuple(dict.fromkeys(e.strip().casefold() for e in args.email if e.strip()))
+                if any("@" not in e for e in emails):
+                    parser.error("Use exact Git author email addresses")
+                settings = replace(settings, emails=emails)
             if args.retention_days is not None:
                 if not 0 <= args.retention_days <= 36500:
                     parser.error("Retention must be 0–36500 days")

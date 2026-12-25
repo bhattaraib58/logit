@@ -1,0 +1,45 @@
+import json
+from datetime import UTC, date
+from unittest.mock import patch
+
+import pytest
+
+from logit import paths
+from logit.cli import main
+from logit.domain import SyncResult
+from logit.domain.dates import select
+
+
+def test_period_reports(capsys):
+    window, _ = select("month", date(2024, 2, 29), UTC)
+    assert window.first == date(2024, 2, 1) and window.last.day == 29
+    for day in ("2024-02-28", "2024-02-29", "2024-03-01"):
+        assert main(["add", day, "--date", day, "--tz", "UTC"]) == 0
+    capsys.readouterr()
+    assert main(["report", "--from", "2024-02-28", "--to", "2024-02-29", "--tz", "UTC",
+                 "--sources", "local", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert list(data["days"]) == ["2024-02-28", "2024-02-29"]
+    assert "2024-02-29" in data["standup"][0]["lines"][0]
+    assert main(["month", "--sources", "local", "--format", "text"]) == 0
+    assert "This month" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["report", "--from", "2024-03-01", "--to", "2024-02-28"])
+
+
+def test_profile_email_scope_and_doctor(capsys):
+    work = ["--profile", "work"]
+    assert main([*work, "config", "--email", "Me@company.test"]) == 0
+    with patch("logit.providers.git.repository.collect", return_value=SyncResult()) as collect:
+        assert main([*work, "sync", "--source", "git"]) == 0
+        assert collect.call_args.args[-1] == {"me@company.test"}
+        assert main(["--sources", "git"]) == 0
+        assert not collect.call_args.args[-1]
+        assert main([*work, "--sources", "git", "--email", "override@test"]) == 0
+        assert collect.call_args.args[-1] == {"override@test"}
+    assert main([*work, "doctor", "--offline", "--sources", "git"]) == 0
+    text = capsys.readouterr().out
+    assert "Healthy" in text and "Last sync" in text and "just now" in text
+    paths.database().write_bytes(b"corrupted" * 20)
+    assert main(["doctor", "--offline", "--sources", "git"]) == 1
+    assert "! Database" in capsys.readouterr().out
