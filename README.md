@@ -84,9 +84,62 @@ JSON rows include `kind`, `identity`, `work_item`, `related` and `branch`. A wor
 
 Automatic discovery includes `local` once you save an entry. If you selected fixed sources, include `local` to see manual entries.
 
+## Configuration and storage
+
+Logit creates files as needed under `~/.config/logit/`. Set `LOGIT_HOME` to choose a different root.
+
+```text
+~/.config/logit/
+├── config.toml
+├── profiles/
+│   ├── work.toml
+│   └── personal.toml
+├── credentials/
+│   ├── google.json
+│   ├── outlook.json
+│   ├── secrets.toml                 # Only with the file backend
+│   └── profiles/work/secrets.toml
+└── data/
+    ├── logit.db
+    └── profiles/work.db
+```
+
+SQLite holds the activity cache. There is no separate cache directory. Keep this tree private and out of source control and shared backups.
+
+```sh
+logit config path     # Print the active TOML path
+logit config list     # Show preferences and storage locations
+logit config open     # Open the TOML file in VISUAL or EDITOR
+logit config reset    # Confirm, then move settings to a backup beside the file
+```
+
+Reset keeps credentials, local entries and cached activity. It restores the default credential selection. To remove saved credentials, log out while their backend is selected.
+
+**Upgrading** — On first use of each profile in the default home, Logit copies its previous database from `~/.local/share/logit/` using SQLite backup. It also copies legacy `~/.config/logit/{google,outlook}-credentials.json` into `credentials/`. Existing destinations are preserved. Project files remain in place. The old copies remain on disk outside retention and cache clearing. After verifying your history and logins, you can remove the old copies. Leaving originals in place allows them to be imported again if you delete a destination. A custom `LOGIT_HOME` skips legacy imports. Explicit `LOGIT_CONFIG` and `LOGIT_DATABASE` paths take precedence for those files. Keyring entries follow the profile name regardless of home.
+
+### Credential storage
+
+Select a backend during interactive setup or run `logit config --auth-backend env`. The equivalent TOML is
+
+```toml
+[auth]
+backend = "env"
+```
+
+| Backend | Behavior |
+| --- | --- |
+| `auto` (default) | Use environment overrides when present and the native keyring for saved logins. A missing keyring never enables file storage. |
+| `keyring` | Explicitly select the native system store for saved credentials. Environment overrides still apply. |
+| `file` | Explicitly opt into **unencrypted** credentials in the profile's secrets.toml. Environment overrides still apply. |
+| `env` | Read tokens and ICS URLs only from the environment. Skip the keyring, secrets.toml and Outlook .env. Interactive login and refresh token storage are disabled. |
+
+Use `LOGIT_AUTH_BACKEND` to override the saved selection for a process. Supply `LOGIT_JIRA_TOKEN`, `LOGIT_GITHUB_TOKEN`, `LOGIT_GITLAB_TOKEN`, `LOGIT_GOOGLE_TOKEN`, `LOGIT_OUTLOOK_TOKEN` or `OUTLOOK_ICS_URL` as needed. Calendar token variables take access tokens that you renew externally. Jira also needs its site and account settings below.
+
+Switching backends leaves existing credentials in their previous store. Sign in again to populate the new store. Run `logit doctor --offline` to check local configuration. If your desktop keyring is unavailable, select `env` for headless use or explicitly choose `file`. File storage creates private directories and uses atomic updates. On Unix it rejects secrets files accessible to other users. On Windows keep the directory in a private user location and check inherited permissions, especially for existing directories.
+
 ## Profiles and project settings
 
-Use the arrow keys and Space to select workdays and integrations in setup. Press Enter to confirm. Automatic discovery includes Git and connected accounts. Choose fixed sources to restrict reports. Outlook offers an ICS subscription or Microsoft OAuth. OAuth requires your own client registration. Both Google and Outlook accept client JSON files in `~/.config/logit/` as a fallback to project credentials.
+Use the arrow keys and Space to select workdays and integrations in setup. Press Enter to confirm. Automatic discovery includes Git and connected accounts. Choose fixed sources to restrict reports. Outlook offers an ICS subscription or Microsoft OAuth. OAuth requires your own client registration. Project client JSON files take precedence over `credentials/google.json` and `credentials/outlook.json` in the Logit home.
 
 ```sh
 logit --profile work setup
@@ -95,9 +148,9 @@ logit --profile work standup
 logit --profile personal setup
 ```
 
-Put `--profile NAME` before the command or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate keyring entries and separate databases under `~/.local/share/logit/profiles/NAME/`. The unnamed profile keeps existing paths and reads the project Outlook .env file. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
+Put `--profile NAME` before the command or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate saved credentials and databases in `~/.config/logit/data/profiles/`. Only the unnamed profile reads the project Outlook .env file, unless environment-only mode is selected. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
 
-For an explicit project override, run `LOGIT_CONFIG="$PWD/logit.toml" logit setup` and use the same variable when running reports. This selects a settings file. Use a named profile to separate stored accounts and history.
+For an explicit project override, run `LOGIT_CONFIG="$PWD/.logit.toml" logit setup` and use the same variable when running reports. This selects a settings file. Use a named profile to separate stored accounts and history.
 
 ## Sync and offline history
 
@@ -128,7 +181,7 @@ logit config --retention-days 0
 
 Disabling persistence makes online reports fetch live and disables sync. Existing snapshots remain available with `--offline`. Use `logit cache clear` to remove them. Manual entries and links are always saved until explicitly removed. If you manage a handwritten `[defaults]` table, edit `retention_days` and `persistence` there directly.
 
-SQLite stores notes, plans, blockers, links and synced history in plain text in `~/.local/share/logit/logit.db` with owner-only permissions on creation. Set `LOGIT_DATABASE` to change the location. Refresh deadlines do not delete history. Run `uv run logit cache clear` to remove all snapshots while keeping local entries and manual links.
+SQLite stores notes, plans, blockers, links and synced history in plain text in `~/.config/logit/data/logit.db` with owner-only permissions on creation. Set `LOGIT_DATABASE` to change the location. Refresh deadlines do not delete history. Run `uv run logit cache clear` to remove all snapshots while keeping local entries and manual links.
 
 ## Preferences and diagnostics
 
@@ -180,7 +233,7 @@ Set `hide_titles = true` to display meetings as Busy. For Outlook ICS, the feed 
 4. Run `uv run logit auth login jira`. Enter your site (for example, `team.atlassian.net`), account email and comma-separated project keys such as `PAY,OPS`. For ticket `PAY-42`, the key is `PAY`.
 5. Press Enter for a scoped token. If you used **Create API token** without scopes, enter `n`. Paste the token at the hidden prompt and press Enter.
 
-Logit verifies your account and tests issue search before saving the settings and token in the OS keyring. No local token file is needed. Test a range in which you moved a ticket.
+Logit verifies your account and tests issue search before saving the settings and token in your selected credential store. Test a range in which you moved a ticket.
 
 ```sh
 uv run logit auth status jira
@@ -215,7 +268,7 @@ uv run logit auth login google
 uv run logit standup --sources google -d 10
 ```
 
-Keep the JSON file for token refresh. Logit stores the refresh token in the OS keyring. To switch accounts, run login again. A standalone installation looks for the JSON in the current directory. Both installations fall back to `~/.config/logit/google-credentials.json`. Setting both `LOGIT_GOOGLE_CLIENT_ID` and `LOGIT_GOOGLE_CLIENT_SECRET` overrides the file.
+Keep the JSON file for token refresh. Logit stores the refresh token in your selected credential store. To switch accounts, run login again. A standalone installation looks for the JSON in the current directory. Both installations fall back to `~/.config/logit/credentials/google.json`. Setting both `LOGIT_GOOGLE_CLIENT_ID` and `LOGIT_GOOGLE_CLIENT_SECRET` overrides the file.
 
 ## Outlook setup
 
@@ -226,7 +279,7 @@ This option needs no Azure registration or Microsoft login in Logit. **Anyone wi
 1. Open [Outlook Calendar](https://outlook.live.com/calendar/) in a browser. Go to **Settings → Calendar → Shared calendars**.
 2. Under **Publish a calendar**, select your calendar. Choose the least detail that includes the meeting titles you need. Availability-only feeds cannot show titles.
 3. Select **Publish** and copy the **ICS** link. The HTML link opens a web page that Logit cannot parse. See [Microsoft’s publishing instructions](https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com).
-4. Either run `uv run logit setup`, choose Outlook and enter the link at the hidden ICS prompt to save it in your OS keyring, or open or create `.env` beside `pyproject.toml`. Add the following line, replacing the entire example URL with your link. Preserve any other entries.
+4. Either run `uv run logit setup`, choose Outlook and enter the link at the hidden ICS prompt to save it in your selected credential store, or open or create `.env` beside `pyproject.toml`. Add the following line, replacing the entire example URL with your link. Preserve any other entries.
 
 ```dotenv
 OUTLOOK_ICS_URL=https://outlook.live.com/owa/calendar/EXAMPLE/calendar.ics
@@ -238,7 +291,7 @@ Save the file and test the feed. Skip `auth login outlook` for ICS.
 uv run logit standup --sources outlook -d 10
 ```
 
-Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file and both take precedence over a saved feed. Set `OUTLOOK_ICS_URL` to an empty string to use Graph instead. `uv run logit auth logout outlook` removes both Keychain entries for Graph and ICS. It leaves your external settings untouched. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
+Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file and both take precedence over a saved feed. Set `OUTLOOK_ICS_URL` to an empty string to use Graph instead. `uv run logit auth logout outlook` removes the saved Graph and ICS entries from the active store. It leaves your external settings untouched. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
 
 The reader handles timed meetings, daily through yearly recurrence rules, exclusions and rescheduled instances. It skips cancelled and all-day events. A feed may omit your RSVP status. Use Graph for account-specific RSVP filtering and multiple calendars.
 
