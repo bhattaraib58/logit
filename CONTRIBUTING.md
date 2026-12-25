@@ -96,3 +96,12 @@ We recommend you to write tests for any changes you've made. If you are not good
 ## License
 
 Licensed under [The License](LICENSE).
+
+### Release checks
+
+1. Run `uv sync --locked`, `uv run pytest -q` and `uv run --with "textual>=1" pytest -q tests/test_timeline.py`.
+2. Build with `uv build`. Inspect both archives and smoke test the installed wheel outside the checkout. The distribution is `logit-standup` and its console command is `logit`. Confirm registry name ownership and publishing permissions before releasing.
+3. Pin the full application commit in `Formula/logit.rb` and match its version to `pyproject.toml`. Keep the formula update in a subsequent commit. If the application commit is rewritten, update the pin before pushing. Verify the pinned revision is reachable in the public repository.
+4. Run `ruby -c Formula/logit.rb`. After the tap is available, run `brew install --build-from-source bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` in a clean environment. The tap command is in the README.
+
+CI builds and tests the distribution without publishing it.
