@@ -1,0 +1,27 @@
+import re
+from collections import defaultdict
+
+
+def render(report, fmt):
+    lines = []
+    for date, rows in report["days"].items():
+        lines.append(("## " if fmt == "markdown" else "") + date)
+        groups = defaultdict(list)
+        for row in rows:
+            groups[row["group"]].append(row)
+        if not groups:
+            lines.append("  No activity found" if all(report["complete"].values()) else "  Incomplete data")
+        for group, entries in groups.items():
+            link = next((e["link"] for e in entries if e["link"]), "")
+            if fmt == "markdown" and link:
+                group = f"[{group}]({link})"
+            lines.append(("### " if fmt == "markdown" else "  ") + group)
+            for entry in entries:
+                prefix = "- " if fmt == "markdown" else "    "
+                if entry["source"] == "git" and entry["related"]:
+                    prefix += entry["project"] + " · "
+                stamp = entry["at"][11:16]
+                if entry["end"]:
+                    stamp += "–" + entry["end"][11:16]
+                lines.append(f"{prefix}{stamp}  {entry['title']}")
+    return "\n".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line) for line in lines)

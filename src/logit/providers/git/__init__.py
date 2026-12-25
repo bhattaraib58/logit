@@ -1,7 +1,7 @@
 import subprocess
 from datetime import UTC, datetime
 
-from ..domain import Activity, ActivityType, Result
+from ...domain import Activity, ActivityType, Result
 
 
 def git(path, *args):

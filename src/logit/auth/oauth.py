@@ -12,7 +12,7 @@ from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from .credentials import vault
-from .network import SourceError, request
+from ..network import SourceError, request
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 PROVIDERS = {
@@ -25,7 +25,7 @@ PROVIDERS = {
 
 
 def project_root():
-    package = Path(__file__).resolve().parent
+    package = Path(__file__).resolve().parents[1]
     # Anchor editable installs to Logit, independent of the Git scan path.
     return package.parent.parent if package.parent.name == "src" else Path.cwd()
 

@@ -1,7 +1,7 @@
 import os
 import keyring
 
-from .network import SourceError
+from ..network import SourceError
 
 
 def vault(action, source, value=None):
@@ -26,7 +26,7 @@ def credential(source):
 
 def manage(action, source):
     if source == "outlook" and action in ("status", "logout"):
-        from .sources.ics import subscription
+        from ..providers.outlook.ics import subscription
         if subscription(include_saved=False):
             print("Outlook feed configured externally. Remove OUTLOOK_ICS_URL to disable it.")
         if vault("get", "outlook_ics"):
@@ -45,7 +45,7 @@ def manage(action, source):
     else:
         vault("get", source)
         if source == "jira":
-            from .sources.jira import login
+            from ..providers.jira import login
         else:
             from .oauth import login
         try:

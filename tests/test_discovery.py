@@ -11,12 +11,12 @@ from logit.network import SourceError
 
 
 @patch.dict(os.environ, {}, clear=True)
-@patch("logit.sources.ics.subscription", return_value="")
+@patch("logit.providers.outlook.ics.subscription", return_value="")
 @patch("logit.providers.vault", return_value=None)
 class Discovery(unittest.TestCase):
     def report(self, *args):
         output = StringIO()
-        with redirect_stdout(output), patch("logit.sources.git.collect", return_value=Result()), \
+        with redirect_stdout(output), patch("logit.providers.git.collect", return_value=Result()), \
                 patch("logit.providers.Account.fetch", return_value=Result()):
             self.assertEqual(main(["standup", "-d", "10", "--tz", "UTC", "--format", "json", *args]), 0)
         report = json.loads(output.getvalue())

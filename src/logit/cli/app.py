@@ -1,14 +1,20 @@
 import argparse
+import asyncio
+from ..services import sync
 import sys
 import subprocess
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import providers, config, dates, setup, terminal
-from .credentials import manage
-from .network import SourceError
-from .report import build, render
+from .. import config, providers
+from ..domain import dates
+from . import setup
+from ..renderers import terminal
+from ..auth.credentials import manage
+from ..network import SourceError
+from ..services.standup import build
+from ..renderers import render
 
 
 def make_parser():
@@ -102,19 +108,19 @@ def run_report(parser, args, settings):
         sources = providers.names(args.sources) if args.sources is not None else settings.sources
     except ValueError as exc:
         parser.error(str(exc))
+    query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
     if not sources:
-        sources, warnings = providers.discover()
+        sources, warnings = asyncio.run(sync.discover(query))
         for name, warning in warnings.items():
             print(f"Skipped account check: {name}: {warning}", file=sys.stderr)
     if "git" in sources and not path.is_dir():
         parser.error(f"Not a directory: {path}")
-    query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
     if sys.stderr.isatty() and len(sources) > 1:
         from rich.console import Console
         with Console(stderr=True).status("Fetching " + ", ".join(sources)):
-            results = providers.collect(sources, query)
+            results = asyncio.run(sync.run(sources, query))
     else:
-        results = providers.collect(sources, query)
+        results = asyncio.run(sync.run(sources, query))
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)

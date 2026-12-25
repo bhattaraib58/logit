@@ -1,0 +1,86 @@
+import os
+from functools import partial
+from shutil import which
+from typing import Callable
+
+from ..auth.credentials import vault
+from ..domain import HealthStatus, SyncResult
+from ..network import SourceError, session
+from . import calendars, git, jira
+from .base import ActivityProvider, BlockingProvider, Query
+from .outlook import ics
+
+
+class Git(BlockingProvider):
+    def configured(self):
+        return True
+
+    def read(self, window):
+        return git.collect(window, self.query.path, self.query.aliases)
+
+    async def health_check(self):
+        import asyncio
+        return await asyncio.to_thread(self.check_repository)
+
+    def check_repository(self):
+        path = self.query.path
+        errors = []
+        count = sum(1 for _ in git.discover(path, errors)) if path.is_dir() else 0
+        if not which("git") or not count or errors:
+            return HealthStatus(False, f"Check Git installation and projects directory {path}")
+        label = "repository" if count == 1 else "repositories"
+        return HealthStatus(True, f"{count} {label} in {path}")
+
+
+class Account(BlockingProvider):
+    def configured(self):
+        return bool(os.getenv(f"LOGIT_{self.name.upper()}_TOKEN") or vault("get", self.name))
+
+    def activities(self, window, options):
+        raise NotImplementedError
+
+    def read(self, window):
+        result = SyncResult()
+        seen = set()
+        try:
+            with session():
+                for item in self.activities(window, self.query.settings.get(self.name, {})):
+                    if item.id not in seen:
+                        result.items.append(item)
+                        seen.add(item.id)
+        except SourceError as exc:
+            result.errors.append(str(exc))
+        except (KeyError, TypeError, AttributeError, ValueError, OSError, OverflowError):
+            result.errors.append("Invalid account configuration or unexpected API response")
+        return result
+
+
+class Calendar(Account):
+    def configured(self):
+        if self.name == "outlook" and ics.subscription():
+            return True
+        return super().configured()
+
+    def activities(self, window, options):
+        return calendars.collect(window, self.name, options)
+
+
+class Jira(Account):
+    def activities(self, window, options):
+        return jira.collect(window, options)
+
+
+REGISTRY: dict[str, Callable[[Query], ActivityProvider]] = {
+    "git": partial(Git, "git"),
+    "google": partial(Calendar, "google"),
+    "outlook": partial(Calendar, "outlook"),
+    "jira": partial(Jira, "jira"),
+}
+CONNECTED = tuple(name for name in REGISTRY if name != "git")
+
+
+def names(value):
+    selected = tuple(dict.fromkeys(s.strip() for s in value.split(",")))
+    if any(s not in REGISTRY for s in selected):
+        raise ValueError("Choose from " + ", ".join(REGISTRY))
+    return selected

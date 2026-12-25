@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from logit.network import SourceError
-from logit.oauth import oauth_config
-from logit.sources.calendars import collect
+from logit.auth.oauth import oauth_config
+from logit.providers.calendars import collect
 from logit.domain import Window
 from datetime import date
 from zoneinfo import ZoneInfo
@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 class Outlook(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
-    @patch("logit.oauth.Path.read_text")
+    @patch("logit.auth.oauth.Path.read_text")
     def test_desktop_registration(self, read):
         tenant = "11111111-1111-1111-1111-111111111111"
         app = "22222222-2222-2222-2222-222222222222"
@@ -28,8 +28,8 @@ class Outlook(unittest.TestCase):
             oauth_config("outlook")
 
     @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
-    @patch("logit.sources.calendars.access", return_value="test")
-    @patch("logit.sources.calendars.request")
+    @patch("logit.providers.calendars.access", return_value="test")
+    @patch("logit.providers.calendars.request")
     def test_meeting_titles_and_time(self, request, access):
         zone = ZoneInfo("America/Los_Angeles")
         window = Window.ending(date(2026, 12, 23), 1, zone)

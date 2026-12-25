@@ -1,0 +1,38 @@
+import asyncio
+from datetime import datetime
+
+from rich.console import Console
+
+from .. import providers, config
+from ..domain import DateRange
+from ..services import sync
+
+
+def check(settings, args):
+    console = Console(markup=False, highlight=False)
+    zone = config.timezone(settings.zone)
+    window = DateRange.ending(datetime.now(zone).date(), 1, zone)
+    path = (args.path or settings.path).expanduser().resolve()
+    requested = providers.names(args.sources) if args.sources is not None else settings.sources
+    console.print(f"Logit · {config.location()} · {window.last} ({settings.zone})", style="bold")
+    query = providers.Query(window, path, frozenset(), settings.providers)
+    candidates = requested or tuple(providers.REGISTRY)
+    connected, warnings = asyncio.run(sync.discover(query, candidates))
+    checks = [name for name in connected if name == "git" or not args.offline]
+    results = asyncio.run(sync.run(checks, query, diagnose=True))
+    failed = False
+    for name in candidates:
+        if name in warnings:
+            console.print(f"! {name:<8} {warnings[name]}", style="yellow")
+            failed = True
+        elif name not in connected:
+            console.print(f"· {name:<8} No usable credential found. Run logit setup.")
+            failed |= bool(requested)
+        elif name not in results:
+            console.print(f"· {name:<8} Configured locally (access unverified)")
+        else:
+            status = results[name]
+            failed |= not status.ok
+            symbol = "✓" if status.ok else "!"
+            console.print(f"{symbol} {name:<8} {status.detail}", style="green" if status.ok else "red")
+    return int(failed)

@@ -4,15 +4,15 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from logit.domain import Activity, Result, Window
-from logit.report import build
-from logit.sources import jira
+from logit.services.standup import build
+from logit.providers import jira
 
 WINDOW = Window.ending(date(2026, 1, 1), 1, ZoneInfo("UTC"))
 
 
 class Accounts(unittest.TestCase):
-    @patch("logit.sources.jira.credential", return_value="example")
-    @patch("logit.sources.jira.request")
+    @patch("logit.providers.jira.credential", return_value="example")
+    @patch("logit.providers.jira.request")
     def test_jira(self, request, credential):
         issue = {"key": "API-4", "fields": {"summary": "Fix replies"}}
         move = {"id": "1", "author": {"accountId": "me"}, "created": "2026-01-01T12:00:00+0000",
@@ -30,11 +30,11 @@ class Accounts(unittest.TestCase):
         self.assertEqual(rows[0]["group"], rows[1]["group"])
 
     @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
-    @patch("logit.sources.calendars.access", return_value="example")
-    @patch("logit.sources.calendars.request")
+    @patch("logit.providers.calendars.access", return_value="example")
+    @patch("logit.providers.calendars.request")
     def test_calendar_privacy(self, request, access):
-        from logit.sources import calendars
-        from logit.report import render
+        from logit.providers import calendars
+        from logit.renderers import render
 
         event = dict(id="1", iCalUID="common", visibility="public", summary="Sensitive",
                      start={"dateTime": "2025-12-31T23:00:00Z"},
@@ -59,19 +59,19 @@ class Accounts(unittest.TestCase):
             self.assertIn("Busy", output)
         self.assertIn("00:00–01:00", render(report, "text"))
 
-    @patch("logit.oauth.vault")
-    @patch("logit.oauth.request", return_value={"access_token": "access", "refresh_token": "new"})
+    @patch("logit.auth.oauth.vault")
+    @patch("logit.auth.oauth.request", return_value={"access_token": "access", "refresh_token": "new"})
     @patch.dict("os.environ", {"LOGIT_OUTLOOK_CLIENT_ID": "id"}, clear=True)
     def test_refresh(self, request, vault):
-        from logit.oauth import access
+        from logit.auth.oauth import access
         vault.return_value = "previous"
         self.assertEqual(access("outlook"), "access")
         vault.assert_called_with("set", "outlook", "new")
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("logit.oauth.Path.read_text")
+    @patch("logit.auth.oauth.Path.read_text")
     def test_google_desktop_client(self, read):
-        from logit.oauth import client
+        from logit.auth.oauth import client
         from logit.network import SourceError
 
         read.return_value = '{"installed":{"client_id":"id","client_secret":"sample","token_uri":"ignored"}}'
@@ -87,7 +87,7 @@ class Accounts(unittest.TestCase):
         from contextlib import chdir
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        from logit.oauth import google_credentials_path
+        from logit.auth.oauth import google_credentials_path
 
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
@@ -95,8 +95,8 @@ class Accounts(unittest.TestCase):
             package.mkdir(parents=True)
             local = root / "google-credentials.json"
             legacy = root / ".config/logit/google-credentials.json"
-            with chdir(package), patch("logit.oauth.__file__", str(package / "oauth.py")), \
-                    patch("logit.oauth.Path.home", return_value=root):
+            with chdir(package), patch("logit.auth.oauth.__file__", str(package / "auth/oauth.py")), \
+                    patch("logit.auth.oauth.Path.home", return_value=root):
                 self.assertEqual(google_credentials_path(), local)
                 legacy.parent.mkdir(parents=True)
                 legacy.touch()
@@ -105,11 +105,11 @@ class Accounts(unittest.TestCase):
                 self.assertEqual(google_credentials_path(), local)
 
     @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
-    @patch("logit.sources.calendars.access", return_value="example")
-    @patch("logit.sources.calendars.request")
+    @patch("logit.providers.calendars.access", return_value="example")
+    @patch("logit.providers.calendars.request")
     def test_google_default_visibility_shows_meeting_title(self, request, access):
-        from logit.report import render
-        from logit.sources.calendars import collect
+        from logit.renderers import render
+        from logit.providers.calendars import collect
 
         event = dict(id="1", summary="Team review", status="confirmed",
                      start={"dateTime": "2026-01-01T10:00:00Z"},

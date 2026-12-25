@@ -1,7 +1,8 @@
 import unittest
 from datetime import date
 from pathlib import Path
-from threading import Barrier
+import asyncio
+from logit.services import sync
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -10,42 +11,42 @@ from logit.domain import Activity, Result, Window
 from logit.network import SourceError
 
 
-class ProviderTests(unittest.TestCase):
+class ProviderTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         window = Window.ending(date(2026, 12, 25), 1, ZoneInfo("UTC"))
         self.query = providers.Query(window, Path.cwd(), frozenset(), {})
 
-    def test_parallel_fetch_preserves_order_and_isolates_failure(self):
-        gate = Barrier(4, timeout=3)
+    async def test_parallel_fetch_preserves_order_and_isolates_failure(self):
+        gate = asyncio.Barrier(4)
 
-        def fetch(query):
-            gate.wait()
+        async def fetch(window, cursor):
+            await asyncio.wait_for(gate.wait(), 3)
             return Result()
 
-        def fail(query):
-            gate.wait()
+        async def fail(window, cursor):
+            await asyncio.wait_for(gate.wait(), 3)
             raise RuntimeError("sensitive response")
 
         order = ["outlook", "git", "jira", "google"]
         registry = {name: Mock() for name in order}
         for name, provider in registry.items():
-            provider.fetch.side_effect = fail if name == "jira" else fetch
+            provider.return_value.fetch = fail if name == "jira" else fetch
         with patch.dict(providers.REGISTRY, registry):
-            results = providers.collect(order + ["git"], self.query)
+            results = await sync.run(order + ["git"], self.query)
         self.assertEqual(list(results), order)
         self.assertEqual([name for name, result in results.items() if result.errors], ["jira"])
         self.assertNotIn("sensitive", str(results))
         for provider in registry.values():
-            provider.fetch.assert_called_once_with(self.query)
+            provider.assert_called_once_with(self.query)
 
-    def test_partial_page_failure(self):
+    async def test_partial_page_failure(self):
         def items(*args):
             event = Activity("jira", "1", self.query.window.start, "Done")
             yield event
             yield event
             raise SourceError("Page unavailable")
 
-        with patch("logit.sources.jira.collect", items):
-            result = providers.collect(["jira"], self.query)["jira"]
+        with patch("logit.providers.jira.collect", items):
+            result = (await sync.run(["jira"], self.query))["jira"]
         self.assertEqual(len(result.items), 1)
         self.assertEqual(result.errors, ["Page unavailable"])

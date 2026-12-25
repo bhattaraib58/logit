@@ -7,7 +7,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from logit.cli import main
-from logit.dates import select
+from logit.domain.dates import select
 from logit.domain import Activity, Result
 
 
@@ -20,7 +20,7 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(select("last monday", monday, zone)[0].first, date(2026, 12, 21))
         self.assertIsNone(select("standup", monday, zone, days=10)[1])
 
-    @patch("logit.sources.git.collect", return_value=Result())
+    @patch("logit.providers.git.collect", return_value=Result())
     def test_cli_dates(self, git):
         def days(*args):
             with redirect_stdout(StringIO()) as output:
@@ -32,7 +32,7 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(days("last Friday"), days("last", "friday"))
         self.assertEqual(days("2025-01-10"), ["2025-01-10"])
 
-    @patch("logit.sources.git.collect")
+    @patch("logit.providers.git.collect")
     def test_rich_literal_text(self, git):
         def collect(window, *args):
             return Result([Activity("git", "hash", window.start, "[red]subject", "repo")])
@@ -43,15 +43,15 @@ class Shortcuts(unittest.TestCase):
         self.assertIn("1 commit", output.getvalue())
         self.assertNotIn("No activity", output.getvalue())
 
-    @patch("logit.sources.git.collect", return_value=Result())
-    @patch("logit.terminal.copy")
-    @patch("logit.terminal.edit", return_value="edited")
+    @patch("logit.providers.git.collect", return_value=Result())
+    @patch("logit.renderers.terminal.copy")
+    @patch("logit.renderers.terminal.edit", return_value="edited")
     def test_edit_before_copy(self, edit, copy, git):
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             main(["standup", "--sources", "git", "--edit", "--copy"])
         copy.assert_called_once_with("edited")
 
-    @patch("logit.sources.git.collect", return_value=Result())
+    @patch("logit.providers.git.collect", return_value=Result())
     def test_empty_ranges(self, git):
         for flags, count in [([], 1), (["--show-empty"], 10)]:
             with redirect_stdout(StringIO()) as output:

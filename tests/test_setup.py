@@ -33,8 +33,8 @@ class Setup(unittest.TestCase):
 
     def test_wizard(self):
         answers = [str(self.path.parent), "UTC", "mon,tue,sun", "git"]
-        with patch("logit.setup.Prompt.ask", side_effect=answers), \
-                patch("logit.setup.Confirm.ask", side_effect=[False, True, True, False]), \
+        with patch("logit.cli.setup.Prompt.ask", side_effect=answers), \
+                patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, False]), \
                 redirect_stdout(StringIO()):
             self.assertEqual(main(["setup"]), 0)
         self.assertEqual(config.load().sources, ("git",))

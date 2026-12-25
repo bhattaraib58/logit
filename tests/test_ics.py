@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 
 from logit.domain import Window
 from logit.network import SourceError
-from logit.sources import calendars, ics
+from logit.providers import calendars
+from logit.providers.outlook import ics
 
 
 FEED = r"""BEGIN:VCALENDAR
@@ -61,8 +62,8 @@ END:VCALENDAR"""
 
 class Subscription(unittest.TestCase):
     @patch.dict("os.environ", {"OUTLOOK_ICS_URL": "https://outlook.live.com/example.ics"})
-    @patch("logit.sources.calendars.access", side_effect=AssertionError)
-    @patch("logit.sources.ics.download", return_value=FEED.replace("\n", "\r\n"))
+    @patch("logit.providers.calendars.access", side_effect=AssertionError)
+    @patch("logit.providers.outlook.ics.download", return_value=FEED.replace("\n", "\r\n"))
     def test_ics_overrides_graph(self, download, access):
         window = Window.ending(date(2026, 3, 31), 31, ZoneInfo("America/Los_Angeles"))
         events = list(calendars.collect(window, "outlook", {}))
