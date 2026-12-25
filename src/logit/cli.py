@@ -1,14 +1,14 @@
 import argparse
 import os
 import sys
+import subprocess
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import accounts
+from . import accounts, dates, terminal
 from .credentials import manage
 from .network import SourceError
-from .domain import Window
 from .report import build, render
 from .sources import git
 
@@ -26,16 +26,26 @@ def main(argv=None):
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
     auth.add_argument("source", choices=accounts.CONNECTED)
-    standup = commands.add_parser("standup", help="Show daily work activity")
-    standup.add_argument("-p", "--path", type=Path, default=Path.cwd())
-    dates = standup.add_mutually_exclusive_group()
-    dates.add_argument("-d", "--days", type=int, default=0, help="Last N dates including today (0 means today)")
-    dates.add_argument("--date", type=date.fromisoformat)
-    standup.add_argument("--tz", default=os.getenv("TZ"), help="IANA time zone")
-    standup.add_argument("--email", action="append", default=[], help="Filter by exact author email (repeatable)")
-    standup.add_argument("--format", choices=["text", "markdown", "json"], default="text")
-    standup.add_argument("--sources", help="Comma-separated sources (default: Git and all connected accounts)")
-    args = parser.parse_args(argv)
+    options = argparse.ArgumentParser(add_help=False)
+    options.add_argument("-p", "--path", type=Path, default=Path.cwd())
+    options.add_argument("--tz", default=os.getenv("TZ"), help="IANA time zone")
+    options.add_argument("--email", action="append", default=[], help="Exact Git author email (repeatable)")
+    options.add_argument("--format", choices=["text", "rich", "markdown", "json"])
+    options.add_argument("--sources", help="Comma-separated sources (default: Git and connected accounts)")
+    options.add_argument("--compact", action="store_true", help="Reduce terminal spacing and hide counts")
+    options.add_argument("--show-empty", action="store_true", help="Include inactive days")
+    options.add_argument("--copy", action="store_true", help="Copy report to clipboard (Markdown by default)")
+    options.add_argument("--edit", action="store_true", help="Edit locally before printing or copying")
+    for name, help_text in [("today", "Today (default)"), ("standup", "Previous workday and today")]:
+        cmd = commands.add_parser(name, parents=[options], help=help_text)
+        period = cmd.add_mutually_exclusive_group()
+        period.add_argument("-d", "--days", type=int, help="N calendar dates ending today")
+        period.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD")
+    commands.add_parser("yesterday", parents=[options], help="Previous calendar day")
+    commands.add_parser("week", parents=[options], help="Monday through today")
+    last = commands.add_parser("last", parents=[options], help="Last N days or last Friday")
+    last.add_argument("period", type=str.lower, metavar="N|WEEKDAY")
+    args = parser.parse_args(dates.normalize(sys.argv[1:] if argv is None else argv))
     if args.command == "auth":
         try:
             manage(args.action, args.source)
@@ -43,9 +53,21 @@ def main(argv=None):
         except (SourceError, OSError) as exc:
             print(exc, file=sys.stderr)
             return 1
+    if args.command == "last":
+        if args.period in dates.WEEKDAYS:
+            args.command = "last " + args.period
+        elif args.period.isdecimal() and len(args.period) < 8 and int(args.period) > 0:
+            args.days = int(args.period)
+        else:
+            parser.error("last requires a positive number of days or a weekday")
+    if (args.edit or args.copy) and args.format in ("rich", "json"):
+        parser.error("--edit and --copy require Markdown or text")
     try:
         zone = timezone(args.tz)
-        window = Window.ending(args.date or datetime.now(zone).date(), args.days, zone)
+        window, selected = dates.select(
+            args.command, datetime.now(zone).date(), zone,
+            days=getattr(args, "days", None), on=getattr(args, "date", None),
+        )
         window.end  # Validate that the exclusive boundary is representable.
     except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
@@ -69,7 +91,28 @@ def main(argv=None):
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
-    print(render(build(window, results), args.format))
+    report = build(window, results)
+    if selected:
+        report["days"] = {k: v for k, v in report["days"].items() if k in selected}
+    fmt = args.format or ("markdown" if args.edit or args.copy else "rich" if sys.stdout.isatty() else "text")
+    if fmt != "json" and not args.show_empty and not selected:
+        active = {k: v for k, v in report["days"].items() if v}
+        if active:
+            report["days"] = active
+    if fmt == "rich":
+        terminal.show(report, args.compact)
+    else:
+        output = render(report, fmt)
+        try:
+            if args.edit:
+                output = terminal.edit(output)
+            if args.copy and output:
+                terminal.copy(output)
+                print("Copied report to clipboard", file=sys.stderr)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            print(f"Export failed: {exc}", file=sys.stderr)
+            return 1
+        print(output)
     if all(r.errors and not r.items for r in results.values()):
         return 1
     return 3 if any(r.errors for r in results.values()) else 0

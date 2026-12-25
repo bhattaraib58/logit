@@ -1,0 +1,52 @@
+import json
+import unittest
+from contextlib import redirect_stdout
+from datetime import date
+from io import StringIO
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from logit.cli import main
+from logit.dates import select
+from logit.domain import Activity, Result
+
+
+class Shortcuts(unittest.TestCase):
+    def test_monday(self):
+        monday = date(2026, 12, 28)
+        zone = ZoneInfo("UTC")
+        self.assertEqual(select("standup", monday, zone)[1], {"2026-12-25", "2026-12-28"})
+        self.assertEqual(select("week", monday, zone)[0].first, monday)
+        self.assertEqual(select("last monday", monday, zone)[0].first, date(2026, 12, 21))
+        self.assertIsNone(select("standup", monday, zone, days=10)[1])
+
+    @patch("logit.sources.git.collect", return_value=Result())
+    def test_cli_dates(self, git):
+        def days(*args):
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(main([*args, "--sources", "git", "--format", "json"]), 0)
+            return list(json.loads(output.getvalue())["days"])
+        self.assertEqual(len(days()), 1)
+        self.assertEqual(len(days("standup")), 2)
+        self.assertEqual(days("last", "10"), days("standup", "-d", "10"))
+        self.assertEqual(days("last Friday"), days("last", "friday"))
+        self.assertEqual(days("2025-01-10"), ["2025-01-10"])
+
+    @patch("logit.sources.git.collect")
+    def test_rich_literal_text(self, git):
+        def collect(window, *args):
+            return Result([Activity("git", "hash", window.start, "[red]subject", "repo")])
+        git.side_effect = collect
+        with redirect_stdout(StringIO()) as output:
+            main(["last", "2", "--sources", "git", "--format", "rich"])
+        self.assertIn("[red]subject", output.getvalue())
+        self.assertIn("1 commit", output.getvalue())
+        self.assertNotIn("No activity", output.getvalue())
+
+    @patch("logit.sources.git.collect", return_value=Result())
+    @patch("logit.terminal.copy")
+    @patch("logit.terminal.edit", return_value="edited")
+    def test_edit_before_copy(self, edit, copy, git):
+        with redirect_stdout(StringIO()):
+            main(["standup", "--sources", "git", "--edit", "--copy"])
+        copy.assert_called_once_with("edited")
