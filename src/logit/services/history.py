@@ -43,7 +43,7 @@ async def read(provider, query, *, mode, key, now=None):
         if mode == "offline":
             if age is None:
                 pending.append(day)
-        elif (mode == "full" or age is None or age < 0 or age >= (300 if recent else 86400)
+        elif (mode in ("full", "refresh") or age is None or age < 0 or age >= (300 if recent else 86400)
               or (mode == "sync" and recent) or (provider.name == "git" and day == today)):
             pending.append(day)
 

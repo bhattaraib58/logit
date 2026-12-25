@@ -177,3 +177,25 @@ def test_no_persistence_is_live_only_and_preserves_existing_history(capsys):
         assert main(["config", "--persistence"]) == 0
         assert main(["sync", "--source", "git", "-d", "3"]) == 0
         assert next(iter(snapshots.inventory().values()))[0] == 3
+
+
+def test_yesterday_refresh_empty_calendar_and_live_only(capsys):
+    def meeting(window, options):
+        return [Activity("google", "1", window.start, "Morning check-in",
+                         end=window.start + timedelta(minutes=30), kind=ActivityType.MEETING)]
+
+    args = ["yesterday", "--sources", "google", "--format", "rich"]
+    with patch("logit.providers.google.provider.GoogleProvider.activities", return_value=[]) as fetch:
+        assert main(["sync", "-d", "2", "--source", "google"]) == 0
+        assert main(args) == 0
+        assert "No timed meetings found" in capsys.readouterr().out
+        assert fetch.call_count == 1
+        fetch.side_effect = meeting
+        assert main([*args, "--refresh"]) == 0
+        assert fetch.call_count == 2
+        assert main([*args, "--offline"]) == 0
+        output = capsys.readouterr().out
+        assert output.count("Morning check-in") == 2 and "No timed meetings" not in output
+        assert main(["cache", "clear"]) == 0
+        assert main([*args, "--refresh"]) == 0
+        assert not snapshots.inventory()

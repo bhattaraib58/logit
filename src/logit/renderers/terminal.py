@@ -35,6 +35,11 @@ def footer(report, console):
         line.append(("✓ " if ok else "! ") + labels.get(name, name.title()) + "   ",
                     style="green" if ok else "red")
     console.rule(style="dim")
+    calendars = [name for name in ("google", "outlook") if name in report["complete"]]
+    if calendars and not any(row["end"] for rows in report["days"].values() for row in rows):
+        complete = all(report["complete"][name] for name in calendars)
+        message = "No timed meetings found" if complete else "Calendar results incomplete"
+        console.print(Text(message, style="dim" if complete else "yellow"))
     console.print(line)
 
 

@@ -29,6 +29,8 @@ def run_report(parser, args, settings, cutoff=None):
         mode = "full" if args.full else "sync"
     else:
         mode = "offline" if args.offline else "auto" if settings.persistence else "live"
+        if mode == "auto" and getattr(args, "refresh", False):
+            mode = "refresh"
     if args.command == "last":
         if args.period in dates.WEEKDAYS:
             args.command = "last " + args.period

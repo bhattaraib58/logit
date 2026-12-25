@@ -26,7 +26,7 @@ async def discover(query, requested=None):
 
 async def run(sources, query, *, diagnose=False, cursors=None, mode="live"):
     limit = asyncio.Semaphore(4)
-    saved = history.available(query, sources) if mode == "auto" else {}
+    saved = history.available(query, sources) if mode in ("auto", "refresh") else {}
 
     async def execute(name):
         async with limit:
