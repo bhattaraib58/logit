@@ -38,6 +38,29 @@ For development, `uv sync --locked` installs the project environment. All comman
 
 ## Everyday commands
 
+Run `logit` for today. Use `logit --help` for a short guide or `logit help all` for the complete index. Help works before setup.
+
+| To explore | Run |
+| --- | --- |
+| Reports, dates and tickets | `logit report` |
+| Notes, plans, blockers and links | `logit notes` |
+| Account actions | `logit auth` |
+| Saved history | `logit cache` |
+| Examples and options for a command | `logit help standup` or `logit standup --help` |
+
+You can use either the group or the direct command. For example, `logit notes plan "Test refunds"` and `logit plan "Test refunds"` save the same kind of entry. Likewise, `logit report week` and `logit week` produce the same report.
+
+Use `-s` for sources and `-f` for report format. Both `--source` and `--sources` work wherever a source filter is available. Cache commands accept one source at a time.
+
+```sh
+logit yesterday -s git,jira
+logit standup -f markdown
+logit notes add "Checked refunds" --ticket PAY-42
+logit report month --profile work
+```
+
+### Daily shortcuts
+
 | Command | Result |
 | --- | --- |
 | `logit` | Today's activity |
@@ -181,7 +204,7 @@ logit --profile personal setup
 
 Choose the projects directory in each profile's setup. Saved Git email filters apply to reports, cache scopes, diagnostics and sync. A command-line `--email` overrides the saved list. Use `logit --profile work config --email ""` to restore repository defaults.
 
-Put `--profile NAME` before the command or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate saved credentials and databases in `~/.config/logit/data/profiles/`. Only the unnamed profile reads the project Outlook .env file, unless environment-only mode is selected. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
+Put `--profile NAME` before the command or after its arguments, or set `LOGIT_PROFILE`. Named profiles have independent TOML files in `~/.config/logit/profiles/`, separate saved credentials and databases in `~/.config/logit/data/profiles/`. Only the unnamed profile reads the project Outlook .env file, unless environment-only mode is selected. Explicit environment tokens, feed URLs and OAuth client registrations can apply across profiles. Unset environment credentials when switching accounts.
 
 For an explicit project override, run `LOGIT_CONFIG="$PWD/.logit.toml" logit setup` and use the same variable when running reports. This selects a settings file. Use a named profile to separate stored accounts and history.
 
