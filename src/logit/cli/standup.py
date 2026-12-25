@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfoNotFoundError
 
 from logit import config
+from logit.cli import interactive
 from logit.domain import dates
 from logit.providers import registry
 from logit.providers.base import Query
@@ -17,6 +18,8 @@ from logit.storage.repositories import links
 
 
 def run_report(parser, args, settings):
+    if getattr(args, "summary", False) and args.details:
+        parser.error("Choose --summary or --details")
     syncing = args.command == "sync"
     if syncing:
         if args.days is None and not args.date:
@@ -95,6 +98,8 @@ def run_report(parser, args, settings):
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
     if args.command == "standup" and (args.summary or (selected and not args.details)):
         report["standup"] = generate(report, today.isoformat(), previous_pair=bool(selected))
+    if args.command == "week" and not (args.details or args.show_empty):
+        report["standup"] = generate(report, today.isoformat(), weekly=True)
     if not display(args, settings, report, selected):
         return 1
     return status
@@ -110,8 +115,13 @@ def display(args, settings, report, selected):
             first, last = next(iter(report["days"])), next(reversed(report["days"]))
             report["days"] = {f"{first} – {last}": []}
     if fmt == "rich":
-        renderer = brief if "standup" in report else terminal
-        renderer.show(report, settings.compact if args.compact is None else args.compact)
+        compact = settings.compact if args.compact is None else args.compact
+        if "standup" in report:
+            brief.show(report, compact)
+            if args.command == "standup" and not args.format and not args.no_input and interactive.enabled():
+                interactive.actions(report, compact)
+        else:
+            terminal.show(report, compact, details=args.details)
     else:
         output = render(report, fmt)
         try:

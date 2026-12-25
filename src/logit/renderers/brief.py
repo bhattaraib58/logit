@@ -3,7 +3,7 @@ from html import escape
 from rich.console import Console
 from rich.text import Text
 
-from logit.renderers.terminal import clean
+from logit.renderers.terminal import clean, footer
 
 
 def warning(report):
@@ -44,7 +44,4 @@ def show(report, compact):
             console.print(Text("  • " + clean(value)))
         if not compact:
             console.print()
-    footer = Text()
-    for name, ok in report["complete"].items():
-        footer.append(("✓ " if ok else "! ") + name + "   ", style="green" if ok else "red")
-    console.print(footer)
+    footer(report, console)

@@ -18,14 +18,21 @@ LABELS = {
 def statistics(rows):
     counts = Counter(row["kind"] for row in rows)
     result = []
+    tickets = len({r["work_item"] for r in rows if r["work_item"]})
     for kind, label in LABELS.items():
+        if kind == ActivityType.TICKET_TRANSITION:
+            if tickets:
+                result.append(f"{tickets} ticket{'s' if tickets != 1 else ''}")
+            continue
         number = counts[kind]
         if number:
             result.append(f"{number} {label.lower()}{'s' if number != 1 else ''}")
     minutes = sum((datetime.fromisoformat(row["end"]) - datetime.fromisoformat(row["at"])).total_seconds()
                   for row in rows if row["kind"] == ActivityType.MEETING) // 60
     if minutes:
-        result.append(f"{int(minutes)} min scheduled")
+        hours, rest = divmod(int(minutes), 60)
+        duration = " ".join(filter(None, [f"{hours}h" if hours else "", f"{rest}m" if rest else ""]))
+        result.append(f"{duration} scheduled")
     return result
 
 
@@ -34,3 +41,28 @@ def description(row):
     if kind in (ActivityType.MEETING, ActivityType.COMMIT, ActivityType.TICKET_TRANSITION):
         return row["title"]
     return f"{LABELS[kind]} · {row['title']}"
+
+
+def transitions(rows):
+    chains = []
+    for row in rows:
+        if row["kind"] != ActivityType.TICKET_TRANSITION:
+            continue
+        title = row["title"]
+        before, separator, after = title.partition(" → ")
+        if separator and chains and chains[-1].rsplit(separator, 1)[-1] == before:
+            chains[-1] += separator + after
+        else:
+            chains.append(title)
+    return " · ".join(chains)
+
+
+def state(rows):
+    latest = transitions(rows).rsplit(" → ", 1)[-1].strip().casefold()
+    if latest in {"done", "closed", "resolved", "completed", "released"}:
+        return "done"
+    if latest in {"blocked", "on hold", "impeded"}:
+        return "blocked"
+    if latest in {"in progress", "in development", "reopened", "review", "in review", "code review"}:
+        return "active"
+    return "unknown"

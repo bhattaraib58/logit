@@ -2,6 +2,7 @@
 from collections import defaultdict
 
 from logit.domain import ActivityType as Kind
+from logit.services.summary import state, transitions
 
 
 def unique(values):
@@ -10,17 +11,8 @@ def unique(values):
 
 def work_line(group, rows):
     commits = [r for r in rows if r["kind"] == Kind.COMMIT]
-    transitions = [r["title"] for r in rows if r["kind"] == Kind.TICKET_TRANSITION]
-    parts = []
-    if transitions:
-        chains = []
-        for transition in transitions:
-            before, separator, after = transition.partition(" → ")
-            if separator and chains and chains[-1].rsplit(separator, 1)[-1] == before:
-                chains[-1] += separator + after
-            else:
-                chains.append(transition)
-        parts.append(" · ".join(chains))
+    chain = transitions(rows)
+    parts = [chain] if chain else []
     if commits:
         count = len(commits)
         subjects = unique(r["title"] for r in commits)
@@ -38,15 +30,22 @@ def work_line(group, rows):
     return f"{group} — {text}" if group else text
 
 
-def generate(report, today, previous_pair=False):
+def generate(report, today, previous_pair=False, weekly=False):
     """Keep explicit intent, actual activity and bookings in separate sections."""
     sections = []
     meetings, plans, blockers = [], [], []
+    tickets = defaultdict(list)
+    planned = set()
+    weekly_groups = defaultdict(list)
     for day, rows in report["days"].items():
         groups = defaultdict(list)
         for row in rows:
             kind = row["kind"]
             prefix = f"{row['work_item']} · " if row["work_item"] else ""
+            if kind == Kind.TICKET_TRANSITION:
+                tickets[row["work_item"]].append(row)
+            if day == today and kind in (Kind.PLAN, Kind.BLOCKER):
+                planned.add(row["work_item"])
             if kind == Kind.MEETING:
                 meetings.append(f"{day}  {row['at'][11:16]}–{row['end'][11:16]}  {prefix}{row['title']}")
             elif kind == Kind.BLOCKER:
@@ -56,11 +55,25 @@ def generate(report, today, previous_pair=False):
             else:
                 group = row["group"] if row["work_item"] or row["project"] else ""
                 groups[group].append(row)
+                if weekly:
+                    weekly_groups[group].append(row)
         label = "Today" if day == today else "Previous workday" if previous_pair else "Activity"
-        if groups or previous_pair:
+        if not weekly and (groups or previous_pair):
             sections.append({"heading": f"{label} · {day}",
                              "lines": [work_line(group, items) for group, items in groups.items()]})
-    for heading, lines in [("Plans", plans), ("Blockers reported", blockers), ("Scheduled meetings", meetings)]:
+    if weekly:
+        days = list(report["days"])
+        sections.append({"heading": f"This week · {days[0]} – {days[-1]}",
+                         "lines": [work_line(group, rows) for group, rows in weekly_groups.items()]})
+    suggestions = []
+    if previous_pair and report["complete"].get("jira", True):
+        for ticket, rows in tickets.items():
+            latest = rows[-1]
+            if state(rows) == "blocked":
+                blockers.append(f"{latest['at'][:10]}  {latest['group']} · Last observed status: {latest['title']}")
+            elif state(rows) == "active" and ticket not in planned:
+                suggestions.append("Follow up on " + latest["group"])
+    for heading, lines in [("Plans", plans), ("Suggested next steps", suggestions), ("Blockers reported", blockers), ("Scheduled meetings", meetings)]:
         if lines:
             sections.append({"heading": heading, "lines": unique(lines)})
     if not sections:

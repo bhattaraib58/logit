@@ -3,63 +3,104 @@ import os
 import shlex
 import shutil
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from rich.console import Console
-from rich.table import Table
+from rich.style import Style
 from rich.text import Text
 
-from logit.services.summary import description, statistics
+from logit.services.summary import description, state, statistics, transitions
 
 
 def clean(value):
     return "".join(c if c.isprintable() else " " for c in value)
 
 
-def show(report, compact=False, console=None):
+def footer(report, console):
+    line = Text()
+    labels = {"github": "GitHub", "gitlab": "GitLab"}
+    for name, ok in report["complete"].items():
+        line.append(("✓ " if ok else "! ") + labels.get(name, name.title()) + "   ",
+                    style="green" if ok else "red")
+    console.rule(style="dim")
+    console.print(line)
+
+
+def work(console, entries, details):
+    symbol, color = {"done": ("✓", "green"), "blocked": ("○", "red"),
+                     "active": ("◐", "yellow"), "unknown": ("·", "cyan")}[state(entries)]
+    first = entries[0]
+    title = Text(f"  {symbol} ", style=color)
+    link = first["work_link"]
+    title.append(clean(first["group"]), Style(bold=True, link=link if link.startswith("https://") else None))
+    console.print(title)
+    if not details:
+        chain = transitions(entries)
+        if chain:
+            console.print(Text("    " + clean(chain), style=color))
+        projects = Counter(row["project"] for row in entries if row["kind"] == "commit")
+        for name, count in projects.items():
+            console.print(Text(f"    {clean(name)} · {count} commit{'s' if count != 1 else ''}", style="dim"))
+        if projects and not chain:
+            latest = next(r for r in reversed(entries) if r["kind"] == "commit")
+            console.print(Text("    " + clean(latest["title"])))
+    for row in entries:
+        if details or row["kind"] not in ("commit", "ticket_transition"):
+            prefix = row["project"] + " · " if row["kind"] == "commit" else ""
+            console.print(Text("    " + row["at"][11:16] + "  " + clean(prefix + description(row)),
+                               style="bold red" if row["kind"] == "blocker" else ""))
+
+
+def show(report, compact=False, console=None, *, details=False):
     console = console or Console()
     for day, rows in report["days"].items():
         heading = date.fromisoformat(day).strftime("%A, %b %d · %Y") if rows else day
-        console.rule(Text(heading, style="bold cyan"), align="left", style="dim cyan")
+        gap = max(1, min(console.width, 100) - len(heading) - 5)
+        console.print(Text.assemble(("LOGIT", "bold cyan"), " " * gap, (heading, "bold")))
+        console.rule(style="dim cyan")
         if not rows:
             console.print("  No activity found" if all(report["complete"].values()) else "  Incomplete data", style="dim")
             continue
-        groups = defaultdict(list)
-        for row in rows:
-            groups[row["group"]].append(row)
         if not compact:
-            counts = statistics(rows)
-            console.print(Text("  " + "   ·   ".join(counts), style="dim"))
-        for group, entries in sorted(groups.items(), key=lambda pair: bool(pair[1][0]["end"])):
-            title = Text("  " + clean(group), style="bold cyan" if entries[0]["end"] else "bold green")
-            link = entries[0]["work_link"]
-            if link:
-                title.stylize("link " + link)
+            line = ""
+            for count in statistics(rows):
+                if line and len(line) + len(count) + 7 > console.width:
+                    console.print(Text("  " + line, style="bold"))
+                    line = ""
+                line += ("   ·   " if line else "") + count
+            console.print(Text("  " + line, style="bold"))
+        sections = defaultdict(lambda: defaultdict(list))
+        for row in rows:
+            section = ("MEETINGS" if row["end"] else "WORK" if row["work_item"] else
+                       "OTHER DEVELOPMENT" if row["kind"] == "commit" else "NOTES & PLANS")
+            sections[section][row["work_item"] or row["project"]].append(row)
+        for section in ("WORK", "OTHER DEVELOPMENT", "NOTES & PLANS", "MEETINGS"):
+            if section not in sections:
+                continue
             if not compact:
                 console.print()
-            console.print(title)
-            table = Table.grid(padding=(0, 2))
-            table.add_column(style="dim", no_wrap=True)
-            table.add_column(overflow="fold")
-            for row in entries:
-                stamp = row["at"][11:16]
-                if row["end"]:
-                    stamp += "–" + row["end"][11:16]
-                body = Text()
-                if row["related"] and row["source"] == "git":
-                    body.append(clean(row["project"]) + " · ", style="dim")
-                style = "bold red" if row["kind"] == "blocker" else "yellow" if row["ticket"] else ""
-                body.append(clean(description(row)), style=style)
-                table.add_row("    " + stamp, body)
-            console.print(table)
-        console.print()
-    footer = Text()
-    for name, ok in report["complete"].items():
-        footer.append(("✓ " if ok else "! ") + name + "   ", style="green" if ok else "red")
-    console.print(footer)
+            console.print(Text(section, style="bold cyan"))
+            if section == "MEETINGS":
+                for row in sorted((r for r in rows if r["end"]), key=lambda r: r["at"]):
+                    stamp = row["at"][11:16] + "–" + row["end"][11:16]
+                    prefix = row["work_item"] + " · " if row["work_item"] else ""
+                    console.print(Text.assemble(("  " + stamp + "  ", "cyan"), clean(prefix + row["title"])))
+                continue
+            for group, entries in sections[section].items():
+                if section == "WORK":
+                    work(console, entries, details)
+                    continue
+                if group:
+                    console.print(Text("  " + clean(group), style="bold green"))
+                for index, row in enumerate(entries):
+                    branch = "  └── " if index == len(entries) - 1 else "  ├── "
+                    stamp = row["at"][11:16] + "  " if details else ""
+                    style = "bold red" if row["kind"] == "blocker" else ""
+                    console.print(Text.assemble((branch + stamp, "dim"), (clean(description(row)), style)))
+    footer(report, console)
 
 
 def edit(text):
