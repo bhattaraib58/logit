@@ -34,6 +34,8 @@ def work_line(group, rows):
         if row["kind"] in (Kind.CODE_REVIEW, Kind.PULL_REQUEST):
             label = "Review" if row["kind"] == Kind.CODE_REVIEW else "PR"
             parts.append(f"{label} {row['project']} {row['change_id']} · {row['title']}")
+        elif row["kind"] == Kind.ISSUE:
+            parts.append(f"Issue {row['project']}#{row['change_id']} · {row['title']}")
         elif row["kind"] == Kind.NOTE:
             parts.append(row["title"])
     text = " · ".join(unique(parts))

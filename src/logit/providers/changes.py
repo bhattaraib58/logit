@@ -34,7 +34,7 @@ def timestamp(raw):
     return datetime.fromisoformat(raw).astimezone(UTC)
 
 
-def activity(window, source, project, change, number, branch, link, *, review=None, label=""):
+def activity(window, source, project, change, number, branch, link, *, review=None, label="", authored=True):
     """Reviews carry parent context even when the PR predates the selected range."""
     row = review or change
     time = row.get("submitted_at") or row["created_at"]
@@ -52,9 +52,41 @@ def activity(window, source, project, change, number, branch, link, *, review=No
         return Activity(source, identity, when, subject, project, kind=kind, change_id=str(number),
                         branch=branch or "", link=link, references=(change["title"],))
 
-    if window.start <= at < window.end:
+    if (review or authored) and window.start <= at < window.end:
         yield event(native, at, title if review else f"Opened · {title}")
     if not review and change.get("merged_at"):
         merged = timestamp(change["merged_at"])
         if window.start <= merged < window.end:
-            yield event(native + "/merged", merged, f"Merged · {title}")
+            verb = "Merged" if authored else "Merged another author’s change"
+            yield event(native + "/merged", merged, f"{verb} · {title}")
+
+
+def issues(window, source, project, base, get, me):
+    """Opening belongs to the author. Closing belongs to the actor, even after a reopen."""
+    github = source == "github"
+    path = base + "/issues"
+    since = window.start.isoformat()
+    params = {"since": since} if github else {"scope": "all", "updated_after": since,
+                                              "created_before": window.end.isoformat()}
+    for issue in pages(get, path, state="all", **params):
+        if "pull_request" in issue:
+            continue
+        opened = timestamp(issue["created_at"])
+        if opened >= window.end:
+            continue
+        number = issue["number" if github else "iid"]
+        key = f"{project}#{number}"
+        link = issue["html_url" if github else "web_url"]
+        author = (issue.get("user" if github else "author") or {}).get("id")
+        common = dict(kind=ActivityType.ISSUE, link=link, change_id=str(number), references=(key,))
+        if author == me and opened >= window.start:
+            yield Activity(source, key + "/opened", opened, f"Opened · {issue['title']}", project, **common)
+        suffix = "events" if github else "resource_state_events"
+        for event in pages(get, f"{path}/{number}/{suffix}"):
+            actor = (event.get("actor" if github else "user") or {}).get("id")
+            if actor != me or event.get("event" if github else "state") != "closed":
+                continue
+            closed = timestamp(event["created_at"])
+            if window.start <= closed < window.end:
+                yield Activity(source, f"{key}/closed/{event['id']}", closed,
+                               f"Closed · {issue['title']}", project, **common)

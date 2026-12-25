@@ -8,6 +8,7 @@ LABELS = {
     ActivityType.TICKET_TRANSITION: "Transition",
     ActivityType.MEETING: "Meeting",
     ActivityType.PULL_REQUEST: "Pull request",
+    ActivityType.ISSUE: "Issue event",
     ActivityType.CODE_REVIEW: "Review",
     ActivityType.PLAN: "Plan",
     ActivityType.NOTE: "Note",

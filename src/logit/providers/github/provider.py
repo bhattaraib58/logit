@@ -1,7 +1,7 @@
 from logit.auth.credentials import credential
 from logit.network import request
 from logit.providers.account import AccountProvider
-from logit.providers.changes import activity, pages, repositories, timestamp
+from logit.providers.changes import activity, issues, pages, repositories, timestamp
 
 
 class GitHubProvider(AccountProvider):
@@ -31,9 +31,21 @@ def collect(window, config):
                 continue
             number = pr["number"]
             args = (window, "github", project, pr, number, pr["head"]["ref"], pr["html_url"])
-            if (pr.get("user") or {}).get("id") == me:
+            authored = (pr.get("user") or {}).get("id") == me
+            if authored:
                 yield from activity(*args)
+            elif pr.get("merged_at") and window.start <= timestamp(pr["merged_at"]) < window.end:
+                detail = get(f"{path}/{number}")
+                if (detail.get("merged_by") or {}).get("id") == me:
+                    yield from activity(*args, authored=False)
             for review in pages(get, f"{path}/{number}/reviews"):
                 if (review.get("user") or {}).get("id") == me and review.get("submitted_at"):
                     label = review["state"].replace("_", " ").capitalize()
                     yield from activity(*args, review=review, label=label)
+            for comment in pages(get, f"{path}/{number}/comments"):
+                if (comment.get("user") or {}).get("id") == me:
+                    # Inline comments and review submissions have different ID spaces.
+                    item = dict(comment, id=f"comment/{comment['id']}")
+                    yield from activity(*args, review=item, label="Review comment")
+        if config.get("issues", True):
+            yield from issues(window, "github", project, f"repos/{project}", get, me)

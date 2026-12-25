@@ -25,6 +25,8 @@ def test_attributed_review_and_pr(monkeypatch, source):
         assert auth == "Bearer example"
         if url.endswith("/user"):
             return me
+        if url.endswith(("/comments", "/issues")):
+            return []
         if url.endswith(("/notes", "/reviews")):
             return [review, dict(review, id=124, user=other, author=other),
                     dict(review, id=125, submitted_at=None, system=True)]
@@ -66,3 +68,47 @@ def test_unambiguous_branch_and_review_override():
     other = Activity("gitlab", "other/repo!2", window.start, "OPS-2", "other/repo",
                      branch="fix", kind=ActivityType.PULL_REQUEST, change_id="2")
     assert any(not w.key and commit in w.activities for w in correlate([commit, pr, other]))
+
+
+@pytest.mark.parametrize("provider", [github, gitlab])
+def test_issue_actor_review_and_comment_attribution(provider, monkeypatch):
+    when = "2026-01-02T18:30:00Z"
+    old = "2025-12-01T18:30:00Z"
+    me, other = {"id": 1}, {"id": 2}
+    link = "https://example.test"
+    change = dict(created_at=old, updated_at=when, merged_at=when, title="PAY-3 Repair",
+                  number=5, iid=5, user=other, author=other, head={"ref": "topic"}, source_branch="topic",
+                  html_url=link, web_url=link, merge_user=me)
+    issue = dict(change, created_at=when, title="Fix", number=4, iid=4, author=me, user=me)
+    event = dict(id=10, created_at=when, user=me, actor=me, author=me,
+                 state="closed", event="closed", body="Private text")
+    review = dict(event, state="CHANGES_REQUESTED", submitted_at=when, system=True, body="requested changes")
+
+    def get(url, **kwargs):
+        suffix = url.split("/")[-1]
+        if suffix == "user":
+            return me
+        if suffix in ("pulls", "merge_requests"):
+            return [change]
+        if suffix == "5":
+            return {"merged_by": me}
+        if suffix == "issues":
+            return [issue, dict(issue, pull_request={}), dict(issue, iid=7, number=7, author=other, user=other)]
+        if suffix in ("events", "resource_state_events"):
+            return [event, dict(event, id=3, actor=other, user=other), dict(event, id=4, created_at=old)]
+        if suffix == "notes":
+            return [review, dict(event, id=11, system=False), dict(review, id=12, body="changed title")]
+        if suffix == "comments":
+            return [event, dict(event, id=33, user=other)]
+        assert suffix == "reviews"
+        return [review]
+
+    monkeypatch.setattr(provider, "request", get)
+    monkeypatch.setattr(provider, "credential", lambda _: "example")
+    window = DateRange.ending(date(2026, 1, 2), 1, UTC)
+    events = list(provider.collect(window, {"repositories": ["org/repo"]}))
+    assert len({item.identity for item in events}) == len(events) == 6
+    assert [e.title.split(" · ")[0] for e in events] == [
+        "Merged another author’s change", "Changes requested", "Review comment", "Opened", "Closed", "Closed"]
+    assert all("Private text" not in e.title for e in events)
+    assert {w.key for w in correlate(events)} == {"PAY-3", "org/repo#4", "org/repo#7"}

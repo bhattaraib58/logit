@@ -8,6 +8,7 @@ class ActivityType(StrEnum):
     TICKET_TRANSITION = "ticket_transition"
     MEETING = "meeting"
     PULL_REQUEST = "pull_request"
+    ISSUE = "issue"
     CODE_REVIEW = "code_review"
     NOTE = "note"
     PLAN = "plan"
