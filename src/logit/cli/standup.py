@@ -8,10 +8,11 @@ from logit import config
 from logit.domain import dates
 from logit.providers import registry
 from logit.providers.base import Query
-from logit.renderers import render, terminal
+from logit.renderers import brief, render, terminal
 from logit.services import history, sync
 from logit.cli.sync import show_sync
 from logit.services.standup import build
+from logit.services.brief import generate
 from logit.storage.repositories import links
 
 
@@ -34,8 +35,9 @@ def run_report(parser, args, settings):
         parser.error("--edit and --copy require Markdown, Slack or text")
     try:
         zone = config.timezone(args.tz or settings.zone)
+        today = datetime.now(zone).date()
         window, selected = dates.select(
-            args.command, datetime.now(zone).date(), zone,
+            args.command, today, zone,
             days=getattr(args, "days", None), on=getattr(args, "date", None), workdays=settings.weekdays,
         )
         window.end  # Validate that the exclusive boundary is representable.
@@ -91,6 +93,8 @@ def run_report(parser, args, settings):
             report["days"][day] = [row for row in rows if row["work_item"].casefold() == args.key.casefold()]
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
+    if args.command == "standup" and (args.summary or (selected and not args.details)):
+        report["standup"] = generate(report, today.isoformat(), previous_pair=bool(selected))
     if not display(args, settings, report, selected):
         return 1
     return status
@@ -106,7 +110,8 @@ def display(args, settings, report, selected):
             first, last = next(iter(report["days"])), next(reversed(report["days"]))
             report["days"] = {f"{first} – {last}": []}
     if fmt == "rich":
-        terminal.show(report, settings.compact if args.compact is None else args.compact)
+        renderer = brief if "standup" in report else terminal
+        renderer.show(report, settings.compact if args.compact is None else args.compact)
     else:
         output = render(report, fmt)
         try:

@@ -54,6 +54,10 @@ def make_parser():
     options.add_argument("--edit", action="store_true", help="Edit locally before printing or copying")
     for name, help_text in [("today", "Today (default)"), ("standup", "Previous workday and today")]:
         cmd_parser = commands.add_parser(name, parents=[options], help=help_text)
+        if name == "standup":
+            view = cmd_parser.add_mutually_exclusive_group()
+            view.add_argument("--summary", action="store_true", help="Generate a concise update for any date range")
+            view.add_argument("--details", action="store_true", help="Show the full timeline")
         period = cmd_parser.add_mutually_exclusive_group()
         period.add_argument("-d", "--days", type=int, help="N calendar dates ending today")
         period.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD")
