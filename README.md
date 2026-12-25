@@ -1,6 +1,6 @@
 # Logit
 
-Build a daily standup from local Git history with optional read-only Jira Cloud, Google Calendar and Outlook activity.
+Group Git commits, Jira transitions, pull requests, reviews, meetings and local notes into daily work items. Logit runs as a single CLI with no server or AI service.
 
 ## Setup
 
@@ -41,6 +41,33 @@ uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
 
 `--edit` opens a temporary report in VISUAL, EDITOR or vi. Save and close the editor to print the result. `--copy` copies Markdown by default, or plain text with `--format text`. It uses pbcopy, wl-copy, xclip or clip.exe. Review the report before sharing. Editing does not change source data.
 
+## Work items and manual links
+
+Inspect one ticket over the past ten dates or set a longer window. Keys can come from local activity even if Jira is disconnected.
+
+```sh
+uv run logit add "Investigated refund retries" --ticket PAY-142
+uv run logit block "Waiting for staging credentials" --ticket PAY-142
+uv run logit work PAY-142 -d 14
+uv run logit work PAY-142 --sources local --format slack
+```
+
+Use `--date YYYY-MM-DD` on `add` or `block` to backdate an entry. A blocker records a point in time. The report does not infer whether it is still open. Slack output is copyable text and sends nothing.
+
+Logit groups each activity once. Jira status changes stay on their original ticket. For other entries, a manual link wins over inferred references. Matching looks for ticket keys in subjects, pull request titles and branch names, then repository-scoped issue references such as `team/project#42` and GitHub or GitLab issue URLs. Reviews follow the parent change when available. Git uses currently visible branch tips and avoids assigning ambiguous shared ancestry. Deleted branch names cannot always be recovered. Meeting titles never trigger automatic links.
+
+To override a match, find the row's `identity` in JSON. Replace the example identity below with the complete value, including the source prefix. Unlinking restores automatic matching.
+
+```sh
+uv run logit last 10 --format json
+uv run logit link git:FULL_COMMIT_SHA PAY-142
+uv run logit unlink git:FULL_COMMIT_SHA
+```
+
+JSON rows include `kind`, `identity`, `work_item`, `related` and `branch`. A work query filters by the primary work item. Explicit links also work through an optional `[associations]` table in your settings with entries such as `"git:FULL_COMMIT_SHA" = "PAY-142"`. SQLite links take precedence.
+
+Local notes, blockers and links live in `~/.local/share/logit/logit.db`. Set `LOGIT_DATABASE` to select another file. SQLite stores these entries as plain text with owner-only file permissions on creation. Reports do not persist fetched account history. Automatic discovery includes the local source once the database exists. If you selected fixed sources, include `local` to see manual entries.
+
 ## Preferences and diagnostics
 
 - `uv run logit setup` prompts for a projects directory, time zone, working days, sources and display density. Confirm to save. You can then connect accounts or skip that step to keep your logins. Choose the parent of your repositories to scan multiple projects.
@@ -50,7 +77,7 @@ uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
 
 - **Git** uses the enclosing repository or scans non-hidden directories up to three levels down. It reads local refs, skips merges and uses committer timestamps with each repository's configured author name. Pass `--email work@example.org --email other@example.org` to select exact author emails instead.
 - **Time** defaults to the system time zone on macOS and Linux. Pass an IANA name with `--tz` to override.
-- **Output** defaults to Rich on terminals and plain text in pipes. Use `--format rich|text|markdown|json` to override it. Exit codes are 0 for success, 1 for collection failure, 2 for invalid arguments and 3 for partial reports. Check stderr or JSON's complete map before sharing.
+- **Output** defaults to Rich on terminals and plain text in pipes. Use `--format rich|text|markdown|slack|json` to override it. Exit codes are 0 for success, 1 for collection failure, 2 for invalid arguments and 3 for partial reports. Check stderr or JSON's complete map before sharing.
 
 ## Connected sources
 
@@ -166,6 +193,30 @@ uv run logit standup --sources outlook -d 10
 uv run logit standup --sources git,google,outlook -d 10
 ```
 
+## GitHub and GitLab
+
+Both integrations are optional. Add only the repositories you want to read to `~/.config/logit/config.toml` alongside any existing settings.
+
+```toml
+[github]
+repositories = ["owner/repo"]
+
+[gitlab]
+repositories = ["group/project", "group/subgroup/another-project"]
+```
+
+Use a read-only token that can read your account and the specified projects. For GitHub, grant read access to pull requests in the selected repositories. For GitLab.com use a token with read API access. Run only the login commands for services you use, paste tokens at the hidden prompts, then check access.
+
+```sh
+uv run logit auth login github
+uv run logit doctor --sources github
+uv run logit auth login gitlab
+uv run logit doctor --sources gitlab
+uv run logit last 10 --sources git,github,gitlab
+```
+
+The environment alternatives are `LOGIT_GITHUB_TOKEN` and `LOGIT_GITLAB_TOKEN`. The readers query GitHub.com and GitLab.com only. GitHub includes your [opened pull requests](https://docs.github.com/en/rest/pulls/pulls) and [submitted reviews](https://docs.github.com/en/rest/pulls/reviews). GitLab includes your [opened merge requests](https://docs.gitlab.com/api/merge_requests/) and [diff comments](https://docs.gitlab.com/api/notes/). General discussion and approval history are outside the GitLab reader's coverage. Large projects may require many requests.
+
 ## Verify the combined report
 
 ```sh
@@ -176,7 +227,15 @@ Compare the report with a known meeting or ticket transition. Use the individual
 
 ## Development
 
-Run `uv run python -m unittest discover -s tests -v`. The suite uses temporary Git repositories and simulated API responses. See the [contributing guide](CONTRIBUTING.md).
+Run `uv run pytest -q`. The suite uses temporary Git repositories and simulated API responses. See the [contributing guide](CONTRIBUTING.md).
+
+### Code layout
+
+- `domain/` defines `ActivityType`, `Activity`, `WorkItem`, `DateRange`, `HealthStatus` and `SyncResult`.
+- `providers/base.py` defines the async `ActivityProvider` contract. Register a factory in `providers/__init__.py`. Existing blocking clients run off the event loop. The cursor argument is reserved for providers supporting incremental reads. Current providers fetch complete requested windows.
+- `services/` coordinates bounded parallel reads, correlation, daily reports and counts.
+- `cli/`, `config/`, `auth/` and `renderers/` handle commands, preferences, credentials and output separately.
+- `storage/` contains the SQLite repository and versioned migrations for user-entered data.
 
 ## Legacy WFH commands
 
