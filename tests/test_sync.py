@@ -143,3 +143,37 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
     assert all(part in line for part in ["PAY-5", "Protect retries", "Reviewed", "Pairing", "Review → Done"])
     for name in events:
         REGISTRY[name].return_value.fetch.assert_not_called()
+
+
+def test_retention_clips_sync_preserves_old_live_results_and_notes(capsys):
+    def collect(window, *args):
+        return SyncResult([Activity("git", str(day), datetime.combine(day, datetime.min.time(), window.zone),
+                                    "Change", "repo", kind=ActivityType.COMMIT) for day in snapshots.dates(window)])
+
+    with patch("logit.providers.git.repository.collect", side_effect=collect):
+        assert main(["add", "Permanent", "--date", "2021-01-01"]) == 0
+        assert main(["sync", "--source", "git", "-d", "5"]) == 0
+        assert main(["config", "--retention-days", "2"]) == 0
+        assert next(iter(snapshots.inventory().values()))[0] == 2
+        assert main(["sync", "--source", "git", "--full"]) == 0
+        capsys.readouterr()
+        assert main(["last", "5", "--sources", "git", "--format", "json"]) == 0
+        data = json.loads(capsys.readouterr().out)
+        assert all(len(rows) == 1 for rows in data["days"].values())
+        assert data["sync"]["git"]["last_sync"]
+        assert next(iter(snapshots.inventory().values()))[0] == 2
+        assert main(["2021-01-01", "--sources", "local", "--format", "text"]) == 0
+        assert "Permanent" in capsys.readouterr().out
+
+
+def test_no_persistence_is_live_only_and_preserves_existing_history(capsys):
+    with patch("logit.providers.git.repository.collect", return_value=SyncResult()):
+        assert main(["sync", "--source", "git", "-d", "1"]) == 0
+        stored = snapshots.inventory()
+        assert main(["config", "--no-persistence"]) == 0
+        assert main(["sync", "--source", "git"]) == 1
+        assert main(["last", "10", "--sources", "git"]) == 0
+        assert snapshots.inventory() == stored
+        assert main(["config", "--persistence"]) == 0
+        assert main(["sync", "--source", "git", "-d", "3"]) == 0
+        assert next(iter(snapshots.inventory().values()))[0] == 3

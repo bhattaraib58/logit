@@ -39,6 +39,9 @@ class Settings:
     compact: bool = False
     providers: dict = field(default_factory=dict, repr=False)
 
+    persistence: bool = True
+    retention_days: int = 0
+
     @property
     def weekdays(self):
         return tuple(DAYS.index(day) for day in self.workdays)
@@ -53,6 +56,10 @@ def load():
     defaults = data.pop("defaults", {})
     if not isinstance(defaults, dict):
         raise ValueError("Expected a [defaults] table")
+    persist = defaults.get("persistence", True)
+    retention = defaults.get("retention_days", 0)
+    if not isinstance(persist, bool) or type(retention) is not int or not 0 <= retention <= 36500:
+        raise ValueError("Use true/false for persistence and 0–36500 for retention_days")
     root = defaults.get("path", ".")
     zone = defaults.get("zone", "local")
     compact = defaults.get("compact", False)
@@ -64,7 +71,7 @@ def load():
         raise ValueError("Select at least one workday from mon through sun")
     if not isinstance(sources, list) or any(not isinstance(s, str) or s not in REGISTRY for s in sources):
         raise ValueError("Unknown default sources")
-    return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data)
+    return Settings(Path(root).expanduser(), zone, tuple(days), tuple(dict.fromkeys(sources)), compact, data, persist, retention)
 
 
 def save(settings):
@@ -78,7 +85,8 @@ def save(settings):
     else:
         after = ""
     values = dict(path=str(settings.path), zone=settings.zone, workdays=list(settings.workdays),
-                  sources=list(settings.sources), compact=settings.compact)
+                  sources=list(settings.sources), compact=settings.compact,
+                  persistence=settings.persistence, retention_days=settings.retention_days)
     block = "\n".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in values.items())
     content = before.rstrip() + ("\n\n" if before.strip() else "") + f"{START}\n[defaults]\n{block}\n{END}" + (after or "\n")
     try:

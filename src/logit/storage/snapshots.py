@@ -2,7 +2,7 @@
 import hashlib
 import json
 import os
-from dataclasses import asdict
+from dataclasses import fields
 from datetime import date, datetime, timedelta
 
 from logit.domain import Activity, ActivityType
@@ -31,7 +31,7 @@ def dates(window):
 
 
 def encode(item):
-    row = asdict(item)
+    row = {field.name: getattr(item, field.name) for field in fields(item)}
     row["at"] = item.at.isoformat()
     if item.end:
         row["end"] = item.end.isoformat()
@@ -97,3 +97,11 @@ def clear(source=None):
         if source:
             return db.execute("DELETE FROM snapshots WHERE source=?", (source,)).rowcount
         return db.execute("DELETE FROM snapshots").rowcount
+
+
+def prune(before):
+    """Expire activity dates across source scopes, preserving manual entries and links."""
+    if not location().is_file():
+        return 0
+    with connect() as db:
+        return db.execute("DELETE FROM snapshots WHERE day < ?", (before.isoformat(),)).rowcount

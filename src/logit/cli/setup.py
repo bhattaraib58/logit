@@ -1,3 +1,4 @@
+from dataclasses import replace
 from getpass import getpass
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from rich.prompt import Confirm, Prompt
 
 from logit.cli import interactive
 from logit.auth.credentials import manage, vault
-from logit.config.settings import DAYS, Settings, add_repositories, location, save, timezone
+from logit.config.settings import DAYS, add_repositories, location, save, timezone
 from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.outlook import ics
@@ -21,6 +22,8 @@ def describe(settings):
     console.print(f"Time zone  {settings.zone}")
     console.print(f"Workdays   {', '.join(settings.workdays)}")
     console.print(f"Sources    {', '.join(settings.sources) or 'auto'}")
+    console.print(f"Sync       {'enabled on request' if settings.persistence else 'disabled'}")
+    console.print(f"Retention  {str(settings.retention_days) + ' days' if settings.retention_days else 'unlimited'}")
     console.print(f"Compact    {'yes' if settings.compact else 'no'}")
 
 
@@ -48,7 +51,7 @@ def wizard(settings):
     sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(registry.REGISTRY),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
-    new = Settings(path.resolve(), zone, days, sources, compact, settings.providers)
+    new = replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
     describe(new)
     if not Confirm.ask("Save preferences?", default=True):
         print("No changes saved.")

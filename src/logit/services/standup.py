@@ -1,4 +1,4 @@
-from dataclasses import asdict
+from dataclasses import fields
 from datetime import UTC, datetime, time, timedelta
 
 
@@ -20,7 +20,7 @@ def build(window, results, associations=None):
     groups = {a: work for work in correlate(items, associations) for a in work.activities}
     for item in sorted(items, key=lambda x: (x.at, x.source, x.id)):
         work = groups[item]
-        row = asdict(item)
+        row = {field.name: getattr(item, field.name) for field in fields(item)}
         row["identity"] = item.identity
         row["work_item"] = work.key
         row["related"] = list(dict.fromkeys((work.key, *references(item)))) if work.key else []

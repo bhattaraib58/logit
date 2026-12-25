@@ -17,16 +17,18 @@ from logit.services.brief import generate
 from logit.storage.repositories import links
 
 
-def run_report(parser, args, settings):
+def run_report(parser, args, settings, cutoff=None):
     if getattr(args, "summary", False) and args.details:
         parser.error("Choose --summary or --details")
     syncing = args.command == "sync"
     if syncing:
+        if not settings.persistence:
+            raise ValueError("Sync disabled. Use logit config --persistence to allow sync.")
         if args.days is None and not args.date:
             args.days = 10
         mode = "full" if args.full else "sync"
     else:
-        mode = "offline" if args.offline else "auto"
+        mode = "offline" if args.offline else "auto" if settings.persistence else "live"
     if args.command == "last":
         if args.period in dates.WEEKDAYS:
             args.command = "last " + args.period
@@ -43,6 +45,12 @@ def run_report(parser, args, settings):
             args.command, today, zone,
             days=getattr(args, "days", None), on=getattr(args, "date", None), workdays=settings.weekdays,
         )
+        if syncing and cutoff and window.first < cutoff:
+            if window.last < cutoff:
+                parser.error("Requested date is outside the configured retention period")
+            from logit.domain import DateRange
+            print(f"Retention limits sync to {cutoff} onwards.", file=sys.stderr)
+            window = DateRange(cutoff, window.last, window.zone)
         window.end  # Validate that the exclusive boundary is representable.
     except (OSError, ZoneInfoNotFoundError, ValueError, OverflowError) as exc:
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
@@ -51,7 +59,7 @@ def run_report(parser, args, settings):
         sources = registry.names(args.sources) if args.sources is not None else settings.sources
     except ValueError as exc:
         parser.error(str(exc))
-    query = Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
+    query = Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers, cutoff)
     warnings = {}
     if not sources and mode == "offline":
         saved = history.available(query)
@@ -86,11 +94,11 @@ def run_report(parser, args, settings):
         return status
     report = build(window, results, {**settings.providers.get("associations", {}), **links()})
     report["sync"] = {name: {"cached_days": r.cached_days, "fetched_days": r.fetched_days,
-                              "oldest_sync": r.oldest_sync} for name, r in results.items() if r.oldest_sync}
+                              "oldest_sync": r.oldest_sync, "last_sync": r.last_sync} for name, r in results.items() if r.oldest_sync}
     if args.format != "json":
         for name, r in results.items():
             if r.cached_days:
-                print(f"{name}: {r.cached_days} saved day(s), oldest sync {r.oldest_sync}", file=sys.stderr)
+                print(f"{name}: {r.cached_days} saved day(s), last sync {r.last_sync}, oldest {r.oldest_sync}", file=sys.stderr)
     if args.command == "work":
         for day, rows in report["days"].items():
             report["days"][day] = [row for row in rows if row["work_item"].casefold() == args.key.casefold()]

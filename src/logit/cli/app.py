@@ -2,7 +2,8 @@ import argparse
 import re
 import sqlite3
 import sys
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -30,6 +31,8 @@ def make_parser():
     commands.add_parser("setup", help="Set preferences and connect accounts")
     preferences = commands.add_parser("config", help="Show or change preferences")
     preferences.add_argument("--edit", action="store_true", help="Run the settings wizard")
+    preferences.add_argument("--persistence", action=argparse.BooleanOptionalAction, help="Allow syncing fetched activity")
+    preferences.add_argument("--retention-days", type=int, help="Keep N activity dates, 0 for unlimited")
     doctor_parser = commands.add_parser("doctor", help="Check Git and connected accounts")
     doctor_parser.add_argument("--offline", action="store_true", help="Skip remote checks")
     doctor_parser.add_argument("--sources", help="Limit diagnostics to selected sources")
@@ -98,10 +101,26 @@ def dispatch(parser, args):
             print(exc, file=sys.stderr)
             return 1
     try:
+        settings = config.load()
+        if args.command == "config" and (args.persistence is not None or args.retention_days is not None):
+            if args.edit:
+                parser.error("Run config --edit separately from storage changes")
+            if args.retention_days is not None:
+                if not 0 <= args.retention_days <= 36500:
+                    parser.error("Retention must be 0–36500 days")
+                settings = replace(settings, retention_days=args.retention_days)
+            if args.persistence is not None:
+                settings = replace(settings, persistence=args.persistence)
+            config.save(settings)
+        cutoff = None
+        if settings.retention_days:
+            from logit.storage import snapshots
+            today = datetime.now(config.timezone(settings.zone)).date()
+            cutoff = today - timedelta(days=settings.retention_days - 1)
+            snapshots.prune(cutoff)
         if args.command == "cache":
             from logit.cli.sync import cache
             return cache(args)
-        settings = config.load()
         if args.command in local.COMMANDS:
             return local.handle(args, settings)
         if args.command == "setup" or (args.command == "config" and args.edit):
@@ -112,7 +131,7 @@ def dispatch(parser, args):
         if args.command == "doctor":
             from logit.cli.doctor import check
             return check(settings, args)
-        return run_report(parser, args, settings)
+        return run_report(parser, args, settings, cutoff)
     except sqlite3.Error as exc:
         print(f"Local storage: {exc}", file=sys.stderr)
         return 1

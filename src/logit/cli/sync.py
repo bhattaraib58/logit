@@ -22,4 +22,5 @@ def show_sync(results):
     for name, result in results.items():
         state = "incomplete" if result.errors else "ok"
         print(f"{name} · {state} · {len(result.items)} activities · "
-              f"{result.fetched_days} fetched days · {result.cached_days} saved days")
+              f"{result.fetched_days} fetched days · {result.cached_days} saved days"
+              + (f" · last sync {result.last_sync}" if result.last_sync else ""))

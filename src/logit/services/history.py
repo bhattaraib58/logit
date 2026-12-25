@@ -62,12 +62,20 @@ async def read(provider, query, *, mode, key, now=None):
                 # Never replace a complete snapshot with a partial page.
                 result.items.extend(fetched.items)
                 continue
+            if query.cutoff and span.first < query.cutoff:
+                # Older dates remain available live but must never be written to disk.
+                result.items.extend(item for item in fetched.items
+                                    if item.at.astimezone(window.zone).date() < query.cutoff)
+                if span.last < query.cutoff:
+                    continue
+                span = DateRange(query.cutoff, span.last, span.zone)
             snapshots.store(provider.name, key, span, fetched.items, stamp)
             result.fetched_days += (span.last - span.first).days + 1
         if result.fetched_days:
             cached = snapshots.load(provider.name, key, window)
     result.cached_days = len(cached) - result.fetched_days
     if cached:
+        result.last_sync = timestamp(max(t for t, _ in cached.values()))
         result.oldest_sync = timestamp(min(t for t, _ in cached.values()))
         if result.errors and result.cached_days:
             result.errors.append(f"Using saved activity from {result.oldest_sync} or later")
