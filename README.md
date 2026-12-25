@@ -8,22 +8,53 @@ Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). From the repos
 
 ```sh
 uv sync --locked
-uv run logit standup
-uv run logit standup -p ~/projects -d 10
-uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format markdown
-uv run logit standup --format json
+uv run logit --sources git
+uv run logit setup
+uv run logit doctor
+uv run logit
 ```
 
-uv manages Python 3.13 and the project environment. To install the command outside this checkout, run `uv tool install .` and use `logit standup -p ~/projects`.
+uv manages Python 3.13 and the project environment. Setup is optional. Existing logins and calendar files continue to work. To install the command outside this checkout, run `uv tool install .` and omit `uv run` from the examples.
 
-- **History** includes exactly N calendar dates ending today. The old CLI added today to N previous days. Both 0 and 1 now mean today. Use `--date YYYY-MM-DD` instead of `-d` for one historical day.
+## Everyday commands
+
+| Command | Dates shown |
+| --- | --- |
+| `uv run logit` | Today |
+| `uv run logit standup` | Previous working day and today, skipping intervening days |
+| `uv run logit yesterday` | Previous calendar day |
+| `uv run logit week` | Monday through today |
+| `uv run logit last 10` | Ten calendar days including today |
+| `uv run logit last friday` | Most recent Friday strictly before today |
+| `uv run logit 2026-12-23` | One historical date |
+
+**Change to the default standup** — On Monday, `standup` shows Friday and Monday with the default workweek. Use `logit` or `logit standup -d 1` for today alone. Explicit `-d N` and `--date YYYY-MM-DD` still override the workday selection. Both 0 and 1 mean today.
+
+Rich terminal reports show daily counts, scheduled minutes, linked Jira tickets and source status. Scheduled minutes sum event durations, including overlaps. They do not measure attendance. Use `--compact` to hide counts, `--no-compact` to override a saved preference and `--show-empty` to keep inactive dates in a range. JSON always retains the requested dates.
+
+```sh
+uv run logit last 10 -p ~/projects --compact
+uv run logit standup --edit --copy
+uv run logit week --format markdown > weekly.md
+uv run logit standup --date 2026-12-23 --tz America/Los_Angeles --format json
+```
+
+`--edit` opens a temporary report in VISUAL, EDITOR or vi. Save and close the editor to print the result. `--copy` copies Markdown by default, or plain text with `--format text`. It uses pbcopy, wl-copy, xclip or clip.exe. Review the report before sharing. Editing does not change source data.
+
+## Preferences and diagnostics
+
+- `uv run logit setup` prompts for a projects directory, time zone, working days, sources and display density. Confirm to save. You can then connect accounts or skip that step to keep your logins. Choose the parent of your repositories to scan multiple projects.
+- `uv run logit config` displays preferences and the configuration path without printing tokens. Setup manages a marked block in `~/.config/logit/config.toml` and preserves provider sections. Set `LOGIT_CONFIG` for an alternate file. Command flags override saved defaults.
+- `uv run logit doctor` checks Git discovery and requests today's activity from configured accounts. It reports counts and errors without displaying event titles. Use `--offline` for local checks only or `--sources jira` to diagnose a specific integration.
+- Sources fetch concurrently with up to four workers. A failing source reports an error while the others finish. Reports retain the selected source order for diagnostics.
+
 - **Git** uses the enclosing repository or scans non-hidden directories up to three levels down. It reads local refs, skips merges and uses committer timestamps with each repository's configured author name. Pass `--email work@example.org --email other@example.org` to select exact author emails instead.
 - **Time** defaults to the system time zone on macOS and Linux. Pass an IANA name with `--tz` to override.
-- **Output** supports text, Markdown and JSON. Exit codes are 0 for success, 1 for collection failure, 2 for invalid arguments and 3 for partial reports. Check stderr or JSON's complete map before sharing.
+- **Output** defaults to Rich on terminals and plain text in pipes. Use `--format rich|text|markdown|json` to override it. Exit codes are 0 for success, 1 for collection failure, 2 for invalid arguments and 3 for partial reports. Check stderr or JSON's complete map before sharing.
 
 ## Connected sources
 
-By default, `uv run logit standup -d 10` includes Git, every account with a saved login or environment token, and Outlook when an ICS subscription is configured. Client registration files alone do not count as a login. Logit checks stored credentials locally and refreshes OAuth tokens during collection. Failed sources report errors alongside available results.
+With automatic discovery, `uv run logit standup -d 10` includes Git, every account with a saved login or environment token, and Outlook when an ICS subscription is configured. Client registration files alone do not count as a login. Logit checks stored credentials locally and refreshes OAuth tokens during collection. Failed sources report errors alongside available results.
 
 Pass `--sources git` for an offline report without credential checks, or `--sources git,google` to select only those sources. Logit includes [keyring](https://keyring.readthedocs.io/) for saved accounts.
 
@@ -38,7 +69,7 @@ Run the commands below from the Logit checkout. Set up only the sources you use.
 
 ### Optional calendar settings
 
-To change calendar selection or hide titles, create `~/.config/logit/config.toml` with just the sections you use. Google and Microsoft Graph default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
+To change calendar selection or hide titles, edit `~/.config/logit/config.toml` with just the sections you use. Google and Microsoft Graph default to the primary calendar. Replace primary with a list of calendar IDs to select other calendars.
 
 ```toml
 [google]
@@ -106,7 +137,7 @@ This option needs no Azure registration or Microsoft login in Logit. **Anyone wi
 1. Open [Outlook Calendar](https://outlook.live.com/calendar/) in a browser. Go to **Settings → Calendar → Shared calendars**.
 2. Under **Publish a calendar**, select your calendar. Choose the least detail that includes the meeting titles you need. Availability-only feeds cannot show titles.
 3. Select **Publish** and copy the **ICS** link. The HTML link opens a web page that Logit cannot parse. See [Microsoft’s publishing instructions](https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com).
-4. Open or create `.env` beside `pyproject.toml`. Add the following line, replacing the entire example URL with your link. Preserve any other entries.
+4. Either run `uv run logit setup`, choose Outlook and enter the link at the hidden ICS prompt to save it in your OS keyring, or open or create `.env` beside `pyproject.toml`. Add the following line, replacing the entire example URL with your link. Preserve any other entries.
 
 ```dotenv
 OUTLOOK_ICS_URL=https://outlook.live.com/owa/calendar/EXAMPLE/calendar.ics
@@ -118,7 +149,7 @@ Save the file and test the feed. Skip `auth login outlook` for ICS.
 uv run logit standup --sources outlook -d 10
 ```
 
-Logit fetches the feed on each run. Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file. To switch to Graph, remove the setting from both locations or set it to an empty string. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
+Logit fetches the feed on each run. Published history may be limited. A standalone installation reads `.env` from the current directory. The environment variable overrides the file and both take precedence over a saved feed. Set `OUTLOOK_ICS_URL` to an empty string to use Graph instead. `uv run logit auth logout outlook` removes both Keychain entries for Graph and ICS. It leaves your external settings untouched. To revoke the link, select **Unpublish** in Outlook. Removing it locally does not revoke it.
 
 The reader handles timed meetings, daily through yearly recurrence rules, exclusions and rescheduled instances. It skips cancelled and all-day events. A feed may omit your RSVP status. Use Graph for account-specific RSVP filtering and multiple calendars.
 
@@ -145,7 +176,7 @@ Compare the report with a known meeting or ticket transition. Use the individual
 
 ## Development
 
-Run `uv run python -m unittest discover -s tests -v`. The suite uses temporary Git repositories and simulated API responses. See [the roadmap](plan.md) and [contributing guide](CONTRIBUTING.md).
+Run `uv run python -m unittest discover -s tests -v`. The suite uses temporary Git repositories and simulated API responses. See the [contributing guide](CONTRIBUTING.md).
 
 ## Legacy WFH commands
 
