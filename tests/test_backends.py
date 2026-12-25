@@ -85,3 +85,25 @@ def test_change_backend_preserves_settings():
     assert main(["config", "--auth-backend", "env"]) == 0
     data = tomllib.loads(paths.config().read_text())
     assert data["auth"]["backend"] == "env" and data["google"]["hide_titles"] and data["defaults"]["compact"]
+
+
+def test_setup_requires_plaintext_confirmation(tmp_path, monkeypatch):
+    from logit.cli import interactive
+
+    monkeypatch.setattr(interactive, "enabled", lambda: True)
+    for confirmed in (False, True):
+        with patch.object(interactive, "checklist", side_effect=[("mon",), ("file",), ()]), \
+                patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]), \
+                patch("logit.cli.setup.Confirm.ask", side_effect=[True, False, confirmed, True]):
+            assert main(["setup"]) == 0
+        assert paths.config().exists() == confirmed
+    assert tomllib.loads(paths.config().read_text())["auth"]["backend"] == "file"
+    assert not paths.secrets().exists()
+
+
+def test_non_native_keyring_is_rejected(monkeypatch):
+    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "keyring")
+    with patch.object(credentials.keyring, "get_keyring") as driver:
+        with pytest.raises(SourceError, match="keyring"):
+            credentials.vault("set", "jira", "token")
+        driver.return_value.set_password.assert_not_called()
