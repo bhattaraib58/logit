@@ -5,6 +5,7 @@ from logit.services.summary import description
 
 
 def render(report, fmt):
+    """Group daily rows for Markdown or plain text, stripping terminal control characters."""
     lines = []
     for date, rows in report["days"].items():
         lines.append(("## " if fmt == "markdown" else "") + date)

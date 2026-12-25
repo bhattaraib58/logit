@@ -7,15 +7,18 @@ from logit.renderers.terminal import clean, footer, hanging
 
 
 def warning(report):
+    """Identify incomplete providers before presenting a summary as verified activity."""
     missing = [name for name, complete in report["complete"].items() if not complete]
     return "Incomplete data for " + ", ".join(missing) if missing else ""
 
 
 def lines(section, partial):
+    """Choose an empty-section message that reflects whether all sources succeeded."""
     return section["lines"] or ["No activity available" if partial else "No recorded work"]
 
 
 def render(report, fmt):
+    """Format generated sections as plain text, Markdown or escaped Slack bullets."""
     partial = warning(report)
     blocks = [partial] if partial else []
     for section in report["standup"]:
@@ -33,6 +36,7 @@ def render(report, fmt):
 
 
 def show(report, compact):
+    """Present the generated brief and provider status using Rich."""
     console = Console()
     partial = warning(report)
     if partial:

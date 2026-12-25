@@ -17,10 +17,12 @@ from logit.services.summary import description, state, statistics, transitions
 
 
 def clean(value):
+    """Replace control characters in provider text before terminal rendering."""
     return "".join(c if c.isprintable() else " " for c in value)
 
 
 def hanging(console, prefix, body, style="", prefix_style="dim"):
+    """Wrap long text under the body while keeping the timestamp or bullet fixed."""
     table = Table.grid()
     table.add_column(no_wrap=True)
     table.add_column(overflow="fold")
@@ -29,6 +31,7 @@ def hanging(console, prefix, body, style="", prefix_style="dim"):
 
 
 def footer(report, console):
+    """Show source health and distinguish an empty calendar from an incomplete one."""
     line = Text()
     labels = {"github": "GitHub", "gitlab": "GitLab"}
     for name, ok in report["complete"].items():
@@ -44,6 +47,7 @@ def footer(report, console):
 
 
 def work(console, entries, details):
+    """Display a linked ticket with its status chain or the underlying timed events."""
     symbol, color = {"done": ("✓", "green"), "blocked": ("○", "red"),
                      "active": ("◐", "yellow"), "unknown": ("·", "cyan")}[state(entries)]
     first = entries[0]
@@ -68,7 +72,61 @@ def work(console, entries, details):
                     "bold red" if row["kind"] == "blocker" else "")
 
 
-def show(report, compact=False, console=None, *, details=False):
+def _counts(console: Console, rows) -> None:
+    """Wrap between whole statistics so a duration stays with its unit."""
+    separator = "   ·   "
+    line = ""
+    for count in statistics(rows):
+        candidate = separator.join(filter(None, (line, count)))
+        if line and len(candidate) + 2 > console.width:
+            console.print(Text("  " + line, style="bold"))
+            line = count
+        else:
+            line = candidate
+    console.print(Text("  " + line, style="bold"))
+
+
+def _sections(rows):
+    """Keep meetings chronological, even when a manual link also gives them a ticket."""
+    groups = {
+        "WORK": defaultdict(list),
+        "OTHER DEVELOPMENT": defaultdict(list),
+        "NOTES & PLANS": defaultdict(list),
+        "MEETINGS": defaultdict(list),
+    }
+    for row in rows:
+        if row["end"]:
+            groups["MEETINGS"][""].append(row)
+        elif row["work_item"]:
+            groups["WORK"][row["work_item"]].append(row)
+        elif row["kind"] == "commit":
+            groups["OTHER DEVELOPMENT"][row["project"]].append(row)
+        else:
+            groups["NOTES & PLANS"][row["project"]].append(row)
+    return groups
+
+
+def _meetings(console: Console, entries) -> None:
+    """Show each booking with local times and any explicit ticket assignment."""
+    for row in sorted(entries, key=lambda entry: entry["at"]):
+        stamp = row["at"][11:16] + "–" + row["end"][11:16]
+        prefix = row["work_item"] + " · " if row["work_item"] else ""
+        hanging(console, "  " + stamp + "  ", prefix + row["title"], prefix_style="cyan")
+
+
+def _tree(console: Console, group: str, entries, details: bool) -> None:
+    """Print unlinked commits and local entries as a tree under their project."""
+    if group:
+        console.print(Text("  " + clean(group), style="bold green"))
+    for index, row in enumerate(entries):
+        branch = "  └── " if index == len(entries) - 1 else "  ├── "
+        stamp = row["at"][11:16] + "  " if details else ""
+        style = "bold red" if row["kind"] == "blocker" else ""
+        hanging(console, branch + stamp, description(row), style)
+
+
+def show(report, compact=False, console=None, *, details=False) -> None:
+    """Render daily counts and grouped activity followed by one source status line."""
     console = console or Console()
     for day, rows in report["days"].items():
         heading = date.fromisoformat(day).strftime("%A, %b %d · %Y") if rows else day
@@ -76,48 +134,29 @@ def show(report, compact=False, console=None, *, details=False):
         console.print(Text.assemble(("LOGIT", "bold cyan"), " " * gap, (heading, "bold")))
         console.rule(style="dim cyan")
         if not rows:
-            console.print("  No activity found" if all(report["complete"].values()) else "  Incomplete data", style="dim")
+            message = "No activity found" if all(report["complete"].values()) else "Incomplete data"
+            console.print("  " + message, style="dim")
             continue
         if not compact:
-            line = ""
-            for count in statistics(rows):
-                if line and len(line) + len(count) + 7 > console.width:
-                    console.print(Text("  " + line, style="bold"))
-                    line = ""
-                line += ("   ·   " if line else "") + count
-            console.print(Text("  " + line, style="bold"))
-        sections = defaultdict(lambda: defaultdict(list))
-        for row in rows:
-            section = ("MEETINGS" if row["end"] else "WORK" if row["work_item"] else
-                       "OTHER DEVELOPMENT" if row["kind"] == "commit" else "NOTES & PLANS")
-            sections[section][row["work_item"] or row["project"]].append(row)
-        for section in ("WORK", "OTHER DEVELOPMENT", "NOTES & PLANS", "MEETINGS"):
-            if section not in sections:
+            _counts(console, rows)
+        for title, groups in _sections(rows).items():
+            if not groups:
                 continue
             if not compact:
                 console.print()
-            console.print(Text(section, style="bold cyan"))
-            if section == "MEETINGS":
-                for row in sorted((r for r in rows if r["end"]), key=lambda r: r["at"]):
-                    stamp = row["at"][11:16] + "–" + row["end"][11:16]
-                    prefix = row["work_item"] + " · " if row["work_item"] else ""
-                    hanging(console, "  " + stamp + "  ", prefix + row["title"], prefix_style="cyan")
-                continue
-            for group, entries in sections[section].items():
-                if section == "WORK":
+            console.print(Text(title, style="bold cyan"))
+            for group, entries in groups.items():
+                if title == "WORK":
                     work(console, entries, details)
-                    continue
-                if group:
-                    console.print(Text("  " + clean(group), style="bold green"))
-                for index, row in enumerate(entries):
-                    branch = "  └── " if index == len(entries) - 1 else "  ├── "
-                    stamp = row["at"][11:16] + "  " if details else ""
-                    style = "bold red" if row["kind"] == "blocker" else ""
-                    hanging(console, branch + stamp, description(row), style)
+                elif title == "MEETINGS":
+                    _meetings(console, entries)
+                else:
+                    _tree(console, group, entries, details)
     footer(report, console)
 
 
 def edit(text):
+    """Open a temporary draft in the configured editor and return its final contents."""
     command = shlex.split(os.getenv("VISUAL") or os.getenv("EDITOR") or "vi")
     if not command:
         raise ValueError("Set EDITOR to a terminal editor")
@@ -129,6 +168,7 @@ def edit(text):
 
 
 def copy(text):
+    """Send the draft to the first available platform clipboard program over stdin."""
     for command in (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"], ["clip.exe"]):
         if shutil.which(command[0]):
             subprocess.run(command, input=text, text=True, check=True)
