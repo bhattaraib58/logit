@@ -2,7 +2,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, time, timedelta
 
 
-from .correlation import correlate
+from .correlation import correlate, references
 
 
 def build(window, results, associations=None):
@@ -23,7 +23,8 @@ def build(window, results, associations=None):
         row = asdict(item)
         row["identity"] = item.identity
         row["work_item"] = work.key
-        row["related"] = [work.key, *work.related] if work.key else []
+        row["related"] = list(dict.fromkeys((work.key, *references(item)))) if work.key else []
+        row["work_link"] = work.link
         row["group"] = work.title
         row["link"] = row["link"] or work.link
         row["at"] = item.at.astimezone(window.zone).isoformat()

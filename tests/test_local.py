@@ -37,3 +37,13 @@ def test_local_markdown(capsys):
     assert main(["block", "Waiting on support"]) == 0
     assert main(["--sources", "local", "--format", "markdown"]) == 0
     assert "Blocker · Waiting on support" in capsys.readouterr().out
+
+
+def test_work_item_timeline(capsys):
+    assert main(["add", "Ask <@someone>", "--ticket", "PAY-142"]) == 0
+    assert main(["block", "Other", "--ticket", "APP-9"]) == 0
+    capsys.readouterr()
+    assert main(["work", "pay-142", "--format", "slack", "--sources", "local"]) == 0
+    text = capsys.readouterr().out
+    assert "Ask &lt;@someone&gt;" in text
+    assert "Other" not in text

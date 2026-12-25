@@ -35,7 +35,7 @@ def show(report, compact=False, console=None):
             console.print(Text("  " + "   ·   ".join(counts), style="dim"))
         for group, entries in sorted(groups.items(), key=lambda pair: bool(pair[1][0]["end"])):
             title = Text("  " + clean(group), style="bold cyan" if entries[0]["end"] else "bold green")
-            link = next((r["link"] for r in entries if r["link"]), "")
+            link = entries[0]["work_link"]
             if link:
                 title.stylize("link " + link)
             if not compact:

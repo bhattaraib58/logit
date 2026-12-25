@@ -14,7 +14,7 @@ def render(report, fmt):
         if not groups:
             lines.append("  No activity found" if all(report["complete"].values()) else "  Incomplete data")
         for group, entries in groups.items():
-            link = next((e["link"] for e in entries if e["link"]), "")
+            link = entries[0]["work_link"]
             if fmt == "markdown" and link:
                 group = f"[{group}]({link})"
             lines.append(("### " if fmt == "markdown" else "  ") + group)

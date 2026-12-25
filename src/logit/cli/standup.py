@@ -21,7 +21,7 @@ def run_report(parser, args, settings):
         else:
             parser.error("last requires a positive number of days or a weekday")
     if (args.edit or args.copy) and args.format in ("rich", "json"):
-        parser.error("--edit and --copy require Markdown or text")
+        parser.error("--edit and --copy require Markdown, Slack or text")
     try:
         zone = config.timezone(args.tz or settings.zone)
         window, selected = dates.select(
@@ -53,6 +53,9 @@ def run_report(parser, args, settings):
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
     report = build(window, results, {**settings.providers.get("associations", {}), **links()})
+    if args.command == "work":
+        for day, rows in report["days"].items():
+            report["days"][day] = [row for row in rows if row["work_item"].casefold() == args.key.casefold()]
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
     if not display(args, settings, report, selected):

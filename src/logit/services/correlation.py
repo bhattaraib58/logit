@@ -12,13 +12,15 @@ ISSUE = re.compile(r"(?<![\w/])([\w.-]+(?:/[\w.-]+)?)?#(\d+)\b")
 def references(item: Activity) -> tuple[str, ...]:
     if item.kind == ActivityType.MEETING:
         return ()
-    keys = []
+    keys, issues = [], []
     for text in (*item.references, item.title, item.branch):
         keys.extend(key.upper() for key in TICKET.findall(text))
         for project, number in ISSUE.findall(text):
             if project or item.project:
-                keys.append(f"{project or item.project}#{number}")
-    return tuple(dict.fromkeys(keys))
+                issues.append(f"{project or item.project}#{number}")
+        for repo, number in re.findall(r"https://(?:github|gitlab)\.com/([\w./-]+?)/(?:-/)?issues/(\d+)", text):
+            issues.append(f"{repo}#{number}")
+    return tuple(dict.fromkeys(keys + issues))
 
 
 def correlate(activities: Iterable[Activity], associations: Mapping[str, str] | None = None) -> list[WorkItem]:
