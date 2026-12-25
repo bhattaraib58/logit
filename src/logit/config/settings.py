@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 from logit.domain.dates import WEEKDAYS
-from logit.providers import REGISTRY
+from logit.providers.registry import REGISTRY
 
 DAYS = tuple(day[:3] for day in WEEKDAYS)
 START = "# >>> logit setup >>>"

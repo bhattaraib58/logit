@@ -1,18 +1,20 @@
 import unittest
 from datetime import date
+from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from logit.domain import Activity, ActivityType, Result, Window
+from logit.providers.base import Query
+from logit.providers.jira import provider as jira
 from logit.services.standup import build
-from logit.providers import jira
 
 WINDOW = Window.ending(date(2026, 1, 1), 1, ZoneInfo("UTC"))
 
 
 class Accounts(unittest.TestCase):
-    @patch("logit.providers.jira.credential", return_value="example")
-    @patch("logit.providers.jira.request")
+    @patch("logit.providers.jira.provider.credential", return_value="example")
+    @patch("logit.providers.jira.client.request")
     def test_jira(self, request, credential):
         issue = {"key": "API-4", "fields": {"summary": "Fix replies"}}
         move = {"id": "1", "author": {"accountId": "me"}, "created": "2026-01-01T12:00:00+0000",
@@ -33,7 +35,7 @@ class Accounts(unittest.TestCase):
     @patch("logit.providers.calendars.access", return_value="example")
     @patch("logit.providers.calendars.request")
     def test_calendar_privacy(self, request, access):
-        from logit.providers import calendars
+        from logit.providers.registry import REGISTRY
         from logit.renderers import render
 
         event = dict(id="1", iCalUID="common", visibility="public", summary="Sensitive",
@@ -49,7 +51,8 @@ class Accounts(unittest.TestCase):
             {"value": [graph], "@odata.nextLink": "https://graph.microsoft.com/v1.0/next"},
             {"value": [dict(graph, responseStatus={"response": "declined"})]},
         ]
-        sources = {s: Result(list(calendars.collect(WINDOW, s, {}))) for s in ("google", "outlook")}
+        query = Query(WINDOW, Path.cwd(), frozenset(), {})
+        sources = {s: Result(list(REGISTRY[s](query).activities(WINDOW, {}))) for s in ("google", "outlook")}
         self.assertEqual([len(r.items) for r in sources.values()], [1, 1])
         report = build(WINDOW, sources)
         self.assertEqual(len(report["days"]["2026-01-01"]), 1)
@@ -109,7 +112,7 @@ class Accounts(unittest.TestCase):
     @patch("logit.providers.calendars.request")
     def test_google_default_visibility_shows_meeting_title(self, request, access):
         from logit.renderers import render
-        from logit.providers.calendars import collect
+        from logit.providers.google import GoogleProvider
 
         event = dict(id="1", summary="Team review", status="confirmed",
                      start={"dateTime": "2026-01-01T10:00:00Z"},
@@ -123,7 +126,8 @@ class Accounts(unittest.TestCase):
             with self.subTest(visibility=visibility, hide=hide):
                 item = dict(event, visibility=visibility) if visibility else event
                 request.return_value = {"items": [item]}
-                meetings = list(collect(WINDOW, "google", {"hide_titles": hide}))
+                provider = GoogleProvider(Query(WINDOW, Path.cwd(), frozenset(), {}))
+                meetings = list(provider.activities(WINDOW, {"hide_titles": hide}))
                 report = build(WINDOW, {"google": Result(meetings)})
                 self.assertIn(f"10:00–10:30  {expected}", render(report, "text"))
                 if expected == "Busy":

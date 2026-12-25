@@ -1,5 +1,6 @@
 import os
 from getpass import getpass
+
 import keyring
 
 from logit.network import SourceError
@@ -49,7 +50,7 @@ def manage(action, source):
             if source in ("github", "gitlab"):
                 token = getpass(f"{source} read-only token: ").strip()
             elif source == "jira":
-                from logit.providers.jira import login
+                from logit.providers.jira.auth import login
                 token = login()
             else:
                 from logit.auth.oauth import login

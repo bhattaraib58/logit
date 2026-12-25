@@ -4,10 +4,10 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from logit import providers
-from logit.config.settings import DAYS, Settings, location, save, timezone
 from logit.auth.credentials import manage, vault
+from logit.config.settings import DAYS, Settings, location, save, timezone
 from logit.network import SourceError
+from logit.providers import registry
 from logit.providers.outlook import ics
 
 
@@ -40,7 +40,7 @@ def wizard(settings):
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
     automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
-    sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(providers.REGISTRY),
+    sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(registry.REGISTRY),
                                           ",".join(settings.sources) or "git")
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
     new = Settings(path.resolve(), zone, days, sources, compact, settings.providers)
@@ -51,7 +51,7 @@ def wizard(settings):
     save(new)
     print("Preferences saved. Existing logins are unchanged.")
     if Confirm.ask("Connect or update accounts now?", default=False):
-        for source in providers.CONNECTED:
+        for source in registry.CONNECTED:
             if sources and source not in sources:
                 continue
             if not Confirm.ask(f"Connect {source}?", default=False):

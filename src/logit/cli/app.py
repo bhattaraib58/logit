@@ -5,12 +5,13 @@ from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from logit import config, providers
-from logit.domain import dates
+from logit import config
 from logit.auth.credentials import manage
-from logit.network import SourceError
 from logit.cli import local, setup
 from logit.cli.standup import run_report
+from logit.domain import dates
+from logit.network import SourceError
+from logit.providers import registry
 
 
 def make_parser():
@@ -23,7 +24,7 @@ def make_parser():
     local.register(commands)
     auth = commands.add_parser("auth", help="Manage saved credentials")
     auth.add_argument("action", choices=["login", "logout", "status"])
-    auth.add_argument("source", choices=providers.CONNECTED)
+    auth.add_argument("source", choices=registry.CONNECTED)
     commands.add_parser("setup", help="Set preferences and connect accounts")
     commands.add_parser("config", help="Show preferences without secrets")
     doctor = commands.add_parser("doctor", help="Check Git and connected accounts")

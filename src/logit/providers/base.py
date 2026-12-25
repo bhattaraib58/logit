@@ -2,7 +2,7 @@
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from logit.domain import DateRange, HealthStatus, SyncResult
 
@@ -26,7 +26,7 @@ class ActivityProvider(Protocol):
 @dataclass(frozen=True)
 class BlockingProvider:
     """Keep Git, Keychain and paginated HTTP calls off the event loop."""
-    name: str
+    name: ClassVar[str]
     query: Query
 
     def configured(self) -> bool:

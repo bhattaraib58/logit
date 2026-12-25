@@ -1,10 +1,8 @@
 from datetime import UTC, datetime
-from logit.providers.google import google_events
-from logit.providers.outlook import outlook_events
 
+from logit.auth.oauth import access
 from logit.domain import Activity, ActivityType
 from logit.network import SourceError, request
-from logit.auth.oauth import access
 
 
 def instant(value):
@@ -12,15 +10,8 @@ def instant(value):
     return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def collect(window, source, config):
-    if source == "outlook":
-        from logit.providers.outlook import ics
-        url = ics.subscription()
-        if url:
-            yield from meetings(window, source, config, "ics", ics.parse(ics.download(url), window))
-            return
+def collect(window, source, config, events):
     auth = "Bearer " + access(source)
-    events = google_events if source == "google" else outlook_events
     calendars = config.get("calendars", ["primary"])
     if not isinstance(calendars, list) or not calendars:
         raise SourceError("Provide a list of calendar IDs")

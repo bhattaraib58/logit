@@ -1,20 +1,21 @@
+import asyncio
 import unittest
 from datetime import date
 from pathlib import Path
-import asyncio
-from logit.services import sync
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
-from logit import providers
 from logit.domain import Activity, ActivityType, Result, Window
 from logit.network import SourceError
+from logit.providers.base import Query
+from logit.providers.registry import REGISTRY
+from logit.services import sync
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         window = Window.ending(date(2026, 12, 25), 1, ZoneInfo("UTC"))
-        self.query = providers.Query(window, Path.cwd(), frozenset(), {})
+        self.query = Query(window, Path.cwd(), frozenset(), {})
 
     async def test_parallel_fetch_preserves_order_and_isolates_failure(self):
         gate = asyncio.Barrier(4)
@@ -31,7 +32,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         registry = {name: Mock() for name in order}
         for name, provider in registry.items():
             provider.return_value.fetch = fail if name == "jira" else fetch
-        with patch.dict(providers.REGISTRY, registry):
+        with patch.dict(REGISTRY, registry):
             results = await sync.run(order + ["git"], self.query)
         self.assertEqual(list(results), order)
         self.assertEqual([name for name, result in results.items() if result.errors], ["jira"])
@@ -46,7 +47,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             yield event
             raise SourceError("Page unavailable")
 
-        with patch("logit.providers.jira.collect", items):
+        with patch("logit.providers.jira.provider.collect", items):
             result = (await sync.run(["jira"], self.query))["jira"]
         self.assertEqual(len(result.items), 1)
         self.assertEqual(result.errors, ["Page unavailable"])

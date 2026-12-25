@@ -43,13 +43,13 @@ class Setup(unittest.TestCase):
         self.assertTrue(config.load().compact)
 
     def test_doctor_git_only(self):
-        with patch("logit.providers.vault", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
+        with patch("logit.providers.account.vault", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
             self.assertEqual(main(["doctor", "--sources", "git", "-p", str(Path(__file__).parent.parent)]), 0)
         self.assertIn("git", out.getvalue())
 
     def test_doctor_offline(self):
-        with patch("logit.providers.vault", return_value="sensitive"), \
-                patch("logit.providers.Account.fetch", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
+        with patch("logit.providers.account.vault", return_value="sensitive"), \
+                patch("logit.providers.account.AccountProvider.fetch", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
             self.assertEqual(main(["doctor", "--offline", "--sources", "google"]), 0)
         self.assertIn("unverified", out.getvalue())
         self.assertNotIn("sensitive", out.getvalue())

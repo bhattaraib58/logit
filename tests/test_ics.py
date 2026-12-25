@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 
 from logit.domain import Window
 from logit.network import SourceError
-from logit.providers import calendars
+from logit.providers.base import Query
+from logit.providers.outlook import OutlookProvider
 from logit.providers.outlook import ics
 
 
@@ -66,7 +67,8 @@ class Subscription(unittest.TestCase):
     @patch("logit.providers.outlook.ics.download", return_value=FEED.replace("\n", "\r\n"))
     def test_ics_overrides_graph(self, download, access):
         window = Window.ending(date(2026, 3, 31), 31, ZoneInfo("America/Los_Angeles"))
-        events = list(calendars.collect(window, "outlook", {}))
+        provider = OutlookProvider(Query(window, Path.cwd(), frozenset(), {}))
+        events = list(provider.activities(window, {}))
         self.assertEqual([e.at.strftime("%d %H:%M") for e in events], ["02 18:00", "09 17:00", "23 18:00"])
         self.assertEqual([e.title for e in events], ["Standup, engineering"] * 2 + ["Busy"])
         self.assertNotIn("Hidden title", repr(events))

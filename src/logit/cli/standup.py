@@ -4,8 +4,10 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfoNotFoundError
 
-from logit import config, providers
+from logit import config
 from logit.domain import dates
+from logit.providers import registry
+from logit.providers.base import Query
 from logit.renderers import render, terminal
 from logit.services import sync
 from logit.services.standup import build
@@ -33,10 +35,10 @@ def run_report(parser, args, settings):
         parser.error(f"Invalid date range or timezone (try --tz UTC): {exc}")
     path = (args.path or settings.path).expanduser().resolve()
     try:
-        sources = providers.names(args.sources) if args.sources is not None else settings.sources
+        sources = registry.names(args.sources) if args.sources is not None else settings.sources
     except ValueError as exc:
         parser.error(str(exc))
-    query = providers.Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
+    query = Query(window, path, frozenset(s.casefold() for s in args.email), settings.providers)
     if not sources:
         sources, warnings = asyncio.run(sync.discover(query))
         for name, warning in warnings.items():

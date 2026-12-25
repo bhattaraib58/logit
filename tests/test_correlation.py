@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from logit.domain import Activity, ActivityType as Kind, DateRange
+from logit.providers.git import repository as git
 from logit.services.correlation import correlate
-from logit.providers import git
 
 
 class Correlation(unittest.TestCase):

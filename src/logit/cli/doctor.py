@@ -3,8 +3,10 @@ from datetime import datetime
 
 from rich.console import Console
 
-from logit import providers, config
+from logit import config
 from logit.domain import DateRange
+from logit.providers import registry
+from logit.providers.base import Query
 from logit.services import sync
 
 
@@ -13,10 +15,10 @@ def check(settings, args):
     zone = config.timezone(settings.zone)
     window = DateRange.ending(datetime.now(zone).date(), 1, zone)
     path = (args.path or settings.path).expanduser().resolve()
-    requested = providers.names(args.sources) if args.sources is not None else settings.sources
+    requested = registry.names(args.sources) if args.sources is not None else settings.sources
     console.print(f"Logit · {config.location()} · {window.last} ({settings.zone})", style="bold")
-    query = providers.Query(window, path, frozenset(), settings.providers)
-    candidates = requested or tuple(providers.REGISTRY)
+    query = Query(window, path, frozenset(), settings.providers)
+    candidates = requested or tuple(registry.REGISTRY)
     connected, warnings = asyncio.run(sync.discover(query, candidates))
     checks = [name for name in connected if name == "git" or not args.offline]
     results = asyncio.run(sync.run(checks, query, diagnose=True))

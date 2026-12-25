@@ -1,0 +1,42 @@
+from urllib.parse import quote, urlsplit
+
+from logit.network import SourceError
+from logit.providers import calendars
+from logit.providers.account import AccountProvider
+from logit.providers.outlook import ics
+
+
+class OutlookProvider(AccountProvider):
+    name = "outlook"
+
+    def configured(self):
+        return bool(ics.subscription()) or super().configured()
+
+    def activities(self, window, options):
+        url = ics.subscription()
+        if url:
+            entries = ics.parse(ics.download(url), window)
+            return calendars.meetings(window, self.name, options, "ics", entries)
+        return calendars.collect(window, self.name, options, outlook_events)
+
+
+def outlook_events(window, calendar, auth, request):
+    prefix = "" if calendar == "primary" else f"calendars/{quote(calendar, safe='')}/"
+    url = f"https://graph.microsoft.com/v1.0/me/{prefix}calendarView"
+    params = {"startDateTime": window.start.isoformat(), "endDateTime": window.end.isoformat(),
+              "$select": "id,iCalUId,start,end,subject,sensitivity,isCancelled,isAllDay,responseStatus,showAs"}
+    while url:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.netloc != "graph.microsoft.com":
+            raise SourceError("Invalid Graph pagination URL")
+        page = request(url, auth=auth, params=params)
+        for event in page["value"]:
+            reply = event.get("responseStatus", {}).get("response")
+            if event["isCancelled"] or event["isAllDay"] or reply == "declined":
+                continue
+            # Graph returns UTC unless an alternate response time zone is requested.
+            yield (event["id"], event.get("iCalUId"), event["start"]["dateTime"], event["end"]["dateTime"],
+                   event.get("subject"), event.get("sensitivity") != "normal",
+                   reply == "tentativelyAccepted" or event.get("showAs") == "tentative")
+        url = page.get("@odata.nextLink")
+        params = None

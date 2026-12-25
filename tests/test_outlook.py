@@ -1,13 +1,15 @@
 import os
 import unittest
-from unittest.mock import patch
-
-from logit.network import SourceError
-from logit.auth.oauth import oauth_config
-from logit.providers.calendars import collect
-from logit.domain import Window
 from datetime import date
+from pathlib import Path
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
+
+from logit.auth.oauth import oauth_config
+from logit.domain import Window
+from logit.network import SourceError
+from logit.providers.base import Query
+from logit.providers.outlook import OutlookProvider
 
 
 class Outlook(unittest.TestCase):
@@ -41,7 +43,8 @@ class Outlook(unittest.TestCase):
             meeting, dict(meeting, id="2", sensitivity="confidential"),
             dict(meeting, id="3", isCancelled=True), dict(meeting, id="4", isAllDay=True),
         ]}
-        events = list(collect(window, "outlook", {}))
+        provider = OutlookProvider(Query(window, Path.cwd(), frozenset(), {}))
+        events = list(provider.activities(window, {}))
         self.assertEqual([e.title for e in events], ["Sprint review", "Busy"])
         self.assertEqual(events[0].at.astimezone(zone).hour, 10)
         self.assertEqual(request.call_args.kwargs["params"]["startDateTime"], "2026-12-23T08:00:00+00:00")

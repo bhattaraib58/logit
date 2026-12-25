@@ -3,7 +3,7 @@ import asyncio
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
-from logit.providers import REGISTRY
+from logit.providers.registry import REGISTRY
 
 
 async def discover(query, requested=None):

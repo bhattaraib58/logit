@@ -3,7 +3,8 @@ from datetime import UTC, date
 import pytest
 
 from logit.domain import ActivityType, DateRange
-from logit.providers import github, gitlab
+from logit.providers.github import provider as github
+from logit.providers.gitlab import provider as gitlab
 from logit.services.correlation import correlate
 
 
