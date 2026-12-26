@@ -1,13 +1,27 @@
 """Navigate a fixed report without fetching again or modifying saved activity."""
 from collections import defaultdict
+from dataclasses import dataclass
+from typing import Annotated
+
+import typer
 from importlib.util import find_spec
 
 from rich.console import Console
 from rich.text import Text
 
 from logit.cli import interactive
+from logit.cli.arguments import Collection, Days, Offline
 from logit.renderers.terminal import clean
 from logit.services.summary import description
+
+
+@dataclass(kw_only=True)
+class Browse(Collection):
+    """Load a timeline for interactive inspection."""
+
+    days: Days = 10
+    offline: Offline = False
+    rich: Annotated[bool, typer.Option("--rich", help="Use the built-in Rich viewer")] = False
 
 
 class Timeline:

@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
 from logit import paths
-from logit.cli import interactive
+from logit.cli import interactive, runtime
 from logit.auth import credentials
 from logit.auth.credentials import manage, vault
 from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
@@ -148,3 +148,10 @@ def wizard(settings) -> int:
         _connect(source, new)
     print("Run logit doctor to check your connections.")
     return 0
+
+
+def setup() -> int:
+    """Start onboarding for the current profile."""
+    settings = runtime.load()
+    runtime.prune(settings)
+    return wizard(settings)

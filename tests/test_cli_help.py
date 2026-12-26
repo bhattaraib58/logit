@@ -61,3 +61,24 @@ def test_suggest_without_running(args, correction, capsys):
     assert exit_info.value.code == 2
     message = capsys.readouterr().err
     assert correction in message and "{add," not in message
+
+
+@pytest.mark.parametrize("args", [
+    ["standup", "--date", "2026-12-01", "-d", "2"],
+    ["sync", "-d", "3", "--date", "2026-12-01"],
+    ["today", "--offline", "--refresh"],
+    ["auth", "unknown", "jira"],
+    ["week", "--summary"],
+])
+def test_invalid_options_fail_before_loading_settings(args, monkeypatch):
+    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "invalid")
+    with pytest.raises(SystemExit) as error:
+        main(args)
+    assert error.value.code == 2
+
+
+def test_literal_help_is_saved_as_note_text(capsys):
+    assert main(["add", "--", "--help"]) == 0
+    capsys.readouterr()
+    assert main(["-s", "local", "-f", "json", "--no-compact"]) == 0
+    assert "--help" in capsys.readouterr().out

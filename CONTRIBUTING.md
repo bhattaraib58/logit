@@ -119,4 +119,4 @@ uv run --locked pytest -q
 
 Ruff checks source and tests, including public API docstrings in application code. Pyright initially covers the domain, services and provider protocol. On Windows, use `.venv/Scripts/python.exe` for the interpreter path.
 
-Keep command parsing in `cli/arguments.py` and command dispatch in `cli/app.py`. Providers translate external data into activities. Services handle correlations, sync policy and report construction. Renderers format the resulting rows. Document assumptions near the code that relies on them, especially for calendar boundaries, privacy and partial failures.
+Declare Typer options beside their command handlers. Keep shared annotations in `cli/arguments.py` and register commands in `cli/app.py`. Report commands use typed dataclass constructors so the same collection pipeline can serve multiple shortcuts. Providers translate external data into activities. Services handle correlations, sync policy and report construction. Renderers format the resulting rows. Document assumptions near the code that relies on them, especially for calendar boundaries, privacy and partial failures.

@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from rich.console import Console
 
 from logit import config
+from logit.cli import runtime
+from logit.cli.arguments import Offline, Projects, Sources
 from logit.auth import credentials
 from logit.network import SourceError
 from logit.domain import DateRange
@@ -14,13 +16,14 @@ from logit.services import history, sync
 from logit.storage import database, snapshots
 
 
-def check(settings, args):
+def check(offline: Offline = False, sources: Sources = None, path: Projects = None) -> int:
     """Check the active profile's integrations, history integrity and snapshot age."""
+    settings = runtime.load()
     console = Console(markup=False, highlight=False)
     zone = config.timezone(settings.zone)
     window = DateRange.ending(datetime.now(zone).date(), 1, zone)
-    path = (args.path or settings.path).expanduser().resolve()
-    requested = registry.names(args.sources) if args.sources is not None else settings.sources
+    path = (path or settings.path).expanduser().resolve()
+    requested = registry.names(sources) if sources is not None else settings.sources
     console.print(f"Logit · {config.location()} · {window.last} ({settings.zone})", style="bold")
     query = Query(window, path, frozenset(settings.emails), settings.providers)
     candidates = requested or tuple(registry.REGISTRY)
@@ -30,7 +33,7 @@ def check(settings, args):
         except SourceError as exc:
             console.print(f"! Credentials · {exc}", style="yellow")
     connected, warnings = asyncio.run(sync.discover(query, candidates))
-    checks = [name for name in connected if name == "git" or not args.offline]
+    checks = [name for name in connected if name == "git" or not offline]
     results = asyncio.run(sync.run(checks, query, diagnose=True))
     failed = _show_sources(console, settings, candidates, connected, warnings, results, bool(requested))
     healthy = _check_storage(console, candidates, query)

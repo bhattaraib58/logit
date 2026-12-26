@@ -1,93 +1,88 @@
 """Route one CLI invocation and restore profile state before returning."""
-import argparse
 import re
 import sqlite3
 import sys
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfoNotFoundError
 
-from logit import config, paths, profiles
+import click
+import typer
+from typer.main import get_command
+
+from logit import profiles
 from logit.auth import credentials
-from logit.cli import doctor, local, preferences, setup
-from logit.cli.arguments import make_parser, parse
-from logit.cli.standup import run_report
-from logit.cli.sync import cache
-from logit.config.settings import save_backend
+from logit.cli import auth, doctor, local, preferences, setup, standup, sync, timeline
+from logit.cli import help as cli_help
+from logit.cli.arguments import Collection
+from logit.domain import dates
 from logit.network import SourceError
-from logit.storage import snapshots
+
+
+def make_parser() -> cli_help.Group:
+    """Register handlers and attach the profile selector shared by every command."""
+    app = typer.Typer(cls=cli_help.Group, add_completion=False, rich_markup_mode=None)
+    local.register(app)
+    standup.register(app)
+    app.command("auth")(auth.auth)
+    app.command("setup")(setup.setup)
+    app.command("doctor")(doctor.check)
+    app.command("config")(preferences.preferences)
+    app.command("cache")(sync.cache)
+    app.command("sync")(sync.Sync)
+    app.command("ui")(timeline.Browse)
+    group = get_command(app)
+    assert isinstance(group, cli_help.Group)
+    for command in group.commands.values():
+        command.params.append(click.Option(
+            ["--profile"], metavar="NAME", help="Use a named profile",
+            expose_value=False, callback=_select_profile,
+        ))
+    return group
+
+
+def _select_profile(ctx: click.Context, param: click.Parameter, value: str | None) -> None:
+    """Bind the selected profile before the handler reads settings or credentials."""
+    profile = profiles.default() if value is None else value
+    if (profile or value is not None) and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
+        raise click.BadParameter("Use lowercase letters, digits, underscores or hyphens", ctx, param)
+    profiles.current.set(profile)
+
+
+def _invoke(raw: list[str]) -> int:
+    """Move a leading profile past the shortcut so Click parses both spellings alike."""
+    prefix = 0
+    if raw[:1] == ["--profile"]:
+        if len(raw) == 1 or raw[1].startswith("-"):
+            raise click.UsageError("--profile requires a name")
+        prefix = 2
+    elif raw and raw[0].startswith("--profile="):
+        prefix = 1
+    group = make_parser()
+    name, *args = cli_help.route(dates.normalize(raw[prefix:]), group.commands)
+    result = group.main(args=[name, *raw[:prefix], *args], prog_name="logit", standalone_mode=False)
+    if isinstance(result, Collection):
+        return standup.run_report(result)
+    return result
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse commands before touching disk, then isolate the active profile and backend."""
-    parser = make_parser()
-    args = parse(parser, list(sys.argv[1:] if argv is None else argv))
-    profile = args.profile if args.profile is not None else profiles.default()
-    if (profile or args.profile is not None) and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
-        parser.error("Use lowercase letters, digits, underscores or hyphens for the profile")
-    token = profiles.current.set(profile)
+    """Translate expected failures to shell exit codes and restore invocation state."""
+    token = profiles.current.set("")
     auth_token = credentials.selected.set("auto")
     try:
-        return dispatch(parser, args)
-    finally:
-        credentials.selected.reset(auth_token)
-        profiles.current.reset(token)
-
-
-def _prune(settings: config.Settings) -> date | None:
-    """Expire synced activity and return the oldest date a refresh may persist."""
-    if not settings.retention_days:
-        return None
-    today = datetime.now(config.timezone(settings.zone)).date()
-    cutoff = today - timedelta(days=settings.retention_days - 1)
-    snapshots.prune(cutoff)
-    return cutoff
-
-
-def _execute(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
-    """Load the selected settings and run the matching command handler."""
-    if args.command == "config":
-        preferences.validate(parser, args)
-        # Opening and resetting must work even when the TOML cannot be parsed.
-        if args.action and args.action != "list":
-            return preferences.manage(args.action)
-
-    paths.migrate()
-    if args.command == "config" and args.auth_backend:
-        save_backend(args.auth_backend)
-    settings = config.load()
-    credentials.configure(settings.providers.get("auth", {}))
-    if args.command == "auth":
-        credentials.manage(args.action, args.source)
-        return 0
-    if args.command == "doctor":
-        return doctor.check(settings, args)
-    if args.command == "config":
-        settings = preferences.update(parser, args, settings)
-
-    cutoff = _prune(settings)
-    if args.command == "cache":
-        return cache(args)
-    if args.command in local.COMMANDS:
-        return local.handle(args, settings)
-    if args.command == "setup" or (args.command == "config" and args.edit):
-        return setup.wizard(settings)
-    if args.command == "config":
-        setup.describe(settings)
-        return 0
-    return run_report(parser, args, settings, cutoff)
-
-
-def dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
-    """Translate expected storage, configuration and input errors to a shell exit code."""
-    try:
-        return _execute(parser, args)
+        return _invoke(list(sys.argv[1:] if argv is None else argv))
+    except click.ClickException as exc:
+        print(f"logit: {exc.format_message()}\nTry 'logit --help'.", file=sys.stderr)
+        raise SystemExit(exc.exit_code) from None
     except sqlite3.Error as exc:
         print(f"Local storage: {exc}", file=sys.stderr)
         return 1
-    except (EOFError, KeyboardInterrupt):
+    except (EOFError, KeyboardInterrupt, click.Abort):
         print("Interrupted.", file=sys.stderr)
         return 1
     except (SourceError, OSError, ValueError, ZoneInfoNotFoundError) as exc:
         print(f"Logit configuration: {exc}", file=sys.stderr)
         return 1
+    finally:
+        credentials.selected.reset(auth_token)
+        profiles.current.reset(token)

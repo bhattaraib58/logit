@@ -1,14 +1,20 @@
 """Manage the selected configuration even if the TOML needs repair."""
-import argparse
 import os
 import shlex
 import subprocess
 from dataclasses import replace
+from typing import Annotated
 from uuid import uuid4
+
+import click
+import typer
 
 from rich.prompt import Confirm
 
 from logit import config, paths
+from logit.auth import credentials
+from logit.cli import runtime, setup
+from logit.cli.arguments import Emails
 
 
 def manage(action):
@@ -39,31 +45,35 @@ def manage(action):
     return 0
 
 
-def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Reject conflicting configuration actions before making any changes."""
-    updates = args.email or args.persistence is not None or args.retention_days is not None
-    if args.action and (args.auth_backend or args.edit or updates):
-        parser.error("Run config actions separately from preference changes")
-    if args.auth_backend and (args.edit or updates):
-        parser.error("Change --auth-backend separately from other preferences")
-    if args.edit and updates:
-        parser.error("Run config --edit separately from storage changes")
-
-
-def update(parser: argparse.ArgumentParser, args: argparse.Namespace, settings: config.Settings) -> config.Settings:
-    """Validate author and storage preferences before saving the new configuration."""
-    if not args.email and args.persistence is None and args.retention_days is None:
-        return settings
-    if args.email:
-        emails = tuple(dict.fromkeys(e.strip().casefold() for e in args.email if e.strip()))
-        if any("@" not in email for email in emails):
-            parser.error("Use exact Git author email addresses")
+def preferences(
+    action: Annotated[str | None, typer.Argument(click_type=click.Choice(["path", "list", "open", "reset"]))] = None,
+    auth_backend: Annotated[str | None, typer.Option(help="file opts into plaintext storage", click_type=click.Choice(credentials.BACKENDS))] = None,
+    email: Emails = None,
+    edit: Annotated[bool, typer.Option("--edit", help="Run the settings wizard")] = False,
+    persistence: Annotated[bool | None, typer.Option("--persistence/--no-persistence", help="Allow syncing fetched activity")] = None,
+    retention_days: Annotated[int | None, typer.Option(min=0, max=36500, help="0 keeps all dates")] = None,
+) -> int:
+    """Inspect, repair or update preferences for the active profile."""
+    updates = bool(email) or persistence is not None or retention_days is not None
+    if sum(map(bool, (action, auth_backend, edit, updates))) > 1:
+        raise click.UsageError("Run configuration actions separately from preference changes")
+    # Repair commands must work even if the existing file cannot be parsed.
+    if action and action != "list":
+        return manage(action)
+    settings = runtime.load(backend=auth_backend)
+    if email:
+        emails = tuple(dict.fromkeys(e.strip().casefold() for e in email if e.strip()))
+        if any("@" not in address for address in emails):
+            raise click.UsageError("Use exact Git author email addresses")
         settings = replace(settings, emails=emails)
-    if args.retention_days is not None:
-        if not 0 <= args.retention_days <= 36500:
-            parser.error("Retention must be 0–36500 days")
-        settings = replace(settings, retention_days=args.retention_days)
-    if args.persistence is not None:
-        settings = replace(settings, persistence=args.persistence)
-    config.save(settings)
-    return settings
+    if retention_days is not None:
+        settings = replace(settings, retention_days=retention_days)
+    if persistence is not None:
+        settings = replace(settings, persistence=persistence)
+    if updates:
+        config.save(settings)
+    runtime.prune(settings)
+    if edit:
+        return setup.wizard(settings)
+    setup.describe(settings)
+    return 0

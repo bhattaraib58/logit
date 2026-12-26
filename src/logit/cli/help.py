@@ -1,10 +1,10 @@
 """Short entry points and a searchable command index. Help never loads user settings."""
-import argparse
 import difflib
 import sys
 from io import StringIO
-from typing import NoReturn
 
+import click
+from typer.core import TyperGroup
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -122,75 +122,80 @@ EXAMPLES = {
 }
 
 
-class Parser(argparse.ArgumentParser):
-    """Keep errors concise even when argparse knows many compatibility aliases."""
+class Group(TyperGroup):
+    """Expose registered names for shortcut routing and help coverage."""
 
-    example: str | None = None
-    command_names: tuple[str, ...] = ()
-
-    def format_help(self):
-        """Use the short guide at the root and argparse's generated options for each command."""
-        if self.prog == "logit":
-            return guide()
-        buffer = StringIO()
-        console = output(buffer)
-        for line in super().format_help().splitlines():
-            style = "bold cyan" if line and not line.startswith(" ") else ""
-            console.print(Text(line, style=style))
-        if self.example:
-            console.print(Text("\nExample  " + self.example, style="cyan"))
-        return buffer.getvalue()
-
-    def configure_command(self, name):
-        """Attach concise usage, examples and the trailing profile option to a command."""
-        syntax = SYNTAX.get(name, "")
-        self.usage = " ".join(filter(None, ("%(prog)s", syntax, "[options]")))
-        args, description = (REPORTS | NOTES | SETTINGS | MORE).get(name, ("", ""))
-        if name == "report":
-            description = "Summarize an inclusive date range."
-        self.description = description
-        self.example = "logit " + EXAMPLES.get(name, f"{name} {args}") if args or name in EXAMPLES else None
-        # Accept a trailing profile without replacing the value supplied at the root.
-        self.add_argument("--profile", default=argparse.SUPPRESS, metavar="NAME", help="Use a named profile")
-
-    def error(self, message: str) -> NoReturn:
-        """Exit with a focused diagnostic instead of repeating the entire command list."""
-        self.exit(2, f"{self.prog}: {message}\nTry '{self.prog} --help'.\n")
+    @property
+    def command_names(self) -> tuple[str, ...]:
+        """List canonical commands in registration order."""
+        return tuple(self.commands)
 
 
-def unknown(parser, name, choices, prefix="logit"):
+def command_help(name: str, command: click.Command) -> str:
+    """Render the actual Typer parameters in the same layout as the short guide."""
+    buffer = StringIO()
+    console = output(buffer)
+    syntax = " ".join(filter(None, (name, SYNTAX.get(name), "[options]")))
+    console.print(Text("usage: logit " + syntax, style="bold cyan"))
+    args, description = (REPORTS | NOTES | SETTINGS | MORE).get(name, ("", "Summarize an inclusive date range."))
+    console.print(description + "\n")
+    groups = {"Arguments": [], "Options": [], "Sources": []}
+    with click.Context(command, info_name=name, help_option_names=["-h", "--help"]) as ctx:
+        for param in command.get_params(ctx):
+            record = param.get_help_record(ctx)
+            if record:
+                title = "Arguments" if isinstance(param, click.Argument) else "Options"
+                if param.name in {"sources", "path", "email", "tz", "refresh", "offline"}:
+                    title = "Sources"
+                groups[title].append(record)
+    for title, rows in groups.items():
+        if rows:
+            section(console, title, rows)
+    if args or name in EXAMPLES:
+        console.print(Text("Example  logit " + EXAMPLES.get(name, f"{name} {args}"), style="cyan"))
+    return buffer.getvalue()
+
+
+def unknown(name, choices, prefix="logit"):
     """Suggest a close spelling without executing it."""
     matches = difflib.get_close_matches(name, choices, n=1, cutoff=0.6)
     hint = f" Did you mean '{prefix} {matches[0]}'?" if matches else ""
-    parser.error(f"Unknown command {name!r}.{hint}")
+    raise click.UsageError(f"Unknown command {name!r}.{hint}")
 
 
-def route(parser, argv, commands):
+def route(argv: list[str], commands: dict[str, click.Command]) -> list[str]:
     """Resolve grouped spellings to the existing commands before parsing their flags."""
+    if argv[:1] in (["-h"], ["--help"]):
+        print(guide(), end="")
+        raise SystemExit(0)
     asking = argv[:1] == ["help"]
     if asking:
         argv = argv[1:]
         if not argv or argv in (["all"], ["--help"], ["-h"]):
             print(guide("all" if argv == ["all"] else ""), end="")
-            parser.exit()
-    if argv in (["auth"], ["cache"]):
-        return [*argv, "--help"]
+            raise SystemExit(0)
+    if not asking and argv in (["auth"], ["cache"]):
+        argv = [*argv, "--help"]
     if argv and argv[0] in GROUPS:
         topic, *rest = argv
         if not rest or rest in (["--help"], ["-h"]):
             print(guide(topic), end="")
-            parser.exit()
+            raise SystemExit(0)
         # A leading option retains the original report --from ... --to ... syntax.
         if topic == "report" and not rest[0].startswith("-"):
             rest = dates.normalize(rest)
         if rest[0] in GROUPS[topic]:
             argv = ["report", *rest[1:]] if rest[0] == "range" else rest
         elif topic != "report" or not rest[0].startswith("-"):
-            unknown(parser, rest[0], GROUPS[topic], "logit " + topic)
+            unknown(rest[0], GROUPS[topic], "logit " + topic)
     if asking:
         if len(argv) != 1 or argv[0].startswith("-"):
-            parser.error("Use 'logit help COMMAND' or 'logit help all'")
+            raise click.UsageError("Use 'logit help COMMAND' or 'logit help all'")
         argv = [*argv, "--help"]
     if argv and argv[0] not in commands and not argv[0].startswith("-"):
-        unknown(parser, argv[0], [*commands, "notes", "help"])
+        unknown(argv[0], [*commands, "notes", "help"])
+    options = argv[:argv.index("--")] if "--" in argv else argv
+    if "-h" in options or "--help" in options:
+        print(command_help(argv[0], commands[argv[0]]), end="")
+        raise SystemExit(0)
     return argv
