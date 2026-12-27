@@ -32,7 +32,11 @@ brew update
 brew upgrade bhattaraib58/logit/logit
 ```
 
-See [release instructions](CONTRIBUTING.md#github-and-homebrew-releases) for maintainer setup.
+### Releasing a version
+
+Run `uv version X.Y.Z` on your feature branch and commit `pyproject.toml`, `uv.lock` and the updated changelog. When you merge into `main`, a version increase automatically triggers a tag and GitHub release after CI passes. The workflow updates the Homebrew formula after testing it on macOS and Linux. Ordinary merges run CI only.
+
+See [release instructions](CONTRIBUTING.md#github-and-homebrew-releases) for permissions and retries.
 
 ### Develop locally
 

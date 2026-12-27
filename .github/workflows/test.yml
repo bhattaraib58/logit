@@ -1,7 +1,7 @@
 name: Test Logit
 on:
   push:
-    branches: ["**"]
+    branches-ignore: [main]  # release.yml calls this workflow for main and version tags
   pull_request:
   workflow_call:
 permissions:

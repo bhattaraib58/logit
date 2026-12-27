@@ -113,11 +113,13 @@ Licensed under [The License](LICENSE).
 
 ### GitHub and Homebrew releases
 
-1. On `main`, update the changelog, run `uv version X.Y.Z`, and commit `pyproject.toml`, `uv.lock` and `CHANGELOG.md`. Run `make check` on a clean checkout.
-2. Run `make release VERSION=X.Y.Z` from the clean release commit. This checks the project version and lockfile, then atomically pushes main and a new annotated tag. An unsuccessful push leaves the local tag available for a retry.
-3. The tag workflow waits for the test matrix, quality checks and Git installation smoke test. It creates a GitHub release with the source archive and SHA-256 checksum. Retry a failed job from GitHub Actions.
-4. The same release workflow calculates the archive checksum, prepares `Formula/logit.rb` and tests the candidate with Homebrew on macOS and Linux. Once both pass, it commits the tested formula to `main` using the built-in GitHub token. Allow workflow writes to `main` for this step. If repository rules block the push, apply the workflow's `logit-formula` artifact through a pull request.
-5. Pull the formula commit with `git pull --ff-only` before preparing another release. Verify with `brew update`, `brew install bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` after following the [tap setup](README.md#install-a-stable-release-with-homebrew).
+1. In a pull request, run `uv version X.Y.Z` with a higher stable version, update the changelog and commit `pyproject.toml`, `uv.lock` and `CHANGELOG.md`. Run `make check`.
+2. Merge the PR. Every push to `main` compares the project version before and after the entire push. Unchanged versions only run CI. A downgrade or invalid release version fails the release check. Feature branches and pull requests cannot publish.
+3. After tests, quality checks and the Git installation smoke test pass, Actions creates an annotated `vX.Y.Z` tag at the tested commit and publishes a GitHub release with the source archive and SHA-256 checksum. The workflow publishes directly, without depending on a second workflow run for the generated tag.
+4. The workflow prepares `Formula/logit.rb` and tests the candidate on macOS and Linux. After both pass, it commits the tested formula to `main` using the built-in GitHub token. Allow Actions to create tags and releases and write to `main`. If branch rules block the formula push, apply the workflow's `logit-formula` artifact through a pull request.
+5. Pull the formula commit with `git pull --ff-only`. Verify with `brew update`, `brew install bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` after following the [tap setup](README.md#install-a-stable-release-with-homebrew).
+
+Retry failed jobs from the original Actions run. Repeated runs reuse the published archive and skip an identical formula. An existing tag pointing at another commit stops publication. The optional `make release VERSION=X.Y.Z` remains available for explicit releases from a clean `main` checkout at the matching project version. A normal version-bump PR needs no manual tag or release command.
 
 The application and tap share this repository. The formula update follows the tag so the release archive never needs to contain its own checksum. The initial formula pins a known application commit until the first successful release.
 

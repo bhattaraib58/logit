@@ -1,45 +1,83 @@
 name: Release Logit
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 permissions:
   contents: read
-concurrency: logit-release
+concurrency: logit-release-${{ github.sha }}
 
 jobs:
   checks:
     uses: ./.github/workflows/test.yml
 
-  release:
-    needs: checks
+  version:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.detect.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Package the tagged source including uv.lock
+      - id: detect
+        name: Detect a stable version bump
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          test "$GITHUB_REF_NAME" = "v$version"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=$(python3 scripts/release_tag.py)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [checks, version]
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare the source archive or verify the existing release on retry
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)" || {
+              echo "::error::Tag $TAG already belongs to a different commit"
+              exit 1
+            }
+          fi
+          version=${TAG#v}
           archive="logit-$version.tar.gz"
-          git archive --prefix="logit-$version/" --format=tar HEAD | gzip -n > "$archive"
-          sha256sum "$archive" > "$archive.sha256"
-          python3 scripts/update_formula.py "$GITHUB_REF_NAME" .
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" --pattern "$archive" --pattern "$archive.sha256"
+          else
+            git archive --prefix="logit-$version/" --format=tar HEAD | gzip -n > "$archive"
+            sha256sum "$archive" > "$archive.sha256"
+          fi
+          python3 scripts/update_formula.py "$TAG" .
           ruby -c Formula/logit.rb
       - uses: actions/upload-artifact@v4
         with:
           name: logit-formula
           path: Formula/logit.rb
+          overwrite: true
           retention-days: 7
-      - name: Publish the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Tag the tested commit and publish once
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            --title "Logit $GITHUB_REF_NAME" logit-*.tar.gz logit-*.tar.gz.sha256
+          if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
+            git config user.name "$(git show -s --format=%an HEAD)"
+            git config user.email "$(git show -s --format=%ae HEAD)"
+            git tag -a "$TAG" -m "Release Logit $TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --generate-notes \
+              --title "Logit $TAG" logit-*.tar.gz logit-*.tar.gz.sha256
+          fi
 
   homebrew:
     needs: release
@@ -63,7 +101,9 @@ jobs:
           brew test bhattaraib58/logit/logit
 
   update-formula:
-    needs: homebrew
+    needs: [homebrew, version]
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,10 +119,15 @@ jobs:
       - name: Commit the tested formula without overwriting a newer release
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [[ "v$current" != "$TAG" ]] || cmp -s candidate/logit.rb Formula/logit.rb; then
+            echo "Main has moved to another version or the formula is already current"
+            exit 0
+          fi
           git diff --exit-code "$GITHUB_SHA" HEAD -- Formula/logit.rb
           cp candidate/logit.rb Formula/logit.rb
           git config user.name "$(git show -s --format=%an "$GITHUB_SHA")"
           git config user.email "$(git show -s --format=%ae "$GITHUB_SHA")"
           git add Formula/logit.rb
-          git commit -m "Update Homebrew formula for Logit $GITHUB_REF_NAME"
+          git commit -m "Update Homebrew formula for Logit $TAG"
           git push origin HEAD:main
