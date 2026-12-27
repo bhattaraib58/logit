@@ -19,12 +19,20 @@ logit
 ### Install a stable release with Homebrew
 
 ```sh
-brew install bhattaraib58/tap/logit
+brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
+brew install logit
 logit setup
 logit
 ```
 
-The [personal tap](https://github.com/bhattaraib58/homebrew-tap) tracks stable GitHub releases. Update with `brew update && brew upgrade bhattaraib58/tap/logit`.
+This repository doubles as the Homebrew tap. Run `brew tap` once with the full URL. The [formula](Formula/logit.rb) tracks stable GitHub releases. If another tap also supplies Logit, use `brew install bhattaraib58/logit/logit`.
+
+```sh
+brew update
+brew upgrade bhattaraib58/logit/logit
+```
+
+See [release instructions](CONTRIBUTING.md#github-and-homebrew-releases) for maintainer setup.
 
 ### Develop locally
 

@@ -74,9 +74,9 @@ Run these commands from the repository root with uv installed. The Make targets 
 
 | Task | Make | Direct command |
 | --- | --- | --- |
-| Lint | `make lint` | `uvx ruff@0.12.11 check src tests` |
-| Sort imports and format | `make format` | `uvx ruff@0.12.11 check --select I --fix src tests` then `uvx ruff@0.12.11 format src tests` |
-| Check without writing | `make format-check` | `uvx ruff@0.12.11 check --select I src tests` then `uvx ruff@0.12.11 format --check src tests` |
+| Lint | `make lint` | `uvx ruff@0.12.11 check src tests scripts` |
+| Sort imports and format | `make format` | `uvx ruff@0.12.11 check --select I --fix src tests scripts` then `uvx ruff@0.12.11 format src tests scripts` |
+| Check without writing | `make format-check` | `uvx ruff@0.12.11 check --select I src tests scripts` then `uvx ruff@0.12.11 format --check src tests scripts` |
 
 In VS Code, install the recommended extensions for formatting on save. Explicit saves also apply safe fixes and organize imports. Other editors can use `.editorconfig` for indentation and whitespace.
 
@@ -116,9 +116,10 @@ Licensed under [The License](LICENSE).
 1. On `main`, update the changelog, run `uv version X.Y.Z`, and commit `pyproject.toml`, `uv.lock` and `CHANGELOG.md`. Run `make check` on a clean checkout.
 2. Run `make release VERSION=X.Y.Z` from the clean release commit. This checks the project version and lockfile, then atomically pushes main and a new annotated tag. An unsuccessful push leaves the local tag available for a retry.
 3. The tag workflow waits for the test matrix, quality checks and Git installation smoke test. It creates a GitHub release with the source archive and SHA-256 checksum. Retry a failed job from GitHub Actions.
-4. [The tap](https://github.com/bhattaraib58/homebrew-tap) checks for the latest stable GitHub release daily. Run its **Update Logit** workflow manually for an immediate update. It verifies the source checksum and tests installation on macOS and Linux before updating the formula.
+4. The same release workflow calculates the archive checksum, prepares `Formula/logit.rb` and tests the candidate with Homebrew on macOS and Linux. Once both pass, it commits the tested formula to `main` using the built-in GitHub token. Allow workflow writes to `main` for this step. If repository rules block the push, apply the workflow's `logit-formula` artifact through a pull request.
+5. Pull the formula commit with `git pull --ff-only` before preparing another release. Verify with `brew update`, `brew install bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` after following the [tap setup](README.md#install-a-stable-release-with-homebrew).
 
-The tap is a separate repository. Both workflows use their own built-in GitHub token. The release and tap update jobs need permission to write repository contents.
+The application and tap share this repository. The formula update follows the tag so the release archive never needs to contain its own checksum. The initial formula pins a known application commit until the first successful release.
 
 ### Code quality
 
@@ -126,7 +127,7 @@ Run these checks from the repository root. The lint and type-check tools use iso
 
 ```sh
 uv sync --locked --python 3.13
-uvx ruff@0.12.11 check src tests
+uvx ruff@0.12.11 check src tests scripts
 uvx pyright@1.1.405 --pythonpath .venv/bin/python
 uv run --locked pytest -q
 ```

@@ -1,5 +1,5 @@
 RUFF := uvx ruff@0.12.11
-PYTHON_PATHS := src tests
+PYTHON_PATHS := src tests scripts
 
 .PHONY: lint format format-check
 
