@@ -1,6 +1,6 @@
 # Logit
 
-Turn your Git history, tickets, meetings and notes into a standup you can edit and copy from the terminal. Logit runs locally. Git alone is enough to get started.
+Build a standup from Git commits, ticket changes, code reviews, meetings and notes. Logit runs locally and never sends your report.
 
 ```text
 $ logit standup
@@ -14,49 +14,39 @@ Plans
 - 2026-12-25  PAY-142 · Verify retries in staging
 ```
 
-## Setup
+## Install
 
-Choose one installation method.
-
-### Install from GitHub with uv
-
-Install [uv](https://docs.astral.sh/uv/) and Git 2.37 or newer, then install the latest code from `main`.
+**From GitHub** with [uv](https://docs.astral.sh/uv/) and Git 2.37 or newer
 
 ```sh
 uv tool install git+https://github.com/bhattaraib58/logit.git
 ```
 
-### Install a stable release with Homebrew
+**From Homebrew** using the stable release
 
 ```sh
 brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
 brew install logit
 ```
 
-### Your first report
-
-```sh
-logit setup
-logit
-```
-
-Choose the folder that contains your repositories, your time zone and your working days. You can skip account setup. To try Logit without saving preferences, run `logit --sources git` inside a repository.
+Run `logit setup` to choose your projects folder, time zone and working days. Then run `logit`. To try it without setup, run `logit --sources git` inside a repository.
 
 ## Daily commands
 
-| Command | What you get |
+| Command | Result |
 | --- | --- |
-| `logit` | Today's activity |
-| `logit yesterday` | Yesterday's activity |
+| `logit` / `logit yesterday` | Today's or yesterday's activity |
 | `logit standup` | Previous working day, today, open plans and blockers |
-| `logit standup --edit --copy` | A Markdown draft to edit and copy |
-| `logit last 10` | The last ten calendar days, including today |
-| `logit "last friday"` | The most recent Friday before today |
+| `logit standup --edit --copy` | Edit a Markdown draft and copy it |
+| `logit last 10` / `logit "last friday"` | Ten days including today, or a specific day |
 | `logit week` / `logit month` | A summary of the current week or month |
-| `logit work PAY-142` | Activity linked to one ticket |
-| `logit ui` | A searchable timeline |
+| `logit report --from 2026-12-01 --to 2026-12-15` | A summary including both dates |
+| `logit work PAY-142` | Activity linked to a ticket |
+| `logit ui` | Search and browse a timeline |
 
-On Mondays, the default standup covers Friday and Monday. Use `logit standup -d 10` for a daily timeline or add `--summary` for a brief. Logit never posts your report.
+On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for a daily timeline or add `--summary` for a brief. Export as text, Markdown, Slack or JSON. Try `logit week --format markdown > weekly.md`.
+
+In `logit ui`, use the arrow keys to navigate, Enter to expand a group, **/** to search, **s** to filter sources and **?** for help.
 
 ## Track work outside Git
 
@@ -67,23 +57,59 @@ logit block "Waiting for staging credentials"
 logit notes
 ```
 
-Plans and blockers carry forward until you close them. Run `logit done` or `logit unblock` to pick an entry. Use `logit edit` or `logit remove` to manage notes.
+Plans and blockers carry forward until you run `logit done` or `logit unblock`. Run `logit edit` or `logit remove` to pick an entry, or pass a short ID from `logit notes`. Removing by ID skips confirmation.
 
-## Connect your tools
+## Connect accounts
 
-Logit automatically includes connected accounts. Use `--sources git,jira` to narrow a report or `logit doctor` to check your connections.
+Logit includes connected accounts automatically. Use `logit yesterday --sources git,jira` to limit a report. Expand a service below for setup.
 
-| Integration | Activity |
-| --- | --- |
-| [Jira Cloud](docs/integrations.md#jira-cloud) | Ticket status changes you made |
-| [Google Calendar](docs/integrations.md#google-calendar) | Scheduled meetings |
-| [Outlook ICS](docs/integrations.md#outlook-ics) or [Microsoft Graph](docs/integrations.md#microsoft-graph) | Scheduled Outlook meetings |
-| [GitHub and GitLab](docs/integrations.md#github-and-gitlab) | Pull and merge requests, reviews, comments and issues |
+<details>
+<summary>Jira Cloud</summary>
 
-## More
+1. Open [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens). Choose **Create API token with scopes**, select Jira and grant `read:jira-user` and `read:jira-work` where available.
+2. Run `logit auth login jira`. Enter your site, account email and project keys such as `PAY,OPS`. Confirm the token type and paste the token at the hidden prompt.
+3. Run `logit last 10 --sources jira` to see status changes you made. Mention ticket keys in commits to group related work.
 
-- [Reports, exports and keyboard shortcuts](docs/usage.md) · [Profiles and offline history](docs/usage.md#profiles)
-- [Credential storage and privacy](docs/integrations.md#credential-storage) · [Troubleshooting](docs/usage.md#troubleshooting)
-- [Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
+</details>
 
-Run `logit --help` for shortcuts or `logit help all` for the full command list.
+<details>
+<summary>Google Calendar</summary>
+
+1. [Enable the Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in your Google Cloud project. Configure Google Auth Platform branding and audience. If the app is in testing, add the calendar owner as a test user.
+2. Create a [Desktop app OAuth client](https://console.cloud.google.com/auth/clients). Download the JSON and save it as `~/.config/logit/credentials/google.json`. Create the directory if needed. In a checkout, you can also use `google-credentials.json` beside `pyproject.toml`.
+3. Run `logit auth login google` and select your calendar account. Keep the JSON for token refresh.
+
+</details>
+
+<details>
+<summary>Outlook Calendar</summary>
+
+**ICS subscription** works without an Azure app. In [Outlook Calendar](https://outlook.live.com/calendar/), open **Settings → Calendar → Shared calendars → Publish a calendar**. Choose the detail level, publish and copy the **ICS** link. Run `logit setup`, choose Outlook → Calendar subscription and paste the link. Anyone with the link can read the published details. Select **Unpublish** in Outlook to revoke it.
+
+**Microsoft Graph** supports multiple calendars. In [Microsoft Entra](https://entra.microsoft.com/), register a desktop app with the redirect URI `http://localhost` and delegated `Calendars.ReadBasic` permission. Set `LOGIT_OUTLOOK_CLIENT_ID` to the application ID and `LOGIT_OUTLOOK_TENANT_ID` to `common` or your tenant ID. Clear `OUTLOOK_ICS_URL` before running `logit auth login outlook`.
+
+For either method, see [.env.example](.env.example). A configured ICS URL takes precedence over Graph. Installed tools read `.env` from the current directory. Named profiles and the `env` backend skip it.
+
+</details>
+
+<details>
+<summary>GitHub and GitLab</summary>
+
+Run `logit setup`, select GitHub or GitLab and enter repositories such as `owner/repo`. Use a read-only token with access to pull requests and issues on GitHub.com or `read_api` access on GitLab.com. Logit collects pull or merge requests, reviews, comments and issue activity. Edit repository lists with `logit config open`.
+
+</details>
+
+## Profiles, storage and privacy
+
+- **Profiles** — Run `logit --profile work setup`, then `logit --profile work standup`. Each profile has separate settings, saved logins and history. Exported credentials can apply across profiles.
+- **Offline history** — Run `logit sync -d 10` before `logit last 10 --offline`. Use `logit cache status` to inspect saved history. `logit cache clear` removes synced activity and keeps manual entries and links.
+- **Storage** — Settings and plaintext SQLite history live under `~/.config/logit/` by default. `logit config --no-persistence` stops new syncs. Running `logit config --retention-days 30` immediately deletes older synced dates.
+- **Credentials** — Saved logins use the OS keyring by default. The `file` backend stores secrets unencrypted. Use `logit config --auth-backend env` for environment-only tokens. Keep tokens, credential files and calendar URLs private.
+
+## Troubleshooting
+
+Run `logit doctor` to check connections or `logit doctor --offline` for local checks. If commits are missing, try `logit --email you@example.com`. For missing meetings, try `logit yesterday --sources outlook --refresh` or substitute `google`. Add `--verbose` for timing and cache details.
+
+Partial reports keep available activity and exit with code `3`. Check the warning or the JSON `complete` map before sharing.
+
+`logit help all` · [Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
