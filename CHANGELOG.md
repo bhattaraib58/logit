@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
 - Partial reports retain successful activity and identify failed account checks.
 - Reports and sync accept `--verbose` for timing and cache diagnostics.

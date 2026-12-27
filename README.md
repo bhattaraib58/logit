@@ -4,7 +4,11 @@ Group Git commits, Jira transitions, pull requests, reviews, meetings and local 
 
 ## Setup
 
-Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). Once this revision is available on the default branch, install directly from GitHub without a checkout.
+Choose one installation method.
+
+### Install from GitHub with uv
+
+Install Git (2.37 or newer) and [uv](https://docs.astral.sh/uv/). This installs the default branch.
 
 ```sh
 uv tool install git+https://github.com/bhattaraib58/logit.git
@@ -12,18 +16,19 @@ logit setup
 logit
 ```
 
-The Python distribution is named `logit-standup`. The command is `logit`. Avoid `uv tool install logit` because [that PyPI project](https://pypi.org/project/logit/) belongs to a different application. The registry command `uv tool install logit-standup` requires a release to PyPI first.
-
-When the Homebrew formula is available on the remote, add the repository as a tap once.
+### Install a stable release with Homebrew
 
 ```sh
-brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
-brew install logit
+brew install bhattaraib58/tap/logit
 logit setup
 logit
 ```
 
-If another tap supplies a command of the same name, use `brew install bhattaraib58/logit/logit`. Choose one installation method. For development, run these commands from the repository root.
+The [personal tap](https://github.com/bhattaraib58/homebrew-tap) tracks stable GitHub releases. Update with `brew update && brew upgrade bhattaraib58/tap/logit`.
+
+### Develop locally
+
+Run these commands from the repository root.
 
 ```sh
 uv tool install --editable .

@@ -36,3 +36,17 @@ build:
 
 hooks:
 	uvx pre-commit install --install-hooks
+
+.PHONY: release
+export VERSION
+release:
+	@set -eu; \
+	echo "$$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "Use make release VERSION=X.Y.Z"; exit 1; }; \
+	test "$$(git branch --show-current)" = main && test -z "$$(git status --porcelain)" || { echo "Release from a clean main branch"; exit 1; }; \
+	uv lock --check; \
+	test "$$(uv version --short)" = "$$VERSION" || { echo "Update the project version first"; exit 1; }; \
+	tag="v$$VERSION"; \
+	if git show-ref --verify --quiet "refs/tags/$$tag"; then \
+		test "$$(git rev-parse "$$tag^{commit}")" = "$$(git rev-parse HEAD)" || { echo "Tag already used by another commit"; exit 1; }; \
+	else git tag -a "$$tag" -m "Release Logit $$VERSION"; fi; \
+	git push --atomic origin main "refs/tags/$$tag"

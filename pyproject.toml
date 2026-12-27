@@ -1,6 +1,6 @@
 [project]
 name = "logit-standup"
-version = "0.2.0"
+version = "2.0.0"
 description = "Build daily standups from work activity"
 readme = "README.md"
 license-files = ["LICENSE"]

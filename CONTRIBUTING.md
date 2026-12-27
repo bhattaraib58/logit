@@ -111,14 +111,14 @@ We recommend you to write tests for any changes you've made. If you are not good
 
 Licensed under [The License](LICENSE).
 
-### Release checks
+### GitHub and Homebrew releases
 
-1. Run `uv sync --locked`, `uv run pytest -q` and `uv run --with "textual>=1" pytest -q tests/test_timeline.py`.
-2. Build with `uv build`. Inspect both archives and smoke test the installed wheel outside the checkout. The distribution is `logit-standup` and its console command is `logit`. Confirm registry name ownership and publishing permissions before releasing.
-3. Pin the full application commit in `Formula/logit.rb` and match its version to `pyproject.toml`. Keep the formula update in a subsequent commit. If the application commit is rewritten, update the pin before pushing. Verify the pinned revision is reachable in the public repository.
-4. Run `ruby -c Formula/logit.rb`. After the tap is available, run `brew install --build-from-source bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` in a clean environment. The tap command is in the README.
+1. On `main`, update the changelog, run `uv version X.Y.Z`, and commit `pyproject.toml`, `uv.lock` and `CHANGELOG.md`. Run `make check` on a clean checkout.
+2. Run `make release VERSION=X.Y.Z` from the clean release commit. This checks the project version and lockfile, then atomically pushes main and a new annotated tag. An unsuccessful push leaves the local tag available for a retry.
+3. The tag workflow waits for the test matrix, quality checks and Git installation smoke test. It creates a GitHub release with the source archive and SHA-256 checksum. Retry a failed job from GitHub Actions.
+4. [The tap](https://github.com/bhattaraib58/homebrew-tap) checks for the latest stable GitHub release daily. Run its **Update Logit** workflow manually for an immediate update. It verifies the source checksum and tests installation on macOS and Linux before updating the formula.
 
-CI builds and tests the distribution without publishing it.
+The tap is a separate repository. Both workflows use their own built-in GitHub token. The release and tap update jobs need permission to write repository contents.
 
 ### Code quality
 
