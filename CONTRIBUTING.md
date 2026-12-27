@@ -61,7 +61,7 @@ Without Make, use the commands in the [Makefile](Makefile). On Windows, pass `.v
 
 Maintainers publish a release by merging a version bump into `main`.
 
-1. Run `uv version X.Y.Z` with a higher stable version. Update the [changelog](CHANGELOG.md) and commit it with `pyproject.toml` and `uv.lock`.
+1. Run `uv version X.Y.Z` with a higher stable version. Commit `pyproject.toml` and `uv.lock`.
 2. Merge the pull request. The [release workflow](.github/workflows/release.yml) compares versions across the push. An unchanged version runs CI only.
 3. After checks pass, Actions tags the tested commit, publishes the GitHub release with a source archive and SHA-256 checksum, and tests the [Homebrew formula](Formula/logit.rb) on macOS and Linux.
 4. Actions commits the tested formula to `main`. Pull that commit with `git pull --ff-only`. After [adding the tap](README.md#install-a-stable-release-with-homebrew), verify the installation with `brew test bhattaraib58/logit/logit`.
