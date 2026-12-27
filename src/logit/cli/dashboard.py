@@ -10,7 +10,6 @@ class Dashboard(App):
     """Display the shared timeline model in an optional Textual application."""
 
     CSS = "Static { height: 1fr; width: 1fr; padding: 1; }"
-    BINDINGS = [("q", "quit", "Quit"), ("escape", "quit", "Quit")]
 
     def __init__(self, timeline: Timeline):
         """Bind the dashboard to an already loaded report."""
@@ -36,6 +35,8 @@ class Dashboard(App):
 
     def on_key(self, event):
         """Forward navigation keys to the same model used by the Rich viewer."""
-        if event.key in ("left", "right", "up", "down", "s", "enter", "space"):
-            self.timeline.move(" " if event.key == "space" else event.key)
+        key = event.character if event.character and event.character.isprintable() else event.key
+        if self.timeline.handle(key):
             self.redraw_activity()
+        else:
+            self.exit()

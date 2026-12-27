@@ -97,6 +97,8 @@ Week, month and custom reports group work across the period. Use `--details` to 
 
 `logit ui -d 30` loads thirty dates once. Use left/right to change dates, up/down to move, Enter to expand or collapse a group, **s** to cycle through sources, and **q** to quit. Use `--offline` with synced data or `--sources git,jira` to restrict collection. A terminal is required.
 
+Press **/** to search the loaded dates by title, project, source or ticket. Enter jumps to the latest match. Use **p/n** to jump between previous and next nonempty dates under the current filters, **g/t** for the first and latest dates, **a** to expand or collapse all groups and **?** for help. Escape cancels a search or clears the active filter. Navigation never fetches more data.
+
 Rich is built in. If Textual is installed alongside Logit the viewer uses it automatically. Use `logit ui --rich` to force Rich. To try Textual in a checkout without changing the project dependencies, run `uv run --with "textual>=1" logit ui`. For a tool install, include `--with "textual>=1"` in the uv installation command.
 
 ## Standup summaries

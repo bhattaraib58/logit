@@ -54,3 +54,25 @@ def test_textual():
             assert not model.rows()
 
     asyncio.run(exercise())
+
+
+def test_search_navigation_and_help():
+    model = Timeline(report())
+    for key in ("/", "f", "q", "backspace", "i", "x", "enter"):
+        assert model.handle(key)
+    assert model.index == 0 and model.search == "fix"
+    assert len(model.rows()) == 2
+    model.handle("a")
+    assert len(model.rows()) == 1
+    model.handle("t")
+    assert "No matching" in model.view(12, 34).plain
+    model.handle("p")
+    assert model.index == 0
+    model.handle("n")
+    assert model.index == 0
+    model.handle("?")
+    assert "Active dates" in model.view(18, 60).plain
+    model.handle("escape")
+    model.handle("escape")
+    assert not model.help and not model.search
+    assert not model.handle("q")
