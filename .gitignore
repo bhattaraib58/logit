@@ -127,3 +127,15 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+!/.python-version
+
+# Google OAuth downloads
+google-credentials.json
+client_secret*.json
+outlook-credentials.json
+
+# Local credential storage
+secrets.toml
+
+# Local lint and formatting cache
+.ruff_cache/

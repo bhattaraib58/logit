@@ -1,6 +1,39 @@
-[tool.autopep8]
-max_line_length = 120
-ignore = "E501,W6"  # or ["E501", "W6"]
-in-place = true
-recursive = true
-aggressive = 3
+[project]
+name = "logit-standup"
+version = "0.2.0"
+description = "Build daily standups from work activity"
+readme = "README.md"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+dependencies = [
+    "click>=8.2.1,<8.3",
+    "httpx>=0.28",
+    "keyring>=25.7.0",
+    "python-dateutil>=2.9",
+    "rich>=13",
+    "typer>=0.20,<0.21",
+]
+
+[project.urls]
+Repository = "https://github.com/bhattaraib58/logit"
+Issues = "https://github.com/bhattaraib58/logit/issues"
+
+[project.scripts]
+logit = "logit.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["logit*"]
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "basic"
+include = ["src/logit/domain", "src/logit/services", "src/logit/providers/base.py"]
+extraPaths = ["src"]

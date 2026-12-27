@@ -53,11 +53,32 @@ If you have any suggestions or new feature requests, create an [issue](https://g
 - Use the present tense ("Add feature" not "Added feature")
 - Use the imperative mood ("Move file to..." not "Moves file to...")
 
+### Imports and package layout
+
+- Use absolute imports rooted at `logit` throughout the package and tests, including imports between modules in the same package. For example, use `from logit.domain import Activity`.
+- Leave `__init__.py` empty or use it to re-export a small public API with `__all__`. Define functions, classes, registries and migration data in named modules.
+- Implement each integration in `src/logit/providers/<name>/provider.py`. Keep provider-specific clients and authentication helpers alongside it. Register the class in `src/logit/providers/registry.py`.
+- Run `uv run --locked pytest -q` from the repository root to check these conventions and the CLI.
+
+### Developer commands
+
+Run `make setup` once and `make check` before pushing. The latter runs lint, import and format checks, Pyright and pytest. Run `make typecheck`, `make test`, `make coverage` (including branches) or `make build` individually. CI runs these checks and tests installed packages. Dependency updates are grouped weekly.
+
+For optional staged-file checks run `make hooks`. The local pre-commit hooks use uvx and leave staged files unchanged. Run `uvx pre-commit uninstall` to remove the hook. On Windows without Make, use the recipes in the Makefile with `.venv/Scripts/python.exe` as the Pyright interpreter.
+
 ### Code Format
 
-**Be Consistent.** If you're writing/editing code, take a few minutes to look at the code around you and determine it's style. If the code use spaces around if clauses, you should too. If the comments have little boxes of stars around them, make your comments have little boxes of stars around them too.
+Ruff handles Python linting, import sorting and formatting. The project uses four spaces, double quotes, LF endings and a 120-character line width. See `ruff.toml` for rules and exclusions. Ruff also respects `.gitignore`.
 
-If the code you add to a file looks drastically different from the existing code around it, it throws readers out of their rhythm when they to read it.
+Run these commands from the repository root with uv installed. The Make targets and the direct commands are equivalent.
+
+| Task | Make | Direct command |
+| --- | --- | --- |
+| Lint | `make lint` | `uvx ruff@0.12.11 check src tests` |
+| Sort imports and format | `make format` | `uvx ruff@0.12.11 check --select I --fix src tests` then `uvx ruff@0.12.11 format src tests` |
+| Check without writing | `make format-check` | `uvx ruff@0.12.11 check --select I src tests` then `uvx ruff@0.12.11 format --check src tests` |
+
+In VS Code, install the recommended extensions for formatting on save. Explicit saves also apply safe fixes and organize imports. Other editors can use `.editorconfig` for indentation and whitespace.
 
 ### Documentation
 
@@ -89,3 +110,27 @@ We recommend you to write tests for any changes you've made. If you are not good
 ## License
 
 Licensed under [The License](LICENSE).
+
+### Release checks
+
+1. Run `uv sync --locked`, `uv run pytest -q` and `uv run --with "textual>=1" pytest -q tests/test_timeline.py`.
+2. Build with `uv build`. Inspect both archives and smoke test the installed wheel outside the checkout. The distribution is `logit-standup` and its console command is `logit`. Confirm registry name ownership and publishing permissions before releasing.
+3. Pin the full application commit in `Formula/logit.rb` and match its version to `pyproject.toml`. Keep the formula update in a subsequent commit. If the application commit is rewritten, update the pin before pushing. Verify the pinned revision is reachable in the public repository.
+4. Run `ruby -c Formula/logit.rb`. After the tap is available, run `brew install --build-from-source bhattaraib58/logit/logit` and `brew test bhattaraib58/logit/logit` in a clean environment. The tap command is in the README.
+
+CI builds and tests the distribution without publishing it.
+
+### Code quality
+
+Run these checks from the repository root. The lint and type-check tools use isolated uv environments so they do not ship with Logit.
+
+```sh
+uv sync --locked --python 3.13
+uvx ruff@0.12.11 check src tests
+uvx pyright@1.1.405 --pythonpath .venv/bin/python
+uv run --locked pytest -q
+```
+
+Ruff checks source and tests, including public API docstrings in application code. Pyright initially covers the domain, services and provider protocol. On Windows, use `.venv/Scripts/python.exe` for the interpreter path.
+
+Declare Typer options beside their command handlers. Keep shared annotations in `cli/arguments.py` and register commands in `cli/app.py`. Report commands use typed dataclass constructors so the same collection pipeline can serve multiple shortcuts. Providers translate external data into activities. Services handle correlations, sync policy and report construction. Renderers format the resulting rows. Document assumptions near the code that relies on them, especially for calendar boundaries, privacy and partial failures.

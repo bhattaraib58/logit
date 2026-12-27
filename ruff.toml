@@ -1,0 +1,19 @@
+target-version = "py313"
+line-length = 120
+src = ["src"]
+respect-gitignore = true
+# Also skip generated paths when an editor passes a filename directly.
+force-exclude = true
+extend-exclude = ["build", "dist", "*.egg-info", ".venv", "venv"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "D101", "D102", "D103", "D105", "D107"]
+
+[lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true

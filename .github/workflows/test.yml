@@ -1,0 +1,56 @@
+name: Standup tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync pytest -q
+      - run: uv run --no-sync logit --help
+      - run: uv run --no-sync logit --version
+      - run: uv run --no-sync --with "textual>=1" pytest -q tests/test_timeline.py
+
+  storage:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.13
+      - run: uv run --no-sync pytest -q tests/test_backends.py tests/test_paths.py tests/test_setup.py
+
+  distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build --python 3.13
+      - name: Smoke test installed wheel
+        run: |
+          uv tool install --python 3.13 dist/*.whl
+          export LOGIT_HOME="$RUNNER_TEMP/logit-home"
+          cd "$RUNNER_TEMP"
+          "$(uv tool dir --bin)/logit" add "Installed from wheel"
+          "$(uv tool dir --bin)/logit" --sources local --format text | grep "Installed from wheel"
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.13
+      - run: make lint
+      - run: make format-check
+      - run: make typecheck
+      - run: make coverage

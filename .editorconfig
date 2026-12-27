@@ -1,14 +1,21 @@
+root = true
+
 [*]
+charset = utf-8
+end_of_line = lf
 indent_style = space
 indent_size = 2
-
-# Unix-style newlines with a newline ending in every file
-[*]
-end_of_line = lf
-charset = utf-8
-indent_style = space
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.py]
+[*.{py,pyi,toml}]
 indent_size = 4
+
+[*.{py,pyi}]
+max_line_length = 120
+
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab
