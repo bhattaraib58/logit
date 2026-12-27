@@ -5,7 +5,7 @@ from logit.domain import HealthStatus
 from logit.network import SourceError
 from logit.providers import calendars
 from logit.providers.account import AccountProvider
-from logit.providers.outlook import ics
+from logit.providers.outlook import ics, recurrence
 
 
 class OutlookProvider(AccountProvider):
@@ -27,7 +27,7 @@ class OutlookProvider(AccountProvider):
         """Prefer a configured ICS feed over Graph for the same account."""
         url = ics.subscription()
         if url:
-            entries = ics.parse(ics.download(url), window)
+            entries = recurrence.parse(ics.download(url), window)
             return calendars.meetings(window, self.name, options, "ics", entries)
         return calendars.collect(window, self.name, options, outlook_events)
 
@@ -41,7 +41,11 @@ def outlook_events(window, calendar, auth, request):
         "endDateTime": window.end.isoformat(),
         "$select": "id,iCalUId,start,end,subject,sensitivity,isCancelled,isAllDay,responseStatus,showAs",
     }
+    seen = set()
     while url:
+        if url in seen:
+            raise SourceError("Repeated Graph calendar page")
+        seen.add(url)
         parts = urlsplit(url)
         if parts.scheme != "https" or parts.netloc != "graph.microsoft.com":
             raise SourceError("Invalid Graph pagination URL")
@@ -51,14 +55,14 @@ def outlook_events(window, calendar, auth, request):
             if event["isCancelled"] or event["isAllDay"] or reply == "declined":
                 continue
             # Graph returns UTC unless an alternate response time zone is requested.
-            yield (
+            yield calendars.CalendarEvent(
                 event["id"],
                 event.get("iCalUId"),
-                event["start"]["dateTime"],
-                event["end"]["dateTime"],
+                calendars.instant(event["start"]["dateTime"]),
+                calendars.instant(event["end"]["dateTime"]),
                 event.get("subject"),
-                event.get("sensitivity") != "normal",
-                reply == "tentativelyAccepted" or event.get("showAs") == "tentative",
+                private=event.get("sensitivity") != "normal",
+                tentative=reply == "tentativelyAccepted" or event.get("showAs") == "tentative",
             )
         url = page.get("@odata.nextLink")
         params = None

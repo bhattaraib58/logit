@@ -40,7 +40,7 @@ def test_env_only_never_uses_stores_or_dotenv(monkeypatch, capsys):
     with (
         patch.object(credentials, "native", side_effect=AssertionError),
         patch.object(file_store, "access", side_effect=AssertionError),
-        patch("logit.auth.oauth.project_root", side_effect=AssertionError),
+        patch("logit.auth.registration.project_root", side_effect=AssertionError),
     ):
         assert ics.subscription() == ""
         assert oauth.access("google") == "private-example"
@@ -67,7 +67,7 @@ def test_concurrent_refresh_and_bad_file(monkeypatch):
         list(pool.map(lambda source: credentials.vault("set", source, "previous"), ["google", "outlook"]))
     monkeypatch.delenv("LOGIT_GOOGLE_TOKEN", raising=False)
     with (
-        patch.object(oauth, "client", return_value={}),
+        patch("logit.auth.registration.client", return_value={}),
         patch.object(oauth, "request", return_value={"access_token": "access", "refresh_token": "new"}),
     ):
         assert oauth.access("google") == "access"

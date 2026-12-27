@@ -1,5 +1,6 @@
 from urllib.parse import quote
 
+from logit.network import SourceError
 from logit.providers import calendars
 from logit.providers.account import AccountProvider
 
@@ -23,6 +24,7 @@ def google_events(window, calendar, auth, request):
         singleEvents="true",
         fields="nextPageToken,items(id,iCalUID,status,visibility,summary,start,end,attendees(self,responseStatus))",
     )
+    seen = set()
     while True:
         page = request(url, auth=auth, params=params)
         for event in page.get("items", []):
@@ -31,15 +33,19 @@ def google_events(window, calendar, auth, request):
             reply = next((a.get("responseStatus") for a in event.get("attendees", []) if a.get("self")), None)
             if reply == "declined":
                 continue
-            yield (
+            yield calendars.CalendarEvent(
                 event["id"],
                 event.get("iCalUID"),
-                event["start"]["dateTime"],
-                event["end"]["dateTime"],
+                calendars.instant(event["start"]["dateTime"]),
+                calendars.instant(event["end"]["dateTime"]),
                 event.get("summary"),
-                event.get("visibility", "default") not in ("public", "default"),
-                reply == "tentative" or event["status"] == "tentative",
+                private=event.get("visibility", "default") not in ("public", "default"),
+                tentative=reply == "tentative" or event["status"] == "tentative",
             )
         if not page.get("nextPageToken"):
             break
-        params["pageToken"] = page["nextPageToken"]
+        token = page["nextPageToken"]
+        if token in seen:
+            raise SourceError("Repeated Google Calendar page")
+        seen.add(token)
+        params["pageToken"] = token

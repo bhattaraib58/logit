@@ -97,9 +97,9 @@ class Accounts(unittest.TestCase):
         vault.assert_called_with("set", "outlook", "new")
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("logit.auth.oauth.Path.read_text")
+    @patch("logit.auth.registration.Path.read_text")
     def test_google_desktop_client(self, read):
-        from logit.auth.oauth import client
+        from logit.auth.registration import client
         from logit.network import SourceError
 
         read.return_value = '{"installed":{"client_id":"id","client_secret":"sample","token_uri":"ignored"}}'
@@ -121,7 +121,7 @@ class Accounts(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from logit.auth.oauth import google_credentials_path
+        from logit.auth.registration import google_credentials_path
 
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
@@ -131,8 +131,8 @@ class Accounts(unittest.TestCase):
             legacy = root / ".config/logit/google-credentials.json"
             with (
                 chdir(package),
-                patch("logit.auth.oauth.__file__", str(package / "auth/oauth.py")),
-                patch("logit.auth.oauth.Path.home", return_value=root),
+                patch("logit.auth.registration.__file__", str(package / "auth/oauth.py")),
+                patch("logit.auth.registration.Path.home", return_value=root),
             ):
                 self.assertEqual(google_credentials_path(), local)
                 legacy.parent.mkdir(parents=True)

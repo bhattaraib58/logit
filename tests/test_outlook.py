@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from logit.auth.oauth import oauth_config
+from logit.auth.registration import oauth_config
 from logit.domain import Window
 from logit.network import SourceError
 from logit.providers.base import Query
@@ -15,7 +15,7 @@ from logit.providers.outlook import OutlookProvider
 
 class Outlook(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
-    @patch("logit.auth.oauth.project_root")
+    @patch("logit.auth.registration.project_root")
     def test_desktop_registration(self, root):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -41,7 +41,7 @@ class Outlook(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     def test_json_registration_is_ignored(self):
-        with TemporaryDirectory() as folder, patch("logit.auth.oauth.project_root", return_value=Path(folder)):
+        with TemporaryDirectory() as folder, patch("logit.auth.registration.project_root", return_value=Path(folder)):
             Path(folder, "outlook-credentials.json").write_text('{"client_id":"22222222-2222-2222-2222-222222222222"}')
             with self.assertRaisesRegex(SourceError, "LOGIT_OUTLOOK_CLIENT_ID"):
                 oauth_config("outlook")

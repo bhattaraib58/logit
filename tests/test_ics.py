@@ -73,7 +73,7 @@ class Subscription(unittest.TestCase):
 
     @patch.dict("os.environ", {}, clear=True)
     def test_dotenv(self):
-        with TemporaryDirectory() as folder, patch("logit.auth.oauth.project_root", return_value=Path(folder)):
+        with TemporaryDirectory() as folder, patch("logit.auth.registration.project_root", return_value=Path(folder)):
             self.assertEqual(ics.subscription(include_saved=False), "")
             Path(folder, ".env").write_text('# comment\nOUTLOOK_ICS_URL="https://outlook.live.com/test"\n')
             self.assertEqual(ics.subscription(), "https://outlook.live.com/test")
@@ -82,3 +82,19 @@ class Subscription(unittest.TestCase):
         with self.assertRaises(SourceError) as error:
             ics.download("https://outlook.live.com.example.org/secret")
         self.assertNotIn("secret", str(error.exception))
+
+
+def test_calendar_pagination_rejects_repeated_cursors():
+    import pytest
+
+    from logit.providers.google.provider import google_events
+    from logit.providers.outlook.provider import outlook_events
+
+    window = Window.ending(date(2026, 3, 31), 1, ZoneInfo("UTC"))
+    for events, page in (
+        (google_events, {"nextPageToken": "again"}),
+        (outlook_events, {"value": [], "@odata.nextLink": "https://graph.microsoft.com/again"}),
+    ):
+        with patch("logit.network.request", side_effect=[page, page, AssertionError]) as request:
+            with pytest.raises(SourceError, match="Repeated"):
+                list(events(window, "primary", "mock", request))

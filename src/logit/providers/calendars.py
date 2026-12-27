@@ -1,8 +1,24 @@
+"""Shared calendar normalization and privacy policy."""
+
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from logit.auth.oauth import access
 from logit.domain import Activity, ActivityType
 from logit.network import SourceError, request
+
+
+@dataclass(frozen=True, slots=True)
+class CalendarEvent:
+    """One timed occurrence in UTC before visibility rules are applied."""
+
+    native: str
+    uid: str | None
+    start: datetime
+    end: datetime
+    title: str | None = field(repr=False)
+    private: bool = field(kw_only=True)
+    tentative: bool = field(kw_only=True)
 
 
 def instant(value):
@@ -23,22 +39,22 @@ def collect(window, source, config, events):
 
 def meetings(window, source, config, calendar, entries):
     """Filter by overlap and redact meeting titles before building shared activity objects."""
-    for native, uid, start, end, title, private, tentative in entries:
-        at, until = instant(start), instant(end)
+    for event in entries:
+        at, until = event.start, event.end
         if until <= window.start or at >= window.end:
             continue
-        private = private or config.get("hide_titles", False)
-        label = "Busy" if private else title or "Untitled"
-        if tentative:
+        private = event.private or config.get("hide_titles", False)
+        label = "Busy" if private else event.title or "Untitled"
+        if event.tentative:
             label += " (tentative)"
         yield Activity(
             source,
-            f"{calendar}/{native}",
+            f"{calendar}/{event.native}",
             at,
             label,
             "Scheduled meetings",
             end=until,
-            uid=uid or "",
+            uid=event.uid or "",
             private=private,
             kind=ActivityType.MEETING,
         )
