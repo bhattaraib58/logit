@@ -1,6 +1,6 @@
 [project]
 name = "logit"
-version = "2.0.1"
+version = "2.0.2"
 description = "Generate standups and activity reports from Git, Jira, code reviews, calendars and local notes"
 authors = [{ name = "Biplap Bhattarai" }]
 license = "GPL-3.0-only"
@@ -8,13 +8,12 @@ readme = "README.md"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
-    # CLI options use external Click types. Typer 0.26 switched to vendored Click.
-    "click>=8.2.1,<8.4",
+    "click>=8.5.1",
     "httpx>=0.28",
     "keyring>=25.7.0",
     "python-dateutil>=2.9",
     "rich>=13",
-    "typer>=0.20,<0.26",
+    "typer>=0.30.1",
 ]
 
 [project.urls]
@@ -34,6 +33,9 @@ include = ["logit*"]
 
 [dependency-groups]
 dev = ["pytest>=9"]
+
+[tool.uv]
+required-version = ">=0.13.17,<0.14"
 
 [tool.pyright]
 pythonVersion = "3.13"

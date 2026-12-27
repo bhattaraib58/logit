@@ -14,7 +14,7 @@ from rich.prompt import Confirm
 from logit import config, paths
 from logit.auth import credentials
 from logit.cli import runtime, setup
-from logit.cli.arguments import Emails
+from logit.cli.arguments import Emails, choice
 
 
 def manage(action):
@@ -46,9 +46,9 @@ def manage(action):
 
 
 def preferences(
-    action: Annotated[str | None, typer.Argument(click_type=click.Choice(["path", "list", "open", "reset"]))] = None,
+    action: Annotated[str | None, typer.Argument(callback=choice(["path", "list", "open", "reset"]))] = None,
     auth_backend: Annotated[
-        str | None, typer.Option(help="file opts into plaintext storage", click_type=click.Choice(credentials.BACKENDS))
+        str | None, typer.Option(help="file opts into plaintext storage", callback=choice(credentials.BACKENDS))
     ] = None,
     email: Emails = None,
     edit: Annotated[bool, typer.Option("--edit", help="Run the settings wizard")] = False,

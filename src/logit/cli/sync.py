@@ -3,11 +3,10 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-import click
 import typer
 
 from logit.cli import runtime
-from logit.cli.arguments import Collection, Day, Days
+from logit.cli.arguments import Collection, Day, Days, choice
 from logit.providers.registry import REGISTRY
 from logit.services.history import timestamp
 from logit.storage import snapshots
@@ -23,10 +22,10 @@ class Sync(Collection):
 
 
 def cache(
-    action: Annotated[str, typer.Argument(click_type=click.Choice(["status", "clear"]))],
+    action: Annotated[str, typer.Argument(callback=choice(["status", "clear"]))],
     source: Annotated[
         str | None,
-        typer.Option("-s", "--source", "--sources", click_type=click.Choice([s for s in REGISTRY if s != "local"])),
+        typer.Option("-s", "--source", "--sources", callback=choice([s for s in REGISTRY if s != "local"])),
     ] = None,
 ) -> int:
     """Inspect or clear fetched snapshots without changing manual entries."""

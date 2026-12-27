@@ -1,11 +1,26 @@
 """Shared Typer annotations for options used by multiple commands."""
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Annotated
 
+import click
 import typer
+
+
+def choice(values: Iterable[str]) -> Callable[[str | None], str | None]:
+    """Validate dynamic choices without passing external Click types into Typer."""
+    allowed = click.Choice(tuple(values))
+
+    def validate(value: str | None) -> str | None:
+        if value is None:
+            return None
+        return allowed.convert(value, None, None)
+
+    return validate
+
 
 Sources = Annotated[str | None, typer.Option("-s", "--sources", "--source", help="Sources, e.g. git,jira")]
 Projects = Annotated[Path | None, typer.Option("-p", "--path", help="Repository or projects directory")]
