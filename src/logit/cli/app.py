@@ -63,6 +63,8 @@ def _invoke(raw: list[str]) -> int:
         prefix = 2
     elif raw and raw[0].startswith("--profile="):
         prefix = 1
+    if raw[prefix : prefix + 1] in (["--verbose"], ["-v"]):
+        prefix += 1
     group = make_parser()
     name, *args = cli_help.route(dates.normalize(raw[prefix:]), group.commands)
     result = group.main(args=[name, *raw[:prefix], *args], prog_name="logit", standalone_mode=False)

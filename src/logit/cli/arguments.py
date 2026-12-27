@@ -23,6 +23,9 @@ class Collection:
     """Common input for reports, the timeline and sync. Typer calls the generated constructor."""
 
     ctx: typer.Context
+    verbose: Annotated[bool, typer.Option("-v", "--verbose", help="Show source timing and cache details on stderr")] = (
+        False
+    )
     sources: Sources = None
     path: Projects = None
     tz: Zone = None

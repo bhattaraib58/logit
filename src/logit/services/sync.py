@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from time import perf_counter
 from collections.abc import Mapping, Sequence
 
 from logit.domain import HealthStatus, SyncResult
@@ -62,6 +63,14 @@ async def run(
                 message = "Unexpected provider failure. Check settings and retry."
             return HealthStatus(False, message) if diagnose else SyncResult(errors=[message])
 
+    async def timed(name: str) -> HealthStatus | SyncResult:
+        """Measure collection including time waiting for the concurrency limit."""
+        started = perf_counter()
+        result = await execute(name)
+        if isinstance(result, SyncResult):
+            result.elapsed = perf_counter() - started
+        return result
+
     names = tuple(dict.fromkeys(sources))
-    results = await asyncio.gather(*(execute(name) for name in names))
+    results = await asyncio.gather(*(timed(name) for name in names))
     return dict(zip(names, results, strict=True))

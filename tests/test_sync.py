@@ -250,3 +250,16 @@ def test_yesterday_refresh_empty_calendar_and_live_only(capsys):
         assert main(["cache", "clear"]) == 0
         assert main([*args, "--refresh"]) == 0
         assert not snapshots.inventory()
+
+
+def test_verbose_keeps_json_clean_and_normal_reports_quiet(capsys):
+    with patch("logit.providers.git.repository.collect", return_value=SyncResult()):
+        assert main(["sync", "-s", "git", "-d", "2"]) == 0
+    capsys.readouterr()
+    args = ["yesterday", "--offline", "-s", "git"]
+    assert main(args) == 0
+    assert not capsys.readouterr().err
+    assert main(["-v", *args, "-f", "json"]) == 0
+    output = capsys.readouterr()
+    assert "1 cached days" in output.err and "last sync" in output.err
+    assert json.loads(output.out)["complete"]["git"]

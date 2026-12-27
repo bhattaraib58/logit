@@ -43,6 +43,9 @@ def footer(report, console):
         complete = all(report["complete"][name] for name in calendars)
         message = "No timed meetings found" if complete else "Calendar results incomplete"
         console.print(Text(message, style="dim" if complete else "yellow"))
+    cached = [info["oldest_sync"] for info in report.get("sync", {}).values() if info["cached_days"]]
+    if cached:
+        line.append("Oldest sync " + min(cached)[:16].replace("T", " ") + " UTC", style="dim")
     console.print(line)
 
 

@@ -252,14 +252,6 @@ def _show_report(args, settings, query, results, today, selected) -> bool:
 
         browse(report, args.rich)
         return True
-    if args.format != "json":
-        for name, info in report["sync"].items():
-            if info["cached_days"]:
-                print(
-                    f"{name}: {info['cached_days']} saved day(s), last sync {info['last_sync']}, "
-                    f"oldest {info['oldest_sync']}",
-                    file=sys.stderr,
-                )
     _prepare(args, report, selected, today)
     return display(args, settings, report, selected)
 
@@ -276,6 +268,16 @@ def run_report(args: Request) -> int:
         print("No saved history for these settings. Run logit sync first.", file=sys.stderr)
         return 1
     results = _collect(sources, query, mode, warnings)
+    if args.verbose:
+        for name, result in results.items():
+            timing = f"{result.elapsed:.3f}s" if result.elapsed is not None else "skipped"
+            info = f"{name} · {timing} · {len(result.items)} activities · {mode}"
+            if result.last_sync:
+                info += (
+                    f" · {result.cached_days} cached days · {result.fetched_days} refreshed"
+                    f" · last sync {result.last_sync} · oldest {result.oldest_sync}"
+                )
+            print(info, file=sys.stderr)
     status = _exit_status(results)
     if isinstance(args, Sync):
         show_sync(results)

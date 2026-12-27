@@ -221,6 +221,8 @@ uv run logit cache clear --source jira
 
 Sync refreshes today and yesterday and fills missing or stale dates. Ordinary reports reuse synced data for five minutes for today and yesterday and 24 hours for older dates. Online reports always refresh today's Git history. Logit fetches adjacent dates together. Use `--full` to pick up older edits immediately. Each Outlook ICS refresh downloads the whole feed.
 
+Use `-v` or `--verbose` on reports and sync for per-source timing, activity counts and cache details on stderr. Errors and fallback warnings always remain visible.
+
 A green check means the source completed successfully, even if it returned zero meetings. To recheck a day immediately, run `logit yesterday --sources google,outlook --refresh`. This bypasses the freshness timer and updates only previously synced sources. Failed refreshes keep the last saved results with a warning. Google reads the primary calendar by default. All-day, cancelled and declined calendar events are excluded when the source provides those fields.
 
 Offline reports read matching snapshots and local entries without contacting providers. Use the same time zone, project path and source settings as the sync. Missing dates are reported as incomplete. A failed refresh preserves previous snapshots and reports the error. Run `uv run logit doctor --offline` to check saved coverage and last sync times.

@@ -14,6 +14,7 @@ class SyncResult:
     fetched_days: int = 0
     oldest_sync: str | None = None
     last_sync: str | None = None
+    elapsed: float | None = None
 
 
 @dataclass(frozen=True)
