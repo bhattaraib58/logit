@@ -5,15 +5,14 @@ from typing import Annotated
 
 import click
 import typer
-
 from rich.console import Console
 from rich.text import Text
 
 from logit.cli import interactive, runtime
-from logit.renderers.terminal import clean
 from logit.cli.arguments import Day, Zone
 from logit.config import timezone
 from logit.domain import ActivityType
+from logit.renderers.terminal import clean
 from logit.storage import repositories
 
 KINDS = {"add": ActivityType.NOTE, "block": ActivityType.BLOCKER, "plan": ActivityType.PLAN}

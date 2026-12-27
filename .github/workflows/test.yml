@@ -14,6 +14,7 @@ jobs:
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --no-sync pytest -q
       - run: uv run --no-sync logit --help
+      - run: uv run --no-sync logit --version
       - run: uv run --no-sync --with "textual>=1" pytest -q tests/test_timeline.py
 
   storage:
@@ -50,4 +51,6 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.13
       - run: make lint
-      - run: uvx pyright@1.1.405 --pythonpath .venv/bin/python
+      - run: make format-check
+      - run: make typecheck
+      - run: make coverage

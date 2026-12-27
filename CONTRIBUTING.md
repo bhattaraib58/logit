@@ -60,6 +60,12 @@ If you have any suggestions or new feature requests, create an [issue](https://g
 - Implement each integration in `src/logit/providers/<name>/provider.py`. Keep provider-specific clients and authentication helpers alongside it. Register the class in `src/logit/providers/registry.py`.
 - Run `uv run --locked pytest -q` from the repository root to check these conventions and the CLI.
 
+### Developer commands
+
+Run `make setup` once and `make check` before pushing. The latter runs lint, import and format checks, Pyright and pytest. Run `make typecheck`, `make test`, `make coverage` (including branches) or `make build` individually. CI runs these checks and tests installed packages. Dependency updates are grouped weekly.
+
+For optional staged-file checks run `make hooks`. The local pre-commit hooks use uvx and leave staged files unchanged. Run `uvx pre-commit uninstall` to remove the hook. On Windows without Make, use the recipes in the Makefile with `.venv/Scripts/python.exe` as the Pyright interpreter.
+
 ### Code Format
 
 Ruff handles Python linting, import sorting and formatting. The project uses four spaces, double quotes, LF endings and a 120-character line width. See `ruff.toml` for rules and exclusions. Ruff also respects `.gitignore`.

@@ -2,8 +2,8 @@
 
 import asyncio
 import sqlite3
-from time import perf_counter
 from collections.abc import Mapping, Sequence
+from time import perf_counter
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError

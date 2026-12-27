@@ -102,7 +102,9 @@ def oauth_config(source):
         try:
             tenant = str(UUID(tenant))
         except ValueError:
-            raise SourceError("Use common, organizations, consumers or a tenant UUID for LOGIT_OUTLOOK_TENANT_ID") from None
+            raise SourceError(
+                "Use common, organizations, consumers or a tenant UUID for LOGIT_OUTLOOK_TENANT_ID"
+            ) from None
     base = MICROSOFT.replace("/common/", f"/{tenant}/")
     return base + "authorize", base + "token", scope, {"client_id": client_id}
 

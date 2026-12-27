@@ -94,3 +94,10 @@ def test_literal_help_is_saved_as_note_text(capsys):
     capsys.readouterr()
     assert main(["-s", "local", "-f", "json", "--no-compact"]) == 0
     assert "--help" in capsys.readouterr().out
+
+
+def test_version(capsys):
+    from importlib.metadata import version
+
+    assert main(["--version"]) == 0
+    assert capsys.readouterr().out.strip() == "logit " + version("logit-standup")

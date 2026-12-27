@@ -4,6 +4,7 @@ import re
 import sqlite3
 import sys
 from collections.abc import Sequence
+from importlib.metadata import version
 from zoneinfo import ZoneInfoNotFoundError
 
 import click
@@ -56,6 +57,9 @@ def _select_profile(ctx: click.Context, param: click.Parameter, value: str | Non
 
 def _invoke(raw: list[str]) -> int:
     """Move a leading profile past the shortcut so Click parses both spellings alike."""
+    if raw == ["--version"]:
+        print("logit " + version("logit-standup"))
+        return 0
     prefix = 0
     if raw[:1] == ["--profile"]:
         if len(raw) == 1 or raw[1].startswith("-"):
