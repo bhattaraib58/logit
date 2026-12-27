@@ -136,3 +136,6 @@ outlook-credentials.json
 
 # Local credential storage
 secrets.toml
+
+# Local lint and formatting cache
+.ruff_cache/

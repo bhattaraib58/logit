@@ -62,9 +62,17 @@ If you have any suggestions or new feature requests, create an [issue](https://g
 
 ### Code Format
 
-**Be Consistent.** If you're writing/editing code, take a few minutes to look at the code around you and determine it's style. If the code use spaces around if clauses, you should too. If the comments have little boxes of stars around them, make your comments have little boxes of stars around them too.
+Ruff handles Python linting, import sorting and formatting. The project uses four spaces, double quotes, LF endings and a 120-character line width. See `ruff.toml` for rules and exclusions. Ruff also respects `.gitignore`.
 
-If the code you add to a file looks drastically different from the existing code around it, it throws readers out of their rhythm when they to read it.
+Run these commands from the repository root with uv installed. The Make targets and the direct commands are equivalent.
+
+| Task | Make | Direct command |
+| --- | --- | --- |
+| Lint | `make lint` | `uvx ruff@0.12.11 check src tests` |
+| Sort imports and format | `make format` | `uvx ruff@0.12.11 check --select I --fix src tests` then `uvx ruff@0.12.11 format src tests` |
+| Check without writing | `make format-check` | `uvx ruff@0.12.11 check --select I src tests` then `uvx ruff@0.12.11 format --check src tests` |
+
+In VS Code, install the recommended extensions for formatting on save. Explicit saves also apply safe fixes and organize imports. Other editors can use `.editorconfig` for indentation and whitespace.
 
 ### Documentation
 
