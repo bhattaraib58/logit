@@ -14,14 +14,14 @@ from logit.network import SourceError
 @patch("logit.providers.outlook.ics.subscription", return_value="")
 @patch("logit.providers.account.vault", return_value=None)
 class Discovery(unittest.TestCase):
-    def report(self, *args):
+    def report(self, *args, status=0):
         output = StringIO()
         with (
             redirect_stdout(output),
             patch("logit.providers.git.repository.collect", return_value=Result()),
             patch("logit.providers.account.AccountProvider.fetch", return_value=Result()),
         ):
-            self.assertEqual(main(["standup", "-d", "10", "--tz", "UTC", "--format", "json", *args]), 0)
+            self.assertEqual(main(["standup", "-d", "10", "--tz", "UTC", "--format", "json", *args]), status)
         report = json.loads(output.getvalue())
         self.assertEqual(len(report["days"]), 10)
         return list(report["complete"])
@@ -48,5 +48,5 @@ class Discovery(unittest.TestCase):
         vault.side_effect = SourceError("Keyring unavailable")
         subscription.return_value = "configured"
         with patch("sys.stderr", new_callable=StringIO) as errors:
-            self.assertEqual(self.report(), ["git", "outlook"])
+            self.assertEqual(self.report(status=3), ["git", "outlook", "google", "jira"])
             self.assertIn("Keyring unavailable", errors.getvalue())

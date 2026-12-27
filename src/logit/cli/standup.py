@@ -191,20 +191,22 @@ def _sources(args, settings, query: Query, mode: str):
         return requested, {}
     if mode != "offline":
         return asyncio.run(sync.discover(query))
-    saved = history.available(query)
+    saved, warnings = history.available(query)
+    local, local_errors = asyncio.run(sync.discover(query, ["local"]))
     sources = [name for name in registry.REGISTRY if name in saved]
-    if asyncio.run(registry.REGISTRY["local"](query).is_configured()):
-        sources.append("local")
-    return sources, {}
+    return sources + local, {**warnings, **local_errors}
 
 
-def _collect(sources, query: Query, mode: str):
+def _collect(sources, query: Query, mode: str, warnings: dict[str, str]):
     """Keep progress and errors on stderr so stdout remains suitable for piping."""
     progress = nullcontext()
     if sys.stderr.isatty() and len(sources) > 1:
         progress = Console(stderr=True).status("Fetching " + ", ".join(sources))
     with progress:
         results = asyncio.run(sync.run(sources, query, mode=mode))
+    # Discovery failures count just like failed fetches in exports, summaries and exit codes.
+    for name, warning in warnings.items():
+        results[name] = SyncResult(errors=[f"Source check failed: {warning}"])
     for source, result in results.items():
         for error in result.errors:
             print(f"{source}: {error}", file=sys.stderr)
@@ -270,19 +272,14 @@ def run_report(args: Request) -> int:
     mode = _mode(args, settings)
     query, today, selected = _query(args, settings, cutoff)
     sources, warnings = _sources(args, settings, query, mode)
-    for name, warning in warnings.items():
-        print(f"Skipped account check: {name}: {warning}", file=sys.stderr)
-    if not sources:
+    if not sources and not warnings:
         print("No saved history for these settings. Run logit sync first.", file=sys.stderr)
         return 1
-    if mode != "offline" and "git" in sources and not query.path.is_dir():
-        raise click.UsageError(f"Not a directory: {query.path}")
-
-    results = _collect(sources, query, mode)
+    results = _collect(sources, query, mode, warnings)
     status = _exit_status(results)
     if isinstance(args, Sync):
         show_sync(results)
-        return status or (3 if warnings else 0)
+        return status
     if not _show_report(args, settings, query, results, today, selected):
         return 1
     return status

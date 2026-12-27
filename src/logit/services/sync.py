@@ -25,6 +25,8 @@ async def discover(query: Query, requested: Sequence[str] | None = None) -> tupl
             warnings[name] = "Cannot read local database"
         except (OSError, UnicodeError):
             warnings[name] = "Cannot read local settings"
+        except Exception:
+            warnings[name] = "Unexpected account check failure. Check settings and retry."
     return ready, warnings
 
 
@@ -38,12 +40,14 @@ async def run(
 ) -> dict[str, HealthStatus | SyncResult]:
     """Fetch or diagnose sources concurrently and return results in request order."""
     limit = asyncio.Semaphore(4)
-    saved = history.available(query, sources) if mode in ("auto", "refresh") else {}
+    saved, errors = history.available(query, sources) if mode in ("auto", "refresh") else ({}, {})
 
     async def execute(name: str) -> HealthStatus | SyncResult:
         """Isolate one provider failure so the other providers can finish."""
         async with limit:
             try:
+                if name in errors:
+                    return SyncResult(errors=[errors[name]])
                 provider = REGISTRY[name](query)
                 if diagnose:
                     return await provider.health_check()

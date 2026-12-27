@@ -1,7 +1,7 @@
 import asyncio
 from shutil import which
 
-from logit.domain import HealthStatus
+from logit.domain import HealthStatus, SyncResult
 from logit.providers.base import BlockingProvider
 from logit.providers.git import repository
 
@@ -17,6 +17,8 @@ class GitProvider(BlockingProvider):
 
     def read(self, window):
         """Read the requested history using the selected directory and author identities."""
+        if not self.query.path.is_dir():
+            return SyncResult(errors=[f"Not a directory: {self.query.path}"])
         return repository.collect(window, self.query.path, self.query.aliases)
 
     async def health_check(self):
