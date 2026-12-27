@@ -1,13 +1,14 @@
 """Short entry points and a searchable command index. Help never loads user settings."""
+
 import difflib
 import sys
 from io import StringIO
 
 import click
-from typer.core import TyperGroup
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+from typer.core import TyperGroup
 
 from logit.domain import dates
 
@@ -40,14 +41,19 @@ SETTINGS = {
 }
 GROUPS = {"report": REPORTS, "notes": NOTES}
 DAILY = {
-    "": REPORTS["today"], "yesterday": REPORTS["yesterday"], "standup": REPORTS["standup"],
-    "week": REPORTS["week"], "last": REPORTS["last"], "add": NOTES["add"],
+    "": REPORTS["today"],
+    "yesterday": REPORTS["yesterday"],
+    "standup": REPORTS["standup"],
+    "week": REPORTS["week"],
+    "last": REPORTS["last"],
+    "add": NOTES["add"],
 }
 MORE = {
     "report": ("", "Dates, monthly summaries and tickets"),
     "notes": ("", "Notes, plans, blockers and links"),
     "ui": ("", "Browse the interactive timeline"),
-    "setup": SETTINGS["setup"], "doctor": SETTINGS["doctor"],
+    "setup": SETTINGS["setup"],
+    "doctor": SETTINGS["doctor"],
     "help": ("all", "All commands, sync and accounts"),
 }
 
@@ -83,8 +89,12 @@ def guide(topic=""):
     if topic in GROUPS:
         sections = [(topic.title(), GROUPS[topic])]
     elif topic == "all":
-        sections = [("Reports", REPORTS), ("Notes", NOTES), ("Timeline", {"ui": MORE["ui"]}),
-                    ("Setup and storage", SETTINGS)]
+        sections = [
+            ("Reports", REPORTS),
+            ("Notes", NOTES),
+            ("Timeline", {"ui": MORE["ui"]}),
+            ("Setup and storage", SETTINGS),
+        ]
     else:
         sections = [("Everyday", DAILY), ("Explore", MORE)]
     console.print(Text("LOGIT   Activity and standups", style="bold cyan"))
@@ -108,17 +118,30 @@ def guide(topic=""):
 
 
 SYNTAX = {
-    "auth": "ACTION SOURCE", "config": "[ACTION]", "cache": "ACTION",
-    "last": "N|WEEKDAY", "work": "KEY", "report": "--from DATE --to DATE",
-    "edit": "local:ID MESSAGE", "remove": "local:ID", "link": "SOURCE:ID KEY",
-    "unlink": "SOURCE:ID", "add": "MESSAGE", "plan": "MESSAGE", "block": "MESSAGE",
+    "auth": "ACTION SOURCE",
+    "config": "[ACTION]",
+    "cache": "ACTION",
+    "last": "N|WEEKDAY",
+    "work": "KEY",
+    "report": "--from DATE --to DATE",
+    "edit": "local:ID MESSAGE",
+    "remove": "local:ID",
+    "link": "SOURCE:ID KEY",
+    "unlink": "SOURCE:ID",
+    "add": "MESSAGE",
+    "plan": "MESSAGE",
+    "block": "MESSAGE",
 }
 EXAMPLES = {
     "standup": "standup --copy   ·   logit standup -d 10 --summary",
-    "today": "--sources git,jira", "report": "report --from 2026-12-01 --to 2026-12-25",
-    "sync": "sync -s jira -d 7", "ui": "ui -d 14 --offline",
-    "config": "config --edit", "cache": "cache clear --source jira",
-    "auth": "auth login jira", "doctor": "doctor --offline",
+    "today": "--sources git,jira",
+    "report": "report --from 2026-12-01 --to 2026-12-25",
+    "sync": "sync -s jira -d 7",
+    "ui": "ui -d 14 --offline",
+    "config": "config --edit",
+    "cache": "cache clear --source jira",
+    "auth": "auth login jira",
+    "doctor": "doctor --offline",
 }
 
 
@@ -194,7 +217,7 @@ def route(argv: list[str], commands: dict[str, click.Command]) -> list[str]:
         argv = [*argv, "--help"]
     if argv and argv[0] not in commands and not argv[0].startswith("-"):
         unknown(argv[0], [*commands, "notes", "help"])
-    options = argv[:argv.index("--")] if "--" in argv else argv
+    options = argv[: argv.index("--")] if "--" in argv else argv
     if "-h" in options or "--help" in options:
         print(command_help(argv[0], commands[argv[0]]), end="")
         raise SystemExit(0)

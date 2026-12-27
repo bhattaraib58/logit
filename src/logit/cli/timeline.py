@@ -1,11 +1,11 @@
 """Navigate a fixed report without fetching again or modifying saved activity."""
+
 from collections import defaultdict
 from dataclasses import dataclass
+from importlib.util import find_spec
 from typing import Annotated
 
 import typer
-from importlib.util import find_spec
-
 from rich.console import Console
 from rich.text import Text
 
@@ -26,6 +26,7 @@ class Browse(Collection):
 
 class Timeline:
     """Maintain the current date, source filter, expanded groups and selection."""
+
     def __init__(self, report):
         """Start at the latest date with all sources visible."""
         self.report = report
@@ -83,7 +84,9 @@ class Timeline:
         rows = self.rows()
         source = self.filters[self.filter_index] or "All sources"
         output = Text(no_wrap=True, overflow="ellipsis")
-        output.append(f" LOGIT   {self.dates[self.index]}   {source}   {self.index+1}/{len(self.dates)}\n", "bold cyan")
+        output.append(
+            f" LOGIT   {self.dates[self.index]}   {source}   {self.index + 1}/{len(self.dates)}\n", "bold cyan"
+        )
         output.append(" ←/→ Date   ↑/↓ Move   Enter Expand   s Source   q Quit\n", "dim")
         failed = [name for name, ok in self.report["complete"].items() if not ok]
         if failed:
@@ -96,7 +99,7 @@ class Timeline:
             return output
         size = max(1, height - output.plain.count("\n") - 5)
         start = max(0, min(self.cursor - size // 2, len(rows) - size))
-        for index, (_, label, style) in enumerate(rows[start:start + size], start):
+        for index, (_, label, style) in enumerate(rows[start : start + size], start):
             output.append(" " + label + "\n", "reverse bold" if index == self.cursor else style)
         selected = Text(rows[self.cursor][1].strip())
         output.append("\n")
@@ -110,6 +113,7 @@ def browse(report, rich=False):
     model = Timeline(report)
     if not rich and find_spec("textual") is not None:
         from logit.cli.dashboard import Dashboard
+
         Dashboard(model).run()
         return
     console = Console()

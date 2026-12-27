@@ -1,4 +1,5 @@
 """Shared pagination and authorship rules for code-host activity."""
+
 import re
 from datetime import UTC, datetime
 
@@ -53,8 +54,18 @@ def activity(window, source, project, change, number, branch, link, *, review=No
 
     def event(identity, when, subject):
         """Build a review, opening or merge with the parent change's branch and title."""
-        return Activity(source, identity, when, subject, project, kind=kind, change_id=str(number),
-                        branch=branch or "", link=link, references=(change["title"],))
+        return Activity(
+            source,
+            identity,
+            when,
+            subject,
+            project,
+            kind=kind,
+            change_id=str(number),
+            branch=branch or "",
+            link=link,
+            references=(change["title"],),
+        )
 
     if (review or authored) and window.start <= at < window.end:
         yield event(native, at, title if review else f"Opened · {title}")
@@ -70,8 +81,11 @@ def issues(window, source, project, base, get, me):
     github = source == "github"
     path = base + "/issues"
     since = window.start.isoformat()
-    params = {"since": since} if github else {"scope": "all", "updated_after": since,
-                                              "created_before": window.end.isoformat()}
+    params = (
+        {"since": since}
+        if github
+        else {"scope": "all", "updated_after": since, "created_before": window.end.isoformat()}
+    )
     for issue in pages(get, path, state="all", **params):
         if "pull_request" in issue:
             continue
@@ -92,5 +106,6 @@ def issues(window, source, project, base, get, me):
                 continue
             closed = timestamp(event["created_at"])
             if window.start <= closed < window.end:
-                yield Activity(source, f"{key}/closed/{event['id']}", closed,
-                               f"Closed · {issue['title']}", project, **common)
+                yield Activity(
+                    source, f"{key}/closed/{event['id']}", closed, f"Closed · {issue['title']}", project, **common
+                )

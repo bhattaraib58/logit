@@ -1,4 +1,5 @@
 """Build the shared daily report consumed by every renderer."""
+
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime, time, timedelta
 from typing import Any

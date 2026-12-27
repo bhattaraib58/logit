@@ -21,7 +21,7 @@ class Setup(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def test_preserve_provider_tables(self):
-        original = '# custom settings\n[google]\nhide_titles = true\n'
+        original = "# custom settings\n[google]\nhide_titles = true\n"
         self.path.write_text(original)
         settings = replace(config.load(), sources=("git",), workdays=("sun",), compact=True)
         config.save(settings)
@@ -33,9 +33,11 @@ class Setup(unittest.TestCase):
 
     def test_wizard(self):
         answers = [str(self.path.parent), "UTC", "mon,tue,sun", "git"]
-        with patch("logit.cli.setup.Prompt.ask", side_effect=answers), \
-                patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, False]), \
-                redirect_stdout(StringIO()):
+        with (
+            patch("logit.cli.setup.Prompt.ask", side_effect=answers),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, False]),
+            redirect_stdout(StringIO()),
+        ):
             self.assertEqual(main(["setup"]), 0)
         self.assertEqual(config.load().sources, ("git",))
         self.assertEqual(config.load().workdays, ("mon", "tue", "sun"))
@@ -48,8 +50,11 @@ class Setup(unittest.TestCase):
         self.assertIn("git", out.getvalue())
 
     def test_doctor_offline(self):
-        with patch("logit.providers.account.vault", return_value="sensitive"), \
-                patch("logit.providers.account.AccountProvider.fetch", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
+        with (
+            patch("logit.providers.account.vault", return_value="sensitive"),
+            patch("logit.providers.account.AccountProvider.fetch", side_effect=AssertionError),
+            redirect_stdout(StringIO()) as out,
+        ):
             self.assertEqual(main(["doctor", "--offline", "--sources", "google"]), 0)
         self.assertIn("unverified", out.getvalue())
         self.assertNotIn("sensitive", out.getvalue())
@@ -61,9 +66,12 @@ class Setup(unittest.TestCase):
 
     def test_wizard_adds_repository_once(self):
         answers = [str(self.path.parent), "UTC", "mon,tue", "github", "org/repo, org/repo"]
-        with patch("logit.cli.setup.Prompt.ask", side_effect=answers), \
-                patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True, True]), \
-                patch("logit.cli.setup.manage") as auth, redirect_stdout(StringIO()):
+        with (
+            patch("logit.cli.setup.Prompt.ask", side_effect=answers),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True, True]),
+            patch("logit.cli.setup.manage") as auth,
+            redirect_stdout(StringIO()),
+        ):
             assert main(["setup"]) == 0
         auth.assert_called_once_with("login", "github")
         settings = config.load()
@@ -88,14 +96,17 @@ def test_profile_separation(tmp_path, capsys):
 
 def test_checklist_and_profile_config(monkeypatch, tmp_path):
     from logit.cli import interactive
+
     monkeypatch.setattr(interactive, "enabled", lambda: True)
     keys = iter(["down", " ", "\r", "down", "\r"])
     monkeypatch.setattr(interactive, "key", lambda: next(keys))
     assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
     assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
-    with patch.object(interactive, "checklist", side_effect=[("mon",), ("git",), ("auto",)]), \
-            patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]), \
-            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]):
+    with (
+        patch.object(interactive, "checklist", side_effect=[("mon",), ("git",), ("auto",)]),
+        patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
+        patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]),
+    ):
         assert main(["--profile", "work", "config", "--edit"]) == 0
     assert (tmp_path / "profiles/work.toml").is_file()
     assert not config.location().exists()

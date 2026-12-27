@@ -1,4 +1,5 @@
 """Account commands for the active profile."""
+
 from typing import Annotated
 
 import click

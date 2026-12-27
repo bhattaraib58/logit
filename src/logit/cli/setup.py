@@ -7,14 +7,14 @@ from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
 from logit import paths
-from logit.cli import interactive, runtime
 from logit.auth import credentials
 from logit.auth.credentials import manage, vault
+from logit.cli import interactive, runtime
 from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
 from logit.network import SourceError
 from logit.providers import registry
-from logit.providers.outlook import ics
 from logit.providers.changes import repositories
+from logit.providers.outlook import ics
 from logit.storage import snapshots
 
 
@@ -55,8 +55,15 @@ def _preferences(settings):
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
     automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
-    sources = () if automatic else choose("Sources (git,google,outlook,jira,github,gitlab,local)", tuple(registry.REGISTRY),
-                                          ",".join(settings.sources) or "git")
+    sources = (
+        ()
+        if automatic
+        else choose(
+            "Sources (git,google,outlook,jira,github,gitlab,local)",
+            tuple(registry.REGISTRY),
+            ",".join(settings.sources) or "git",
+        )
+    )
     compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
     return replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
 
@@ -65,9 +72,13 @@ def _choose_backend() -> str | None:
     """Request explicit consent before switching to a plaintext credential file."""
     backend = credentials.backend()
     if interactive.enabled() and not os.getenv("LOGIT_AUTH_BACKEND"):
-        labels = {"auto": "Automatic (environment or system keyring)", "keyring": "System keyring",
-                  "file": "Local file (plaintext)", "env": "Environment variables only"}
-        backend, = interactive.checklist("Credential storage", labels, (backend,), single=True)
+        labels = {
+            "auto": "Automatic (environment or system keyring)",
+            "keyring": "System keyring",
+            "file": "Local file (plaintext)",
+            "env": "Environment variables only",
+        }
+        (backend,) = interactive.checklist("Credential storage", labels, (backend,), single=True)
         if backend == "file" and credentials.backend() != "file":
             if not Confirm.ask("Store tokens unencrypted in secrets.toml?", default=False):
                 return None
@@ -77,8 +88,13 @@ def _choose_backend() -> str | None:
 
 def _accounts(sources):
     """Ask only about providers enabled by the selected source list."""
-    labels = {"google": "Google Calendar", "outlook": "Outlook Calendar", "jira": "Jira",
-              "github": "GitHub", "gitlab": "GitLab"}
+    labels = {
+        "google": "Google Calendar",
+        "outlook": "Outlook Calendar",
+        "jira": "Jira",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+    }
     choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
     if interactive.enabled():
         if not choices:

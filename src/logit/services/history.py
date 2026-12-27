@@ -1,4 +1,5 @@
 """Incremental date-window sync, independent of provider-specific pagination."""
+
 from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from itertools import chain

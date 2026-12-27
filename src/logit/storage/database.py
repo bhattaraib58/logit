@@ -1,4 +1,5 @@
 """Open a private local store lazily. Only writes initialize the store."""
+
 import sqlite3
 from contextlib import closing, contextmanager
 

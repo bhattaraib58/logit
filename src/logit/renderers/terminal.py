@@ -1,4 +1,5 @@
 """Human-facing output and explicit local export actions."""
+
 import os
 import shlex
 import shutil
@@ -35,8 +36,7 @@ def footer(report, console):
     line = Text()
     labels = {"github": "GitHub", "gitlab": "GitLab"}
     for name, ok in report["complete"].items():
-        line.append(("✓ " if ok else "! ") + labels.get(name, name.title()) + "   ",
-                    style="green" if ok else "red")
+        line.append(("✓ " if ok else "! ") + labels.get(name, name.title()) + "   ", style="green" if ok else "red")
     console.rule(style="dim")
     calendars = [name for name in ("google", "outlook") if name in report["complete"]]
     if calendars and not any(row["end"] for rows in report["days"].values() for row in rows):
@@ -48,8 +48,12 @@ def footer(report, console):
 
 def work(console, entries, details):
     """Display a linked ticket with its status chain or the underlying timed events."""
-    symbol, color = {"done": ("✓", "green"), "blocked": ("○", "red"),
-                     "active": ("◐", "yellow"), "unknown": ("·", "cyan")}[state(entries)]
+    symbol, color = {
+        "done": ("✓", "green"),
+        "blocked": ("○", "red"),
+        "active": ("◐", "yellow"),
+        "unknown": ("·", "cyan"),
+    }[state(entries)]
     first = entries[0]
     title = Text(f"  {symbol} ", style=color)
     link = first["work_link"]
@@ -68,8 +72,12 @@ def work(console, entries, details):
     for row in entries:
         if details or row["kind"] not in ("commit", "ticket_transition"):
             prefix = row["project"] + " · " if row["kind"] == "commit" else ""
-            hanging(console, "    " + row["at"][11:16] + "  ", prefix + description(row),
-                    "bold red" if row["kind"] == "blocker" else "")
+            hanging(
+                console,
+                "    " + row["at"][11:16] + "  ",
+                prefix + description(row),
+                "bold red" if row["kind"] == "blocker" else "",
+            )
 
 
 def _counts(console: Console, rows) -> None:

@@ -11,8 +11,10 @@ def add(kind, title, at, target=None):
         raise ValueError("Enter a nonempty description")
     identity = uuid4().hex
     with connect() as db:
-        db.execute("INSERT INTO entries VALUES (?,?,?,?)",
-                   (identity, at.astimezone(UTC).isoformat(), kind.value, title.strip()))
+        db.execute(
+            "INSERT INTO entries VALUES (?,?,?,?)",
+            (identity, at.astimezone(UTC).isoformat(), kind.value, title.strip()),
+        )
         if target:
             db.execute("INSERT INTO associations VALUES (?,?)", ("local:" + identity, target))
     return "local:" + identity
@@ -44,10 +46,14 @@ def activities(window):
     if not location().exists():
         return []
     with connect() as db:
-        rows = db.execute("SELECT id, at, kind, title FROM entries WHERE at >= ? AND at < ? ORDER BY at, id",
-                          (window.start.isoformat(), window.end.isoformat()))
-        return [Activity("local", key, datetime.fromisoformat(at), title, kind=ActivityType(kind))
-                for key, at, kind, title in rows]
+        rows = db.execute(
+            "SELECT id, at, kind, title FROM entries WHERE at >= ? AND at < ? ORDER BY at, id",
+            (window.start.isoformat(), window.end.isoformat()),
+        )
+        return [
+            Activity("local", key, datetime.fromisoformat(at), title, kind=ActivityType(kind))
+            for key, at, kind, title in rows
+        ]
 
 
 def revise(identity, message):

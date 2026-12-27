@@ -6,6 +6,7 @@ from logit.providers.changes import activity, issues, pages, repositories, times
 
 class GitHubProvider(AccountProvider):
     """Collect personal pull requests, reviews and issue events from GitHub."""
+
     name = "github"
 
     def configured(self):

@@ -11,6 +11,7 @@ from logit.providers.jira.client import connect, project_filter
 
 class JiraProvider(AccountProvider):
     """Report transitions made by the configured Jira Cloud user."""
+
     name = "jira"
 
     def activities(self, window, options):
@@ -42,10 +43,7 @@ def _issues(get, window, projects, account_id):
     # Jira interprets JQL in the account zone. Widen the search, then filter exact instants.
     since = window.start.date() - timedelta(days=1)
     until = window.end.date() + timedelta(days=2)
-    query = (
-        f"{project_filter(projects)} AND status CHANGED "
-        f"BY {json.dumps(account_id)} DURING ('{since}', '{until}')"
-    )
+    query = f"{project_filter(projects)} AND status CHANGED BY {json.dumps(account_id)} DURING ('{since}', '{until}')"
     params = {"jql": query, "fields": "summary", "maxResults": 100}
     while True:
         page = get("search/jql", **params)
@@ -86,7 +84,12 @@ def collect(window, config):
                 if (item.get("fieldId") or item.get("field")) != "status":
                     continue
                 yield Activity(
-                    "jira", f"{key}/{change['id']}", at, f"{item['fromString']} → {item['toString']}",
-                    issue["fields"]["summary"], key, link=f"https://{config['site']}/browse/{key}",
+                    "jira",
+                    f"{key}/{change['id']}",
+                    at,
+                    f"{item['fromString']} → {item['toString']}",
+                    issue["fields"]["summary"],
+                    key,
+                    link=f"https://{config['site']}/browse/{key}",
                     kind=ActivityType.TICKET_TRANSITION,
                 )

@@ -1,4 +1,5 @@
 """Successful daily snapshots, including empty dates, scoped to one source configuration."""
+
 import hashlib
 import json
 import os
@@ -18,11 +19,13 @@ def scope(name, query):
         parts.extend([str(query.path), sorted(query.aliases)])
     else:
         from logit.auth.credentials import backend
+
         if backend() in ("file", "env"):
             parts.append(backend())
         parts.append(os.getenv(f"LOGIT_{name.upper()}_TOKEN"))
         if name == "outlook":
             from logit.providers.outlook.ics import subscription
+
             parts.append(subscription(include_saved=False))
     # Never persist credentials, URL or raw configuration. Login/logout clears saved-account data.
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
@@ -63,8 +66,10 @@ def load(name, key, window):
             "SELECT day, synced, payload FROM snapshots WHERE source=? AND scope=? AND day BETWEEN ? AND ?",
             (name, key, str(window.first), str(window.last)),
         )
-        return {date.fromisoformat(day): (stamp, [decode(row) for row in json.loads(payload)])
-                for day, stamp, payload in rows}
+        return {
+            date.fromisoformat(day): (stamp, [decode(row) for row in json.loads(payload)])
+            for day, stamp, payload in rows
+        }
 
 
 def store(name, key, window, items, stamp):
@@ -74,8 +79,7 @@ def store(name, key, window, items, stamp):
         if item.at >= window.end or (item.end <= window.start if item.end else item.at < window.start):
             continue
         day = max(window.first, item.at.astimezone(window.zone).date())
-        last = ((item.end - timedelta(microseconds=1)).astimezone(window.zone).date()
-                if item.end else day)
+        last = (item.end - timedelta(microseconds=1)).astimezone(window.zone).date() if item.end else day
         row = encode(item)
         while day <= min(last, window.last):
             buckets[day].append(row)
@@ -94,8 +98,12 @@ def inventory():
     if not location().is_file():
         return {}
     with connect() as db:
-        return {(source, key): (count, stamp) for source, key, count, stamp in db.execute(
-            "SELECT source,scope,count(*),max(synced) FROM snapshots GROUP BY source,scope")}
+        return {
+            (source, key): (count, stamp)
+            for source, key, count, stamp in db.execute(
+                "SELECT source,scope,count(*),max(synced) FROM snapshots GROUP BY source,scope"
+            )
+        }
 
 
 def clear(source=None):

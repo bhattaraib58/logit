@@ -9,8 +9,10 @@ def validate(site, projects):
     """Check the Jira Cloud hostname and project key syntax before building requests."""
     if not re.fullmatch(r"[a-zA-Z0-9-]+\.atlassian\.net", site):
         raise SourceError("Enter a Jira Cloud site such as team.atlassian.net")
-    if not isinstance(projects, list) or not projects or not all(
-        re.fullmatch("[A-Z][A-Z0-9_]*", key) for key in projects
+    if (
+        not isinstance(projects, list)
+        or not projects
+        or not all(re.fullmatch("[A-Z][A-Z0-9_]*", key) for key in projects)
     ):
         raise SourceError("Enter Jira project keys separated by commas, e.g. PAY,OPS")
 

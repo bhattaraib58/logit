@@ -8,9 +8,7 @@ from zoneinfo import ZoneInfo
 from logit.domain import Window
 from logit.network import SourceError
 from logit.providers.base import Query
-from logit.providers.outlook import OutlookProvider
-from logit.providers.outlook import ics
-
+from logit.providers.outlook import OutlookProvider, ics
 
 FEED = r"""BEGIN:VCALENDAR
 VERSION:2.0

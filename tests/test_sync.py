@@ -20,8 +20,15 @@ def test_incremental_missing_stale_and_failure(tmp_path):
     provider = Mock()
     provider.name = "google"
     now = datetime(2026, 3, 10, 18, tzinfo=UTC)
-    event = Activity("google", "one", window.start, "Secret", end=window.start + timedelta(hours=1),
-                     private=True, kind=ActivityType.MEETING)
+    event = Activity(
+        "google",
+        "one",
+        window.start,
+        "Secret",
+        end=window.start + timedelta(hours=1),
+        private=True,
+        kind=ActivityType.MEETING,
+    )
     provider.fetch = AsyncMock(return_value=SyncResult([event]))
 
     def run(mode, seconds=0):
@@ -67,8 +74,10 @@ def test_cli_offline_and_clear(capsys, tmp_path):
     with patch("logit.providers.git.repository.collect", return_value=SyncResult()):
         assert main(["sync", "--source", "git", "-d", "3"]) == 0
     capsys.readouterr()
-    with patch("logit.providers.account.vault", side_effect=AssertionError), \
-            patch("logit.providers.git.repository.collect", side_effect=AssertionError):
+    with (
+        patch("logit.providers.account.vault", side_effect=AssertionError),
+        patch("logit.providers.git.repository.collect", side_effect=AssertionError),
+    ):
         assert main(["last", "3", "--offline", "--format", "json"]) == 0
         report = json.loads(capsys.readouterr().out)
         assert report["sync"]["git"]["cached_days"] == 3
@@ -110,18 +119,41 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
     start = datetime(2026, 12, 25, 14, tzinfo=UTC)
     sources = ",".join(REGISTRY)
     events = {
-        "git": Activity("git", "abc", start, "Protect retries", "backend", branch="topic",
-                        kind=ActivityType.COMMIT),
-        "jira": Activity("jira", "PAY-5/7", start, "Review → Done", "Retry", ticket="PAY-5",
-                         kind=ActivityType.TICKET_TRANSITION),
-        "github": Activity("github", "org/backend#4", start, "PAY-5 Fix", "org/backend",
-                           branch="topic", kind=ActivityType.PULL_REQUEST, change_id="4"),
-        "gitlab": Activity("gitlab", "org/backend!1/review/6", start, "PAY-5 Reviewed", "org/backend",
-                           kind=ActivityType.CODE_REVIEW, change_id="1"),
+        "git": Activity("git", "abc", start, "Protect retries", "backend", branch="topic", kind=ActivityType.COMMIT),
+        "jira": Activity(
+            "jira", "PAY-5/7", start, "Review → Done", "Retry", ticket="PAY-5", kind=ActivityType.TICKET_TRANSITION
+        ),
+        "github": Activity(
+            "github",
+            "org/backend#4",
+            start,
+            "PAY-5 Fix",
+            "org/backend",
+            branch="topic",
+            kind=ActivityType.PULL_REQUEST,
+            change_id="4",
+        ),
+        "gitlab": Activity(
+            "gitlab",
+            "org/backend!1/review/6",
+            start,
+            "PAY-5 Reviewed",
+            "org/backend",
+            kind=ActivityType.CODE_REVIEW,
+            change_id="1",
+        ),
     }
     for calendar in ("google", "outlook"):
-        events[calendar] = Activity(calendar, "event", start, "Sync", "Scheduled meetings",
-                                    end=start + timedelta(hours=1), uid="mirror", kind=ActivityType.MEETING)
+        events[calendar] = Activity(
+            calendar,
+            "event",
+            start,
+            "Sync",
+            "Scheduled meetings",
+            end=start + timedelta(hours=1),
+            uid="mirror",
+            kind=ActivityType.MEETING,
+        )
     for name, event in events.items():
         provider = Mock()
         provider.name = name
@@ -147,8 +179,19 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
 
 def test_retention_clips_sync_preserves_old_live_results_and_notes(capsys):
     def collect(window, *args):
-        return SyncResult([Activity("git", str(day), datetime.combine(day, datetime.min.time(), window.zone),
-                                    "Change", "repo", kind=ActivityType.COMMIT) for day in snapshots.dates(window)])
+        return SyncResult(
+            [
+                Activity(
+                    "git",
+                    str(day),
+                    datetime.combine(day, datetime.min.time(), window.zone),
+                    "Change",
+                    "repo",
+                    kind=ActivityType.COMMIT,
+                )
+                for day in snapshots.dates(window)
+            ]
+        )
 
     with patch("logit.providers.git.repository.collect", side_effect=collect):
         assert main(["add", "Permanent", "--date", "2021-01-01"]) == 0
@@ -181,8 +224,16 @@ def test_no_persistence_is_live_only_and_preserves_existing_history(capsys):
 
 def test_yesterday_refresh_empty_calendar_and_live_only(capsys):
     def meeting(window, options):
-        return [Activity("google", "1", window.start, "Morning check-in",
-                         end=window.start + timedelta(minutes=30), kind=ActivityType.MEETING)]
+        return [
+            Activity(
+                "google",
+                "1",
+                window.start,
+                "Morning check-in",
+                end=window.start + timedelta(minutes=30),
+                kind=ActivityType.MEETING,
+            )
+        ]
 
     args = ["yesterday", "--sources", "google", "--format", "rich"]
     with patch("logit.providers.google.provider.GoogleProvider.activities", return_value=[]) as fetch:

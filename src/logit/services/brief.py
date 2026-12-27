@@ -1,4 +1,5 @@
 """Build a deterministic standup from the same rows as the detailed timeline."""
+
 from collections import defaultdict
 
 from logit.domain import ActivityType as Kind
@@ -73,16 +74,20 @@ def _work_sections(days, today, previous_pair, period):
             continue
         if groups or previous_pair:
             label = "Today" if day == today else "Previous workday" if previous_pair else "Activity"
-            sections.append({
-                "heading": f"{label} · {day}",
-                "lines": [work_line(group, items) for group, items in groups.items()],
-            })
+            sections.append(
+                {
+                    "heading": f"{label} · {day}",
+                    "lines": [work_line(group, items) for group, items in groups.items()],
+                }
+            )
         groups.clear()
     if period:
-        sections.append({
-            "heading": f"{period} · {next(iter(days))} – {next(reversed(days))}",
-            "lines": [work_line(group, items) for group, items in groups.items()],
-        })
+        sections.append(
+            {
+                "heading": f"{period} · {next(iter(days))} – {next(reversed(days))}",
+                "lines": [work_line(group, items) for group, items in groups.items()],
+            }
+        )
     return sections
 
 
@@ -112,8 +117,12 @@ def generate(report, today, previous_pair=False, period=None):
     if previous_pair and report["complete"].get("jira", True):
         suggestions, blocked = _followups(tickets, planned)
         blockers.extend(blocked)
-    extras = {"Plans": plans, "Suggested next steps": suggestions,
-              "Blockers reported": blockers, "Scheduled meetings": meetings}
+    extras = {
+        "Plans": plans,
+        "Suggested next steps": suggestions,
+        "Blockers reported": blockers,
+        "Scheduled meetings": meetings,
+    }
     for heading, lines in extras.items():
         if lines:
             sections.append({"heading": heading, "lines": unique(lines)})

@@ -1,4 +1,5 @@
 """Manage the selected configuration even if the TOML needs repair."""
+
 import os
 import shlex
 import subprocess
@@ -8,7 +9,6 @@ from uuid import uuid4
 
 import click
 import typer
-
 from rich.prompt import Confirm
 
 from logit import config, paths
@@ -47,10 +47,14 @@ def manage(action):
 
 def preferences(
     action: Annotated[str | None, typer.Argument(click_type=click.Choice(["path", "list", "open", "reset"]))] = None,
-    auth_backend: Annotated[str | None, typer.Option(help="file opts into plaintext storage", click_type=click.Choice(credentials.BACKENDS))] = None,
+    auth_backend: Annotated[
+        str | None, typer.Option(help="file opts into plaintext storage", click_type=click.Choice(credentials.BACKENDS))
+    ] = None,
     email: Emails = None,
     edit: Annotated[bool, typer.Option("--edit", help="Run the settings wizard")] = False,
-    persistence: Annotated[bool | None, typer.Option("--persistence/--no-persistence", help="Allow syncing fetched activity")] = None,
+    persistence: Annotated[
+        bool | None, typer.Option("--persistence/--no-persistence", help="Allow syncing fetched activity")
+    ] = None,
     retention_days: Annotated[int | None, typer.Option(min=0, max=36500, help="0 keeps all dates")] = None,
 ) -> int:
     """Inspect, repair or update preferences for the active profile."""

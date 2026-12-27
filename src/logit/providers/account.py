@@ -8,6 +8,7 @@ from logit.providers.base import BlockingProvider
 
 class AccountProvider(BlockingProvider):
     """Share token discovery, connection pooling and partial-result handling across accounts."""
+
     def configured(self):
         """Check for an environment token or an existing profile credential."""
         return bool(os.getenv(f"LOGIT_{self.name.upper()}_TOKEN") or vault("get", self.name))

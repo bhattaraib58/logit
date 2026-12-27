@@ -8,6 +8,7 @@ from logit.providers.changes import activity, issues, pages, repositories
 
 class GitLabProvider(AccountProvider):
     """Collect personal merge requests, reviews and issue events from GitLab."""
+
     name = "gitlab"
 
     def configured(self):
@@ -31,8 +32,14 @@ def collect(window, config):
     me = get("user")["id"]
     for project in projects:
         path = f"projects/{quote(project, safe='')}/merge_requests"
-        for mr in pages(get, path, scope="all", state="all", updated_after=window.start.isoformat(),
-                        created_before=window.end.isoformat()):
+        for mr in pages(
+            get,
+            path,
+            scope="all",
+            state="all",
+            updated_after=window.start.isoformat(),
+            created_before=window.end.isoformat(),
+        ):
             number = mr["iid"]
             args = (window, "gitlab", project, mr, number, mr["source_branch"], mr["web_url"])
             authored = mr["author"]["id"] == me
@@ -47,7 +54,9 @@ def collect(window, config):
                     if not label:
                         continue
                 else:
-                    label = "Diff comment" if note.get("type") == "DiffNote" or note.get("position") else "Review comment"
+                    label = (
+                        "Diff comment" if note.get("type") == "DiffNote" or note.get("position") else "Review comment"
+                    )
                 yield from activity(*args, review=note, label=label)
         if config.get("issues", True):
             yield from issues(window, "gitlab", project, path.rsplit("/", 1)[0], get, me)

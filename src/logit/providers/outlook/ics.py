@@ -1,4 +1,5 @@
 """Read a published Outlook calendar without storing the feed on disk."""
+
 import os
 import re
 from collections import defaultdict
@@ -13,8 +14,8 @@ from dateutil.tz import tzical
 
 from logit import profiles
 from logit.auth.credentials import backend, vault
-from logit.network import session, SourceError
 from logit.auth.oauth import project_root
+from logit.network import SourceError, session
 
 
 def subscription(*, include_saved=True):
@@ -38,12 +39,17 @@ def download(url):
     """Read a size-limited Outlook feed without disclosing its private URL in errors."""
     parts = urlsplit(url)
     if parts.scheme != "https" or parts.netloc.lower() not in {
-        "outlook.live.com", "outlook.office.com", "outlook.office365.com"
+        "outlook.live.com",
+        "outlook.office.com",
+        "outlook.office365.com",
     }:
         raise SourceError("Use an HTTPS Outlook calendar subscription URL")
     limit = 16 * 1024 * 1024
     try:
-        with session() as client, client.stream("GET", url, headers={"Accept": "text/calendar"}, timeout=20) as response:
+        with (
+            session() as client,
+            client.stream("GET", url, headers={"Accept": "text/calendar"}, timeout=20) as response,
+        ):
             if not response.is_success:
                 raise SourceError(f"Outlook feed returned HTTP {response.status_code}. Check the published ICS link.")
             raw = bytearray()
@@ -87,8 +93,7 @@ def _occurrences(event, window, timestamp, overrides):
     uid = value(event, "UID")
     start = timestamp(event["DTSTART"][0])
     duration = _duration(event, start, timestamp)
-    excluded = {timestamp((head, raw)).astimezone(UTC)
-                for head, values in event["EXDATE"] for raw in values.split(",")}
+    excluded = {timestamp((head, raw)).astimezone(UTC) for head, values in event["EXDATE"] for raw in values.split(",")}
     starts = [start]
     if "RRULE" in event and "RECURRENCE-ID" not in event:
         rule = value(event, "RRULE")
@@ -138,7 +143,8 @@ def parse(text, window):
     # before filtering cancellations, independently of their position in the feed.
     overrides = {
         (value(event, "UID"), timestamp(event["RECURRENCE-ID"][0]).astimezone(UTC))
-        for event in events if "RECURRENCE-ID" in event
+        for event in events
+        if "RECURRENCE-ID" in event
     }
     for event in events:
         if value(event, "STATUS") == "CANCELLED" or value(event, "X-MICROSOFT-CDO-ALLDAYEVENT") == "TRUE":

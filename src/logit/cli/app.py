@@ -1,4 +1,5 @@
 """Route one CLI invocation and restore profile state before returning."""
+
 import re
 import sqlite3
 import sys
@@ -33,10 +34,15 @@ def make_parser() -> cli_help.Group:
     group = get_command(app)
     assert isinstance(group, cli_help.Group)
     for command in group.commands.values():
-        command.params.append(click.Option(
-            ["--profile"], metavar="NAME", help="Use a named profile",
-            expose_value=False, callback=_select_profile,
-        ))
+        command.params.append(
+            click.Option(
+                ["--profile"],
+                metavar="NAME",
+                help="Use a named profile",
+                expose_value=False,
+                callback=_select_profile,
+            )
+        )
     return group
 
 

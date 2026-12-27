@@ -17,10 +17,15 @@ class Accounts(unittest.TestCase):
     @patch("logit.providers.jira.client.request")
     def test_jira(self, request, credential):
         issue = {"key": "API-4", "fields": {"summary": "Fix replies"}}
-        move = {"id": "1", "author": {"accountId": "me"}, "created": "2026-01-01T12:00:00+0000",
-                "items": [{"field": "status", "fromString": "Open", "toString": "Review"}]}
+        move = {
+            "id": "1",
+            "author": {"accountId": "me"},
+            "created": "2026-01-01T12:00:00+0000",
+            "items": [{"field": "status", "fromString": "Open", "toString": "Review"}],
+        }
         request.side_effect = [
-            {"accountId": "me"}, {"issues": [issue], "nextPageToken": "next"},
+            {"accountId": "me"},
+            {"issues": [issue], "nextPageToken": "next"},
             {"total": 3, "values": [dict(move, author={"accountId": "bot"})]},
             {"total": 3, "values": [move, dict(move, id="2", created="2026-01-02T00:00:00Z")]},
             {"issues": []},
@@ -38,15 +43,34 @@ class Accounts(unittest.TestCase):
         from logit.providers.registry import REGISTRY
         from logit.renderers import render
 
-        event = dict(id="1", iCalUID="common", visibility="public", summary="Sensitive",
-                     start={"dateTime": "2025-12-31T23:00:00Z"},
-                     end={"dateTime": "2026-01-01T01:00:00Z"}, status="confirmed")
-        graph = dict(id="2", iCalUId="common", subject="Sensitive", isAllDay=False,
-                     isCancelled=False, start=event["start"], end=event["end"], sensitivity="private")
+        event = dict(
+            id="1",
+            iCalUID="common",
+            visibility="public",
+            summary="Sensitive",
+            start={"dateTime": "2025-12-31T23:00:00Z"},
+            end={"dateTime": "2026-01-01T01:00:00Z"},
+            status="confirmed",
+        )
+        graph = dict(
+            id="2",
+            iCalUId="common",
+            subject="Sensitive",
+            isAllDay=False,
+            isCancelled=False,
+            start=event["start"],
+            end=event["end"],
+            sensitivity="private",
+        )
         request.side_effect = [
-            {"items": [dict(event, status="cancelled"), dict(event, start={"date": "2026-01-01"}),
-                       dict(event, attendees=[{"self": True, "responseStatus": "declined"}])],
-             "nextPageToken": "second"},
+            {
+                "items": [
+                    dict(event, status="cancelled"),
+                    dict(event, start={"date": "2026-01-01"}),
+                    dict(event, attendees=[{"self": True, "responseStatus": "declined"}]),
+                ],
+                "nextPageToken": "second",
+            },
             {"items": [event]},
             {"value": [graph], "@odata.nextLink": "https://graph.microsoft.com/v1.0/next"},
             {"value": [dict(graph, responseStatus={"response": "declined"})]},
@@ -67,6 +91,7 @@ class Accounts(unittest.TestCase):
     @patch.dict("os.environ", {"LOGIT_OUTLOOK_CLIENT_ID": "id"}, clear=True)
     def test_refresh(self, request, vault):
         from logit.auth.oauth import access
+
         vault.return_value = "previous"
         self.assertEqual(access("outlook"), "access")
         vault.assert_called_with("set", "outlook", "new")
@@ -88,12 +113,14 @@ class Accounts(unittest.TestCase):
 
     def test_project_google_credentials(self):
         import os
+
         environment = patch.dict(os.environ, {"LOGIT_HOME": ""})
         environment.start()
         self.addCleanup(environment.stop)
         from contextlib import chdir
         from pathlib import Path
         from tempfile import TemporaryDirectory
+
         from logit.auth.oauth import google_credentials_path
 
         with TemporaryDirectory() as folder:
@@ -102,8 +129,11 @@ class Accounts(unittest.TestCase):
             package.mkdir(parents=True)
             local = root / "google-credentials.json"
             legacy = root / ".config/logit/google-credentials.json"
-            with chdir(package), patch("logit.auth.oauth.__file__", str(package / "auth/oauth.py")), \
-                    patch("logit.auth.oauth.Path.home", return_value=root):
+            with (
+                chdir(package),
+                patch("logit.auth.oauth.__file__", str(package / "auth/oauth.py")),
+                patch("logit.auth.oauth.Path.home", return_value=root),
+            ):
                 self.assertEqual(google_credentials_path(), local)
                 legacy.parent.mkdir(parents=True)
                 legacy.touch()
@@ -115,16 +145,23 @@ class Accounts(unittest.TestCase):
     @patch("logit.providers.calendars.access", return_value="example")
     @patch("logit.providers.calendars.request")
     def test_google_default_visibility_shows_meeting_title(self, request, access):
-        from logit.renderers import render
         from logit.providers.google import GoogleProvider
+        from logit.renderers import render
 
-        event = dict(id="1", summary="Team review", status="confirmed",
-                     start={"dateTime": "2026-01-01T10:00:00Z"},
-                     end={"dateTime": "2026-01-01T10:30:00Z"})
+        event = dict(
+            id="1",
+            summary="Team review",
+            status="confirmed",
+            start={"dateTime": "2026-01-01T10:00:00Z"},
+            end={"dateTime": "2026-01-01T10:30:00Z"},
+        )
         for visibility, hide, expected in [
-            (None, False, "Team review"), ("default", False, "Team review"),
-            ("public", False, "Team review"), ("private", False, "Busy"),
-            ("confidential", False, "Busy"), ("unknown", False, "Busy"),
+            (None, False, "Team review"),
+            ("default", False, "Team review"),
+            ("public", False, "Team review"),
+            ("private", False, "Busy"),
+            ("confidential", False, "Busy"),
+            ("unknown", False, "Busy"),
             (None, True, "Busy"),
         ]:
             with self.subTest(visibility=visibility, hide=hide):

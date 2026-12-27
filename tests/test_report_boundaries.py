@@ -1,4 +1,5 @@
 """Regression cases for local calendar boundaries, privacy and workday selection."""
+
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
@@ -15,8 +16,20 @@ def test_fall_back_meeting_uses_elapsed_time_and_private_mirror():
     start = datetime(2026, 11, 1, 6, tzinfo=UTC)
     end = datetime(2026, 11, 1, 10, tzinfo=UTC)
     events = {
-        source: SyncResult([Activity(source, "event", start, title, end=end, uid="shared",
-                                     kind=ActivityType.MEETING, private=source == "outlook")])
+        source: SyncResult(
+            [
+                Activity(
+                    source,
+                    "event",
+                    start,
+                    title,
+                    end=end,
+                    uid="shared",
+                    kind=ActivityType.MEETING,
+                    private=source == "outlook",
+                )
+            ]
+        )
         for source, title in (("outlook", "Busy"), ("google", "Private title"))
     }
     rows = build(window, events)["days"]["2026-11-01"]

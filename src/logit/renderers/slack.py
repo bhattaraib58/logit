@@ -1,4 +1,5 @@
 """Return copyable mrkdwn. No message is sent."""
+
 from html import escape
 
 from logit.services.summary import description

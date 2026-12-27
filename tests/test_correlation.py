@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from logit.domain import Activity, ActivityType as Kind, DateRange
+from logit.domain import Activity, DateRange
+from logit.domain import ActivityType as Kind
 from logit.providers.git import repository as git
 from logit.services.correlation import correlate
 
@@ -20,7 +21,7 @@ class Correlation(unittest.TestCase):
             Activity("local", "5", now, "Investigate", kind=Kind.NOTE, references=("PAY-142", "SUP-2")),
             Activity("local", "6", now, "Awaiting deploy", kind=Kind.BLOCKER),
         ]
-        work, = correlate(reversed(items), {"local:6": "PAY-142"})
+        (work,) = correlate(reversed(items), {"local:6": "PAY-142"})
         self.assertEqual(work.title, "PAY-142 · Refund")
         self.assertEqual(work.related, ("SUP-2",))
         self.assertCountEqual(items, work.activities)
@@ -36,8 +37,10 @@ class Correlation(unittest.TestCase):
 
     def test_branch_stops_at_shared_history(self):
         with TemporaryDirectory() as folder:
+
             def run(*args):
                 subprocess.run(["git", "-C", folder, *args], capture_output=True, check=True)
+
             run("init", "-b", "main")
             run("config", "user.name", "Example")
             run("config", "user.email", "test@example.org")
@@ -47,13 +50,14 @@ class Correlation(unittest.TestCase):
                 run("commit", "--allow-empty", "-m", name)
             result = git.collect(DateRange.ending(datetime.now(UTC).date(), 2, UTC), Path(folder), set())
             self.assertFalse(result.errors)
-            self.assertEqual({i.title: i.branch for i in result.items},
-                             {"Shared": "", "First": "feature/PAY-123", "Second": "feature/PAY-123"})
+            self.assertEqual(
+                {i.title: i.branch for i in result.items},
+                {"Shared": "", "First": "feature/PAY-123", "Second": "feature/PAY-123"},
+            )
 
     def test_explicit_issue_url_and_project_reference_match(self):
         now = datetime.now(UTC)
-        first = Activity("git", "sha", now, "Fix https://github.com/acme/repo-2/issues/17",
-                         kind=Kind.COMMIT)
+        first = Activity("git", "sha", now, "Fix https://github.com/acme/repo-2/issues/17", kind=Kind.COMMIT)
         second = Activity("local", "note", now, "Check #17", "acme/repo-2", kind=Kind.NOTE)
-        work, = correlate([first, second])
+        (work,) = correlate([first, second])
         self.assertEqual(work.key, "acme/repo-2#17")

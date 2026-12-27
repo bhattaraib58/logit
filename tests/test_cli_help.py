@@ -43,8 +43,17 @@ def test_group_routes_and_legacy_aliases(capsys):
     for command in ("add", "plan", "block"):
         assert main(["notes", command, "Test message", "--profile", "work", "--ticket", "PAY-1"]) == 0
     capsys.readouterr()
-    for args in (["today"], ["work", "PAY-1"], ["last", "10"], ["last friday"], ["2025-02-01"],
-                 ["week"], ["month"], ["standup", "-d", "10"], ["report", "--from", "2025-01-01", "--to", "2025-01-03"]):
+    for args in (
+        ["today"],
+        ["work", "PAY-1"],
+        ["last", "10"],
+        ["last friday"],
+        ["2025-02-01"],
+        ["week"],
+        ["month"],
+        ["standup", "-d", "10"],
+        ["report", "--from", "2025-01-01", "--to", "2025-01-03"],
+    ):
         grouped = ["range", *args[1:]] if args[0] == "report" else args
         assert main(["--profile", "work", "report", *grouped, "-s", "local", "-f", "json"]) == 0
         result = json.loads(capsys.readouterr().out)
@@ -63,13 +72,16 @@ def test_suggest_without_running(args, correction, capsys):
     assert correction in message and "{add," not in message
 
 
-@pytest.mark.parametrize("args", [
-    ["standup", "--date", "2026-12-01", "-d", "2"],
-    ["sync", "-d", "3", "--date", "2026-12-01"],
-    ["today", "--offline", "--refresh"],
-    ["auth", "unknown", "jira"],
-    ["week", "--summary"],
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["standup", "--date", "2026-12-01", "-d", "2"],
+        ["sync", "-d", "3", "--date", "2026-12-01"],
+        ["today", "--offline", "--refresh"],
+        ["auth", "unknown", "jira"],
+        ["week", "--summary"],
+    ],
+)
 def test_invalid_options_fail_before_loading_settings(args, monkeypatch):
     monkeypatch.setenv("LOGIT_AUTH_BACKEND", "invalid")
     with pytest.raises(SystemExit) as error:

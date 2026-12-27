@@ -29,8 +29,14 @@ def statistics(rows):
         number = counts[kind]
         if number:
             result.append(f"{number} {label.lower()}{'s' if number != 1 else ''}")
-    minutes = sum((datetime.fromisoformat(row["end"]) - datetime.fromisoformat(row["at"])).total_seconds()
-                  for row in rows if row["kind"] == ActivityType.MEETING) // 60
+    minutes = (
+        sum(
+            (datetime.fromisoformat(row["end"]) - datetime.fromisoformat(row["at"])).total_seconds()
+            for row in rows
+            if row["kind"] == ActivityType.MEETING
+        )
+        // 60
+    )
     if minutes:
         hours, rest = divmod(int(minutes), 60)
         duration = " ".join(filter(None, [f"{hours}h" if hours else "", f"{rest}m" if rest else ""]))

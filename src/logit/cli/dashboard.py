@@ -1,4 +1,5 @@
 """Optional Textual shell for the shared timeline."""
+
 from textual.app import App
 from textual.widgets import Static
 
@@ -7,6 +8,7 @@ from logit.cli.timeline import Timeline
 
 class Dashboard(App):
     """Display the shared timeline model in an optional Textual application."""
+
     CSS = "Static { height: 1fr; width: 1fr; padding: 1; }"
     BINDINGS = [("q", "quit", "Quit"), ("escape", "quit", "Quit")]
 

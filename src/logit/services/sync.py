@@ -1,4 +1,5 @@
 """Bounded concurrency with stable ordering and source-local failures."""
+
 import asyncio
 import sqlite3
 from collections.abc import Mapping, Sequence
@@ -28,8 +29,12 @@ async def discover(query: Query, requested: Sequence[str] | None = None) -> tupl
 
 
 async def run(
-    sources: Sequence[str], query: Query, *, diagnose: bool = False,
-    cursors: Mapping[str, str] | None = None, mode: str = "live",
+    sources: Sequence[str],
+    query: Query,
+    *,
+    diagnose: bool = False,
+    cursors: Mapping[str, str] | None = None,
+    mode: str = "live",
 ) -> dict[str, HealthStatus | SyncResult]:
     """Fetch or diagnose sources concurrently and return results in request order."""
     limit = asyncio.Semaphore(4)

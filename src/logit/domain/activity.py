@@ -6,6 +6,7 @@ from typing import Any
 
 class ActivityType(StrEnum):
     """Identify what happened independently of the provider that reported it."""
+
     COMMIT = "commit"
     TICKET_TRANSITION = "ticket_transition"
     MEETING = "meeting"
@@ -20,6 +21,7 @@ class ActivityType(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Activity:
     """An immutable provider event with an aware timestamp and optional work references."""
+
     source: str
     id: str
     at: datetime

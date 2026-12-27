@@ -8,8 +8,8 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from uuid import UUID
 from urllib.parse import parse_qs, urlencode, urlsplit
+from uuid import UUID
 
 from logit import paths
 from logit.auth.credentials import backend, vault
@@ -17,11 +17,16 @@ from logit.network import SourceError, request
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 PROVIDERS = {
-    "google": ("https://accounts.google.com/o/oauth2/v2/auth",
-               "https://oauth2.googleapis.com/token",
-               "https://www.googleapis.com/auth/calendar.events.readonly"),
-    "outlook": (MICROSOFT + "authorize", MICROSOFT + "token",
-                "offline_access https://graph.microsoft.com/Calendars.ReadBasic"),
+    "google": (
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "https://oauth2.googleapis.com/token",
+        "https://www.googleapis.com/auth/calendar.events.readonly",
+    ),
+    "outlook": (
+        MICROSOFT + "authorize",
+        MICROSOFT + "token",
+        "offline_access https://graph.microsoft.com/Calendars.ReadBasic",
+    ),
 }
 
 
@@ -96,8 +101,10 @@ def oauth_config(source):
 
 def _callback(state: str, response: dict[str, str]):
     """Bind the callback to a single login attempt and its random state value."""
+
     class Callback(BaseHTTPRequestHandler):
         """Receive the browser redirect for the current login attempt."""
+
         timeout = 5
 
         def log_message(self, *args):
@@ -131,9 +138,15 @@ def login(source):
 
     with HTTPServer(("127.0.0.1", 0), _callback(state, response)) as server:
         redirect = f"http://{'localhost' if source == 'outlook' else '127.0.0.1'}:{server.server_port}/"
-        params = dict(client_id=fields["client_id"], redirect_uri=redirect, scope=scope,
-                      response_type="code", state=state, code_challenge=challenge,
-                      code_challenge_method="S256")
+        params = dict(
+            client_id=fields["client_id"],
+            redirect_uri=redirect,
+            scope=scope,
+            response_type="code",
+            state=state,
+            code_challenge=challenge,
+            code_challenge_method="S256",
+        )
         if source == "google":
             params.update(access_type="offline", prompt="select_account consent")
         else:
@@ -146,8 +159,7 @@ def login(source):
             server.handle_request()
     if not response.get("code"):
         raise SourceError("Sign-in declined or timed out")
-    fields.update(code=response["code"], grant_type="authorization_code",
-                  redirect_uri=redirect, code_verifier=verifier)
+    fields.update(code=response["code"], grant_type="authorization_code", redirect_uri=redirect, code_verifier=verifier)
     return request(endpoint, form=fields).get("refresh_token")
 
 

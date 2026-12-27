@@ -16,8 +16,11 @@ from logit.network import SourceError
 class Discovery(unittest.TestCase):
     def report(self, *args):
         output = StringIO()
-        with redirect_stdout(output), patch("logit.providers.git.repository.collect", return_value=Result()), \
-                patch("logit.providers.account.AccountProvider.fetch", return_value=Result()):
+        with (
+            redirect_stdout(output),
+            patch("logit.providers.git.repository.collect", return_value=Result()),
+            patch("logit.providers.account.AccountProvider.fetch", return_value=Result()),
+        ):
             self.assertEqual(main(["standup", "-d", "10", "--tz", "UTC", "--format", "json", *args]), 0)
         report = json.loads(output.getvalue())
         self.assertEqual(len(report["days"]), 10)

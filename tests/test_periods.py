@@ -16,8 +16,24 @@ def test_period_reports(capsys):
     for day in ("2024-02-28", "2024-02-29", "2024-03-01"):
         assert main(["add", day, "--date", day, "--tz", "UTC"]) == 0
     capsys.readouterr()
-    assert main(["report", "--from", "2024-02-28", "--to", "2024-02-29", "--tz", "UTC",
-                 "--sources", "local", "--format", "json"]) == 0
+    assert (
+        main(
+            [
+                "report",
+                "--from",
+                "2024-02-28",
+                "--to",
+                "2024-02-29",
+                "--tz",
+                "UTC",
+                "--sources",
+                "local",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert list(data["days"]) == ["2024-02-28", "2024-02-29"]
     assert "2024-02-29" in data["standup"][0]["lines"][0]
@@ -53,9 +69,11 @@ def test_doctor_connected_counts_and_failed_auth(monkeypatch, capsys):
     monkeypatch.setenv("LOGIT_GITHUB_TOKEN", "example")
     monkeypatch.setenv("OUTLOOK_ICS_URL", "https://outlook.live.com/hidden")
     paths.config().write_text('[jira]\nprojects = ["A","B","C"]\n[github]\nrepositories=["team/repo"]')
-    with patch("logit.providers.jira.provider.collect", return_value=[]), \
-            patch("logit.providers.outlook.provider.ics.download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"), \
-            patch("logit.providers.github.provider.collect", side_effect=SourceError("HTTP 401. Authentication expired")):
+    with (
+        patch("logit.providers.jira.provider.collect", return_value=[]),
+        patch("logit.providers.outlook.provider.ics.download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"),
+        patch("logit.providers.github.provider.collect", side_effect=SourceError("HTTP 401. Authentication expired")),
+    ):
         assert main(["doctor", "--sources", "jira,github,outlook"]) == 1
     text = capsys.readouterr().out
     assert "3 configured projects" in text and "ICS subscription active" in text

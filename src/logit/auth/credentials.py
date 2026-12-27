@@ -9,7 +9,6 @@ from logit.auth import file_store
 from logit.network import SourceError
 from logit.storage import snapshots
 
-
 BACKENDS = ("auto", "keyring", "file", "env")
 selected = ContextVar("credential_backend", default="auto")
 HELP = "Cannot access the system keyring. Set LOGIT_AUTH_BACKEND=env or choose storage in logit setup."
@@ -125,9 +124,11 @@ def _login(source: str) -> None:
             token = getpass(f"{source} read-only token: ").strip()
         elif source == "jira":
             from logit.providers.jira.auth import login as jira_login
+
             token = jira_login()
         else:
             from logit.auth.oauth import login as oauth_login
+
             token = oauth_login(source)
     except EOFError:
         raise SourceError("Login requires an interactive terminal") from None

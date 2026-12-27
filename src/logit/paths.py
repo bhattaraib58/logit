@@ -1,4 +1,5 @@
 """Resolve per-user paths without creating files on import."""
+
 import os
 import sqlite3
 from contextlib import closing
@@ -49,8 +50,10 @@ def _import(old, target, *, sqlite=False):
     with NamedTemporaryFile(dir=target.parent, delete_on_close=False) as staged:
         if sqlite:
             staged.close()
-            with closing(sqlite3.connect(old.resolve().as_uri() + "?mode=ro", uri=True)) as src, \
-                    closing(sqlite3.connect(staged.name)) as dst:
+            with (
+                closing(sqlite3.connect(old.resolve().as_uri() + "?mode=ro", uri=True)) as src,
+                closing(sqlite3.connect(staged.name)) as dst,
+            ):
                 src.backup(dst)
         else:
             staged.write(old.read_bytes())

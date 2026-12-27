@@ -1,4 +1,5 @@
 """Initialize profile storage only after Typer has validated the selected command."""
+
 from datetime import date, datetime, timedelta
 
 from logit import config, paths

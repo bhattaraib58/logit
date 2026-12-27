@@ -1,4 +1,5 @@
 """Terminal-only controls. Always restore terminal state before launching an editor."""
+
 import os
 import subprocess
 import sys
@@ -18,6 +19,7 @@ def key():
     """Read one key or arrow sequence and restore terminal settings even on interruption."""
     if os.name == "nt":
         import msvcrt
+
         value = msvcrt.getwch()
         if value in ("\x00", "\xe0"):
             return {"H": "up", "P": "down", "K": "left", "M": "right"}.get(msvcrt.getwch(), "")
@@ -25,6 +27,7 @@ def key():
     import select
     import termios
     import tty
+
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
     try:

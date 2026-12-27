@@ -1,4 +1,5 @@
 """Sync and cache commands."""
+
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -23,9 +24,10 @@ class Sync(Collection):
 
 def cache(
     action: Annotated[str, typer.Argument(click_type=click.Choice(["status", "clear"]))],
-    source: Annotated[str | None, typer.Option(
-        "-s", "--source", "--sources", click_type=click.Choice([s for s in REGISTRY if s != "local"])
-    )] = None,
+    source: Annotated[
+        str | None,
+        typer.Option("-s", "--source", "--sources", click_type=click.Choice([s for s in REGISTRY if s != "local"])),
+    ] = None,
 ) -> int:
     """Inspect or clear fetched snapshots without changing manual entries."""
     runtime.prune(runtime.load())
@@ -48,6 +50,8 @@ def show_sync(results):
     """Summarize fetched and reused dates for each provider."""
     for name, result in results.items():
         state = "incomplete" if result.errors else "ok"
-        print(f"{name} · {state} · {len(result.items)} activities · "
-              f"{result.fetched_days} fetched days · {result.cached_days} saved days"
-              + (f" · last sync {result.last_sync}" if result.last_sync else ""))
+        print(
+            f"{name} · {state} · {len(result.items)} activities · "
+            f"{result.fetched_days} fetched days · {result.cached_days} saved days"
+            + (f" · last sync {result.last_sync}" if result.last_sync else "")
+        )

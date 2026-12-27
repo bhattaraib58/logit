@@ -1,4 +1,5 @@
 """Deterministic, single-owner work items. Keep secondary keys as references."""
+
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping

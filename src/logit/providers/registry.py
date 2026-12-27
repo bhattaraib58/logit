@@ -11,8 +11,15 @@ from logit.providers.outlook import OutlookProvider
 
 REGISTRY: dict[str, Callable[[Query], ActivityProvider]] = {
     provider.name: provider
-    for provider in (GitProvider, GoogleProvider, OutlookProvider, JiraProvider,
-                     GitHubProvider, GitLabProvider, LocalProvider)
+    for provider in (
+        GitProvider,
+        GoogleProvider,
+        OutlookProvider,
+        JiraProvider,
+        GitHubProvider,
+        GitLabProvider,
+        LocalProvider,
+    )
 }
 CONNECTED = tuple(name for name in REGISTRY if name not in ("git", "local"))
 

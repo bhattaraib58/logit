@@ -1,4 +1,5 @@
 """Explicit plaintext credential storage with serialized, atomic updates."""
+
 import json
 import os
 import stat
@@ -17,10 +18,12 @@ def _lock(directory):
     with (directory / ".secrets.lock").open("a+b") as handle:
         if os.name == "nt":
             import msvcrt
+
             handle.seek(0)
             msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
         else:
             import fcntl
+
             fcntl.flock(handle, fcntl.LOCK_EX)
         yield  # Closing the handle releases the lock.
 
@@ -32,7 +35,9 @@ def _check(path, directory=False):
     if not expected(info.st_mode) or path.is_junction():
         raise SourceError("Expected a private credentials directory and regular secrets.toml file")
     if os.name != "nt" and (info.st_uid != os.getuid() or info.st_mode & (0o022 if directory else 0o077)):
-        raise SourceError("Check credentials ownership and permissions. Use 0700 for directories and 0600 for secrets.toml.")
+        raise SourceError(
+            "Check credentials ownership and permissions. Use 0700 for directories and 0600 for secrets.toml."
+        )
 
 
 def _read(path):

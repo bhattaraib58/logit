@@ -1,4 +1,5 @@
 """Load one settings snapshot per invocation. Never put secrets in the wizard block."""
+
 import json
 import os
 import tomllib
@@ -8,8 +9,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
-from logit.paths import config as location
 from logit.domain.dates import WEEKDAYS
+from logit.paths import config as location
 from logit.providers.registry import REGISTRY
 
 DAYS = tuple(day[:3] for day in WEEKDAYS)
@@ -25,6 +26,7 @@ def timezone(name: str) -> tzinfo:
         return ZoneInfo(os.environ["TZ"])
     if os.name == "nt":
         from dateutil.tz import tzlocal
+
         return tzlocal()
     with open("/etc/localtime", "rb") as local:
         return ZoneInfo.from_file(local)
@@ -33,6 +35,7 @@ def timezone(name: str) -> tzinfo:
 @dataclass(frozen=True)
 class Settings:
     """Validated defaults and provider tables for one profile and invocation."""
+
     path: Path = field(default_factory=Path.cwd)
     zone: str = "local"
     workdays: tuple[str, ...] = DAYS[:5]
@@ -102,11 +105,20 @@ def save(settings: Settings) -> None:
             raise ValueError("Incomplete setup block. Check the configuration file.")
     else:
         after = ""
-    values = dict(path=str(settings.path), zone=settings.zone, workdays=list(settings.workdays),
-                  sources=list(settings.sources), compact=settings.compact,
-                  persistence=settings.persistence, retention_days=settings.retention_days, emails=list(settings.emails))
+    values = dict(
+        path=str(settings.path),
+        zone=settings.zone,
+        workdays=list(settings.workdays),
+        sources=list(settings.sources),
+        compact=settings.compact,
+        persistence=settings.persistence,
+        retention_days=settings.retention_days,
+        emails=list(settings.emails),
+    )
     block = "\n".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in values.items())
-    content = before.rstrip() + ("\n\n" if before.strip() else "") + f"{START}\n[defaults]\n{block}\n{END}" + (after or "\n")
+    content = (
+        before.rstrip() + ("\n\n" if before.strip() else "") + f"{START}\n[defaults]\n{block}\n{END}" + (after or "\n")
+    )
     try:
         parsed = tomllib.loads(content)
     except tomllib.TOMLDecodeError:

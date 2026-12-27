@@ -26,6 +26,7 @@ class Shortcuts(unittest.TestCase):
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(main([*args, "--sources", "git", "--format", "json"]), 0)
             return list(json.loads(output.getvalue())["days"])
+
         self.assertEqual(len(days()), 1)
         self.assertEqual(len(days("standup")), 2)
         self.assertEqual(days("last", "10"), days("standup", "-d", "10"))
@@ -36,6 +37,7 @@ class Shortcuts(unittest.TestCase):
     def test_rich_literal_text(self, git):
         def collect(window, *args):
             return Result([Activity("git", "hash", window.start, "[red]subject", "repo", kind=ActivityType.COMMIT)])
+
         git.side_effect = collect
         with redirect_stdout(StringIO()) as output:
             main(["last", "2", "--sources", "git", "--format", "rich"])

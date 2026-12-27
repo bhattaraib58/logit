@@ -31,5 +31,14 @@ def meetings(window, source, config, calendar, entries):
         label = "Busy" if private else title or "Untitled"
         if tentative:
             label += " (tentative)"
-        yield Activity(source, f"{calendar}/{native}", at, label, "Scheduled meetings",
-                       end=until, uid=uid or "", private=private, kind=ActivityType.MEETING)
+        yield Activity(
+            source,
+            f"{calendar}/{native}",
+            at,
+            label,
+            "Scheduled meetings",
+            end=until,
+            uid=uid or "",
+            private=private,
+            kind=ActivityType.MEETING,
+        )

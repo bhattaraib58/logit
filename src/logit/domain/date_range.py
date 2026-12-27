@@ -1,4 +1,5 @@
 """Local calendar dates with half-open UTC boundaries for provider queries."""
+
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo

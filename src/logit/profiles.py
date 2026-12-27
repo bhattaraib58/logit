@@ -1,4 +1,5 @@
 """Per-invocation namespace propagated to provider threads by asyncio.to_thread."""
+
 import os
 from contextvars import ContextVar
 

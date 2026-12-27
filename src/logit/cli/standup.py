@@ -1,4 +1,5 @@
 """Coordinate report collection, filtering and export for the command line."""
+
 import asyncio
 import subprocess
 import sys
@@ -35,11 +36,19 @@ class Report(Collection):
 
     offline: Offline = False
     refresh: Annotated[bool, typer.Option("--refresh", help="Refresh previously synced sources")] = False
-    format: Annotated[str | None, typer.Option(
-        "-f", "--format", metavar="FORMAT", help="text, rich, markdown, slack or json",
-        click_type=click.Choice(["text", "rich", "markdown", "slack", "json"])
-    )] = None
-    compact: Annotated[bool | None, typer.Option("--compact/--no-compact", help="Reduce spacing and hide counts")] = None
+    format: Annotated[
+        str | None,
+        typer.Option(
+            "-f",
+            "--format",
+            metavar="FORMAT",
+            help="text, rich, markdown, slack or json",
+            click_type=click.Choice(["text", "rich", "markdown", "slack", "json"]),
+        ),
+    ] = None
+    compact: Annotated[bool | None, typer.Option("--compact/--no-compact", help="Reduce spacing and hide counts")] = (
+        None
+    )
     show_empty: Annotated[bool, typer.Option("--show-empty", help="Include inactive days")] = False
     copy: Annotated[bool, typer.Option("--copy", help="Copy to clipboard")] = False
     edit: Annotated[bool, typer.Option("--edit", help="Edit before printing or copying")] = False
@@ -129,8 +138,9 @@ def _mode(args: Request, settings: config.Settings) -> str:
     return "refresh" if getattr(args, "refresh", False) else "auto"
 
 
-def _period(args: Request, today: date, zone: tzinfo, workdays: tuple[int, ...],
-            cutoff: date | None) -> tuple[DateRange, set[str] | None]:
+def _period(
+    args: Request, today: date, zone: tzinfo, workdays: tuple[int, ...], cutoff: date | None
+) -> tuple[DateRange, set[str] | None]:
     """Resolve the fetch window separately from the dates shown in a workday pair."""
     command = args.command
     days = getattr(args, "days", None)
@@ -232,17 +242,22 @@ def _show_report(args, settings, query, results, today, selected) -> bool:
             "oldest_sync": result.oldest_sync,
             "last_sync": result.last_sync,
         }
-        for name, result in results.items() if result.oldest_sync
+        for name, result in results.items()
+        if result.oldest_sync
     }
     if args.command == "ui":
         from logit.cli.timeline import browse
+
         browse(report, args.rich)
         return True
     if args.format != "json":
         for name, info in report["sync"].items():
             if info["cached_days"]:
-                print(f"{name}: {info['cached_days']} saved day(s), last sync {info['last_sync']}, "
-                      f"oldest {info['oldest_sync']}", file=sys.stderr)
+                print(
+                    f"{name}: {info['cached_days']} saved day(s), last sync {info['last_sync']}, "
+                    f"oldest {info['oldest_sync']}",
+                    file=sys.stderr,
+                )
     _prepare(args, report, selected, today)
     return display(args, settings, report, selected)
 

@@ -20,17 +20,26 @@ class JiraLogin(unittest.TestCase):
         info = {"cloudId": cloud}
         account = {"accountId": "test:123"}
         page = {"issues": [{"key": "APP-7", "fields": {"summary": "Fix login"}}]}
-        change = {"created": "2026-01-01T09:00:00Z", "author": account, "id": "1",
-                  "items": [{"field": "status", "fromString": "Review", "toString": "Done"}]}
-        reopen = dict(change, id="2", created="2026-01-01T10:00:00Z",
-                      items=[{"field": "status", "fromString": "Done", "toString": "Open"}])
-        request.side_effect = [info, account, page, info, account, page,
-                               {"values": [change, reopen], "total": 2}]
+        change = {
+            "created": "2026-01-01T09:00:00Z",
+            "author": account,
+            "id": "1",
+            "items": [{"field": "status", "fromString": "Review", "toString": "Done"}],
+        }
+        reopen = dict(
+            change,
+            id="2",
+            created="2026-01-01T10:00:00Z",
+            items=[{"field": "status", "fromString": "Done", "toString": "Open"}],
+        )
+        request.side_effect = [info, account, page, info, account, page, {"values": [change, reopen], "total": 2}]
         with patch("builtins.print") as output:
             manage("login", "jira")
         self.assertNotIn("example", str(output.call_args_list))
         self.assertEqual(request.call_args_list[0].kwargs, {})
-        self.assertEqual(request.call_args_list[1].args[0], f"https://api.atlassian.com/ex/jira/{cloud}/rest/api/3/myself")
+        self.assertEqual(
+            request.call_args_list[1].args[0], f"https://api.atlassian.com/ex/jira/{cloud}/rest/api/3/myself"
+        )
         saved = vault.call_args.args[2]
         self.assertEqual(json.loads(saved)["config"]["projects"], ["APP", "OPS"])
         with patch("logit.providers.jira.provider.credential", return_value=saved):

@@ -8,6 +8,7 @@ from logit.providers.git import repository
 
 class GitProvider(BlockingProvider):
     """Collect local commits without contacting Git remotes."""
+
     name = "git"
 
     def configured(self):

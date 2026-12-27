@@ -1,4 +1,5 @@
 """Calendar shortcuts resolve in the report's local time zone."""
+
 from collections.abc import Collection, Sequence
 from datetime import date, timedelta, tzinfo
 
@@ -8,8 +9,13 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 
 def select(
-    command: str, today: date, zone: tzinfo, *, days: int | None = None,
-    on: date | None = None, workdays: Collection[int] = range(5),
+    command: str,
+    today: date,
+    zone: tzinfo,
+    *,
+    days: int | None = None,
+    on: date | None = None,
+    workdays: Collection[int] = range(5),
 ) -> tuple[Window, set[str] | None]:
     """Resolve a shortcut to a fetch window and, for standups, the dates to display."""
     if days is not None:

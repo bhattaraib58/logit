@@ -37,9 +37,11 @@ def test_env_only_never_uses_stores_or_dotenv(monkeypatch, capsys):
     monkeypatch.delenv("OUTLOOK_ICS_URL", raising=False)
     monkeypatch.setenv("LOGIT_AUTH_BACKEND", "env")
     monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "private-example")
-    with patch.object(credentials, "native", side_effect=AssertionError), \
-            patch.object(file_store, "access", side_effect=AssertionError), \
-            patch.object(ics, "project_root", side_effect=AssertionError):
+    with (
+        patch.object(credentials, "native", side_effect=AssertionError),
+        patch.object(file_store, "access", side_effect=AssertionError),
+        patch.object(ics, "project_root", side_effect=AssertionError),
+    ):
         assert ics.subscription() == ""
         assert oauth.access("google") == "private-example"
         assert main(["doctor", "--offline", "--sources", "google"]) == 0
@@ -64,8 +66,10 @@ def test_concurrent_refresh_and_bad_file(monkeypatch):
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda source: credentials.vault("set", source, "previous"), ["google", "outlook"]))
     monkeypatch.delenv("LOGIT_GOOGLE_TOKEN", raising=False)
-    with patch.object(oauth, "client", return_value={}), \
-            patch.object(oauth, "request", return_value={"access_token": "access", "refresh_token": "new"}):
+    with (
+        patch.object(oauth, "client", return_value={}),
+        patch.object(oauth, "request", return_value={"access_token": "access", "refresh_token": "new"}),
+    ):
         assert oauth.access("google") == "access"
     assert tomllib.loads(paths.secrets().read_text()) == {"google": "new", "outlook": "previous"}
     if os.name != "nt":
@@ -92,9 +96,11 @@ def test_setup_requires_plaintext_confirmation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(interactive, "enabled", lambda: True)
     for confirmed in (False, True):
-        with patch.object(interactive, "checklist", side_effect=[("mon",), ("file",), ()]), \
-                patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]), \
-                patch("logit.cli.setup.Confirm.ask", side_effect=[True, False, confirmed, True]):
+        with (
+            patch.object(interactive, "checklist", side_effect=[("mon",), ("file",), ()]),
+            patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[True, False, confirmed, True]),
+        ):
             assert main(["setup"]) == 0
         assert paths.config().exists() == confirmed
     assert tomllib.loads(paths.config().read_text())["auth"]["backend"] == "file"

@@ -1,4 +1,5 @@
 """Local work entries and explicit ticket links."""
+
 from datetime import datetime
 from typing import Annotated
 

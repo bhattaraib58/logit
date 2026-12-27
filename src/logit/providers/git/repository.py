@@ -1,8 +1,8 @@
 import subprocess
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
-from datetime import UTC, datetime
 
 from logit.domain import Activity, ActivityType, DateRange, Result
 
@@ -10,8 +10,11 @@ from logit.domain import Activity, ActivityType, DateRange, Result
 def git(path, *args):
     """Run Git in the selected repository and decode output without changing directories."""
     return subprocess.run(
-        ["git", "-C", str(path), *args], check=True, capture_output=True,
-        encoding="utf-8", errors="replace",
+        ["git", "-C", str(path), *args],
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
     ).stdout
 
 
@@ -81,9 +84,15 @@ def collect(window: DateRange, path: Path, aliases: frozenset[str]) -> Result:
                 result.errors.append(f"{repo}: configure git user.name or pass --email")
                 continue
             raw = git(
-                repo, "log", "--exclude=refs/stash", "--all", "--topo-order", "--decorate=full",
+                repo,
+                "log",
+                "--exclude=refs/stash",
+                "--all",
+                "--topo-order",
+                "--decorate=full",
                 f"--since-as-filter=@{int(window.start.timestamp())}",
-                "-z", "--format=%H%x00%ct%x00%an%x00%ae%x00%P%x00%D%x00%s",
+                "-z",
+                "--format=%H%x00%ct%x00%an%x00%ae%x00%P%x00%D%x00%s",
             )
             result.items.extend(_commits(raw, repo.name, window, author, aliases))
         except (OSError, ValueError, subprocess.CalledProcessError):

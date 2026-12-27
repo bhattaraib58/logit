@@ -5,6 +5,7 @@ from logit.storage import database, repositories
 
 class LocalProvider(BlockingProvider):
     """Read user-entered work from the active SQLite database."""
+
     name = "local"
 
     def configured(self):

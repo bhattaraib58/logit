@@ -1,4 +1,5 @@
 """Shared Typer annotations for options used by multiple commands."""
+
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -11,7 +12,9 @@ Projects = Annotated[Path | None, typer.Option("-p", "--path", help="Repository 
 Zone = Annotated[str | None, typer.Option("--tz", help="IANA time zone")]
 Emails = Annotated[list[str] | None, typer.Option("--email", help="Exact Git author email (repeatable)")]
 Days = Annotated[int | None, typer.Option("-d", "--days", help="Calendar days ending today")]
-Day = Annotated[date | None, typer.Option("--date", parser=date.fromisoformat, metavar="YYYY-MM-DD", help="Select a single day")]
+Day = Annotated[
+    date | None, typer.Option("--date", parser=date.fromisoformat, metavar="YYYY-MM-DD", help="Select a single day")
+]
 Offline = Annotated[bool, typer.Option("--offline", help="Skip remote requests")]
 
 

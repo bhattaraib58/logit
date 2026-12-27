@@ -35,14 +35,23 @@ class Outlook(unittest.TestCase):
     def test_meeting_titles_and_time(self, request, access):
         zone = ZoneInfo("America/Los_Angeles")
         window = Window.ending(date(2026, 12, 23), 1, zone)
-        meeting = dict(id="1", subject="Sprint review", sensitivity="normal",
-                       start={"dateTime": "2026-12-23T18:00:00.0000000", "timeZone": "UTC"},
-                       end={"dateTime": "2026-12-23T18:30:00.0000000", "timeZone": "UTC"},
-                       isCancelled=False, isAllDay=False)
-        request.return_value = {"value": [
-            meeting, dict(meeting, id="2", sensitivity="confidential"),
-            dict(meeting, id="3", isCancelled=True), dict(meeting, id="4", isAllDay=True),
-        ]}
+        meeting = dict(
+            id="1",
+            subject="Sprint review",
+            sensitivity="normal",
+            start={"dateTime": "2026-12-23T18:00:00.0000000", "timeZone": "UTC"},
+            end={"dateTime": "2026-12-23T18:30:00.0000000", "timeZone": "UTC"},
+            isCancelled=False,
+            isAllDay=False,
+        )
+        request.return_value = {
+            "value": [
+                meeting,
+                dict(meeting, id="2", sensitivity="confidential"),
+                dict(meeting, id="3", isCancelled=True),
+                dict(meeting, id="4", isAllDay=True),
+            ]
+        }
         provider = OutlookProvider(Query(window, Path.cwd(), frozenset(), {}))
         events = list(provider.activities(window, {}))
         self.assertEqual([e.title for e in events], ["Sprint review", "Busy"])

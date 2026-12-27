@@ -5,11 +5,11 @@ from datetime import UTC, datetime
 from rich.console import Console
 
 from logit import config
+from logit.auth import credentials
 from logit.cli import runtime
 from logit.cli.arguments import Offline, Projects, Sources
-from logit.auth import credentials
-from logit.network import SourceError
 from logit.domain import DateRange
+from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.base import Query
 from logit.services import history, sync
