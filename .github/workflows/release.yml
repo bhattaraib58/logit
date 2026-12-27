@@ -87,7 +87,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: Homebrew/actions/setup-homebrew@master
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: logit-formula
           path: candidate
@@ -112,7 +112,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: logit-formula
           path: candidate
