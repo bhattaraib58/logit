@@ -35,6 +35,7 @@ Run `logit setup` to choose your projects folder, time zone and working days. Th
 
 | Command | Result |
 | --- | --- |
+| `logit setup` | Configure projects, workdays and accounts |
 | `logit` / `logit yesterday` | Today's or yesterday's activity |
 | `logit standup` | Previous working day, today, open plans and blockers |
 | `logit standup --edit --copy` | Edit a Markdown draft and copy it |
@@ -43,8 +44,16 @@ Run `logit setup` to choose your projects folder, time zone and working days. Th
 | `logit report --from 2026-12-01 --to 2026-12-15` | A summary including both dates |
 | `logit work PAY-142` | Activity linked to a ticket |
 | `logit ui` | Search and browse a timeline |
+| `logit week --format markdown > weekly.md` | Save a weekly report as Markdown |
+| `logit last 10 --format json > activity.json` | Export ten days of activity as JSON |
+| `logit standup --format slack --copy` | Copy a Slack-formatted standup |
+| `logit today --format text > today.txt` | Save today’s activity as plain text |
+| `logit doctor` | Check repositories, accounts and storage |
+| `logit --help` | Show common commands |
+| `logit help all` | List every command |
+| `logit help standup` | Show standup options and examples |
 
-On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for a daily timeline or add `--summary` for a brief. Export as text, Markdown, Slack or JSON. Try `logit week --format markdown > weekly.md`.
+On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for a daily timeline or add `--summary` for a brief.
 
 In `logit ui`, use the arrow keys to navigate, Enter to expand a group, **/** to search, **s** to filter sources and **?** for help.
 
@@ -112,4 +121,4 @@ Run `logit doctor` to check connections or `logit doctor --offline` for local ch
 
 Partial reports keep available activity and exit with code `3`. Check the warning or the JSON `complete` map before sharing.
 
-`logit help all` · [Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
+[Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
