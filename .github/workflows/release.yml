@@ -60,7 +60,7 @@ jobs:
           fi
           python3 scripts/update_formula.py "$TAG" .
           ruby -c Formula/logit.rb
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: logit-formula
           path: Formula/logit.rb
