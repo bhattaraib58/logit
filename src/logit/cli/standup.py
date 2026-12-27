@@ -17,7 +17,6 @@ from logit import config
 from logit.cli import interactive, runtime
 from logit.cli.arguments import Collection, Day, Days, Offline
 from logit.cli.sync import Sync, show_sync
-from logit.cli.timeline import Browse
 from logit.domain import DateRange, SyncResult, dates
 from logit.providers import registry
 from logit.providers.base import Query
@@ -105,7 +104,7 @@ def register(app: typer.Typer) -> None:
     app.command("last")(Last)
 
 
-type Request = Report | Browse | Sync
+type Request = Report | Sync
 
 
 def _validate(args: Request) -> None:
@@ -116,12 +115,7 @@ def _validate(args: Request) -> None:
         raise click.UsageError("Choose --offline or --refresh")
     if isinstance(args, Standup) and args.summary and args.details:
         raise click.UsageError("Choose --summary or --details")
-    if isinstance(args, Browse):
-        if not interactive.enabled():
-            raise click.UsageError("logit ui requires an interactive terminal. Use logit last N for redirected output.")
-        if args.days <= 0:
-            raise click.UsageError("Choose a positive number of days")
-    elif isinstance(args, Report) and (args.edit or args.copy) and args.format in ("rich", "json"):
+    if isinstance(args, Report) and (args.edit or args.copy) and args.format in ("rich", "json"):
         raise click.UsageError("--edit and --copy require Markdown, Slack or text")
 
 
@@ -249,11 +243,6 @@ def _show_report(args, settings, query, results, today, selected) -> bool:
         for name, result in results.items()
         if result.oldest_sync
     }
-    if args.command == "ui":
-        from logit.cli.timeline import browse
-
-        browse(report, args.rich)
-        return True
     _prepare(args, report, selected, today)
     return display(args, settings, report, selected)
 

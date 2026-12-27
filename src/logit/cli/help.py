@@ -53,7 +53,6 @@ DAILY = {
 MORE = {
     "report": ("", "Dates, monthly summaries and tickets"),
     "notes": ("", "Notes, plans, blockers and links"),
-    "ui": ("", "Browse the interactive timeline"),
     "setup": SETTINGS["setup"],
     "doctor": SETTINGS["doctor"],
     "help": ("all", "All commands, sync and accounts"),
@@ -94,7 +93,6 @@ def guide(topic=""):
         sections = [
             ("Reports", REPORTS),
             ("Notes", {"notes": ("", "List saved entries"), **NOTES}),
-            ("Timeline", {"ui": MORE["ui"]}),
             ("Setup and storage", SETTINGS),
         ]
     else:

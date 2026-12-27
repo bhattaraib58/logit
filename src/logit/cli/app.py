@@ -13,7 +13,7 @@ from typer.main import get_command
 
 from logit import profiles
 from logit.auth import credentials
-from logit.cli import auth, doctor, local, preferences, setup, standup, sync, timeline
+from logit.cli import auth, doctor, local, preferences, setup, standup, sync
 from logit.cli import help as cli_help
 from logit.cli.arguments import Collection
 from logit.domain import dates
@@ -31,7 +31,6 @@ def make_parser() -> cli_help.Group:
     app.command("config")(preferences.preferences)
     app.command("cache")(sync.cache)
     app.command("sync")(sync.Sync)
-    app.command("ui")(timeline.Browse)
     group = get_command(app)
     assert isinstance(group, cli_help.Group)
     for command in group.commands.values():

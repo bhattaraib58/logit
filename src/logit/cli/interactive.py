@@ -41,15 +41,7 @@ def key():
                     break
                 sequence += byte
             return {b"[A": "up", b"[B": "down", b"[C": "right", b"[D": "left"}.get(sequence, "escape")
-        # Dashboard search accepts complete UTF-8 characters, including non-ASCII titles.
-        if value and value[0] >= 128:
-            import codecs
-
-            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-            while value and not (char := decoder.decode(value)):
-                value = os.read(fd, 1)
-            return char.lower() if value else ""
-        return value.decode().lower()
+        return value.decode("ascii", errors="replace").lower()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 

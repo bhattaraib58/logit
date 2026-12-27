@@ -20,7 +20,7 @@ Offline = Annotated[bool, typer.Option("--offline", help="Skip remote requests")
 
 @dataclass(kw_only=True)
 class Collection:
-    """Common input for reports, the timeline and sync. Typer calls the generated constructor."""
+    """Common input for reports and sync. Typer calls the generated constructor."""
 
     ctx: typer.Context
     verbose: Annotated[bool, typer.Option("-v", "--verbose", help="Show source timing and cache details on stderr")] = (
