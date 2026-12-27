@@ -2,14 +2,14 @@
 
 import difflib
 import sys
-from collections.abc import Mapping
 from io import StringIO
 
 import click
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
-from typer.core import TyperGroup
+from typer import Context
+from typer.core import TyperArgument, TyperCommand, TyperGroup
 
 from logit.domain import dates
 
@@ -157,7 +157,7 @@ class Group(TyperGroup):
         return tuple(self.commands)
 
 
-def command_help(name: str, command: click.Command) -> str:
+def command_help(name: str, command: TyperCommand) -> str:
     """Render the actual Typer parameters in the same layout as the short guide."""
     buffer = StringIO()
     console = output(buffer)
@@ -168,11 +168,11 @@ def command_help(name: str, command: click.Command) -> str:
     )
     console.print(description + "\n")
     groups = {"Arguments": [], "Options": [], "Sources": []}
-    with click.Context(command, info_name=name, help_option_names=["-h", "--help"]) as ctx:
+    with Context(command, info_name=name, help_option_names=["-h", "--help"]) as ctx:
         for param in command.get_params(ctx):
             record = param.get_help_record(ctx)
             if record:
-                title = "Arguments" if isinstance(param, click.Argument) else "Options"
+                title = "Arguments" if isinstance(param, TyperArgument) else "Options"
                 if param.name in {"sources", "path", "email", "tz", "refresh", "offline"}:
                     title = "Sources"
                 groups[title].append(record)
@@ -191,8 +191,9 @@ def unknown(name, choices, prefix="logit"):
     raise click.UsageError(f"Unknown command {name!r}.{hint}")
 
 
-def route(argv: list[str], commands: Mapping[str, click.Command]) -> list[str]:
+def route(argv: list[str], group: Group) -> list[str]:
     """Resolve grouped spellings to the existing commands before parsing their flags."""
+    commands = group.commands
     if argv[:1] in (["-h"], ["--help"]):
         print(guide(), end="")
         raise SystemExit(0)
@@ -226,6 +227,8 @@ def route(argv: list[str], commands: Mapping[str, click.Command]) -> list[str]:
         unknown(argv[0], [*commands, "notes", "help"])
     options = argv[: argv.index("--")] if "--" in argv else argv
     if "-h" in options or "--help" in options:
-        print(command_help(argv[0], commands[argv[0]]), end="")
+        command = commands[argv[0]]
+        assert isinstance(command, TyperCommand)
+        print(command_help(argv[0], command), end="")
         raise SystemExit(0)
     return argv

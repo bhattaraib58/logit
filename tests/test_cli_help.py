@@ -79,6 +79,10 @@ def test_suggest_without_running(args, correction, capsys):
         ["sync", "-d", "3", "--date", "2026-12-01"],
         ["today", "--offline", "--refresh"],
         ["auth", "unknown", "jira"],
+        ["auth", "status", "unknown"],
+        ["cache", "clear", "--source", "local"],
+        ["today", "--format", "invalid"],
+        ["today", "--profile", "../work"],
         ["week", "--summary"],
     ],
 )

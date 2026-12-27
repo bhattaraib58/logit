@@ -15,7 +15,7 @@ from rich.console import Console
 
 from logit import config
 from logit.cli import runtime
-from logit.cli.arguments import Collection, Day, Days, Offline
+from logit.cli.arguments import Collection, Day, Days, Offline, choice
 from logit.cli.sync import Sync, show_sync
 from logit.domain import DateRange, SyncResult, dates
 from logit.providers import registry
@@ -39,7 +39,7 @@ class Report(Collection):
             "--format",
             metavar="FORMAT",
             help="text, rich, markdown, slack or json",
-            click_type=click.Choice(["text", "rich", "markdown", "slack", "json"]),
+            callback=choice(["text", "rich", "markdown", "slack", "json"]),
         ),
     ] = None
     compact: Annotated[bool | None, typer.Option("--compact/--no-compact", help="Reduce spacing and hide counts")] = (
