@@ -1,13 +1,9 @@
-"""Terminal-only controls. Always restore terminal state before launching an editor."""
+"""Keyboard controls for setup and manual entry selection."""
 
 import os
-import subprocess
 import sys
 
-from rich.console import Console
 from rich.text import Text
-
-from logit.renderers import render, terminal
 
 
 def enabled():
@@ -41,39 +37,9 @@ def key():
                     break
                 sequence += byte
             return {b"[A": "up", b"[B": "down", b"[C": "right", b"[D": "left"}.get(sequence, "escape")
-        # Dashboard search accepts complete UTF-8 characters, including non-ASCII titles.
-        if value and value[0] >= 128:
-            import codecs
-
-            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-            while value and not (char := decoder.decode(value)):
-                value = os.read(fd, 1)
-            return char.lower() if value else ""
-        return value.decode().lower()
+        return value.decode("ascii", errors="replace").lower()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
-
-
-def actions(report, compact):
-    """Keep an editable draft in memory while showing details from the original report."""
-    console = Console(markup=False, highlight=False)
-    draft = render(report, "markdown")
-    while True:
-        console.print("[c] Copy    [e] Edit    [d] Details    [q] Quit", style="bold cyan")
-        choice = key()
-        if choice in ("q", "\n", "\r", "", "\x04", "\x03"):
-            return
-        try:
-            if choice == "d":
-                terminal.show(report, compact, details=True)
-            elif choice == "e":
-                draft = terminal.edit(draft)
-                console.print(Text("\n".join(terminal.clean(line) for line in draft.splitlines())))
-            elif choice == "c" and draft:
-                terminal.copy(draft)
-                console.print("Copied to clipboard", style="green")
-        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-            console.print(f"Export failed — {exc}", style="red")
 
 
 def checklist(title, choices, selected, *, single=False, optional=False):

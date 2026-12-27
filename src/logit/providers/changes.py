@@ -96,9 +96,23 @@ def issues(window, source, project, base, get, me):
         key = f"{project}#{number}"
         link = issue["html_url" if github else "web_url"]
         author = (issue.get("user" if github else "author") or {}).get("id")
-        common = dict(kind=ActivityType.ISSUE, link=link, change_id=str(number), references=(key,))
+
+        def issue_event(suffix, at, action):
+            """Keep issue identifiers and references consistent across opening and closing events."""
+            return Activity(
+                source,
+                f"{key}/{suffix}",
+                at,
+                f"{action} · {issue['title']}",
+                project,
+                kind=ActivityType.ISSUE,
+                link=link,
+                change_id=str(number),
+                references=(key,),
+            )
+
         if author == me and opened >= window.start:
-            yield Activity(source, key + "/opened", opened, f"Opened · {issue['title']}", project, **common)
+            yield issue_event("opened", opened, "Opened")
         suffix = "events" if github else "resource_state_events"
         for event in pages(get, f"{path}/{number}/{suffix}"):
             actor = (event.get("actor" if github else "user") or {}).get("id")
@@ -106,6 +120,4 @@ def issues(window, source, project, base, get, me):
                 continue
             closed = timestamp(event["created_at"])
             if window.start <= closed < window.end:
-                yield Activity(
-                    source, f"{key}/closed/{event['id']}", closed, f"Closed · {issue['title']}", project, **common
-                )
+                yield issue_event(f"closed/{event['id']}", closed, "Closed")

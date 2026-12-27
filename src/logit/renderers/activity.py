@@ -52,24 +52,10 @@ def description(row):
     return f"{LABELS[kind]} · {row['title']}"
 
 
-def transitions(rows):
-    """Join adjacent Jira transitions only when the next source status matches."""
-    chains = []
-    for row in rows:
-        if row["kind"] != ActivityType.TICKET_TRANSITION:
-            continue
-        title = row["title"]
-        before, separator, after = title.partition(" → ")
-        if separator and chains and chains[-1].rsplit(separator, 1)[-1] == before:
-            chains[-1] += separator + after
-        else:
-            chains.append(title)
-    return " · ".join(chains)
-
-
 def state(rows):
-    """Classify the last observed status for display and follow-up suggestions."""
-    latest = transitions(rows).rsplit(" → ", 1)[-1].strip().casefold()
+    """Choose a ticket icon from the latest observed Jira transition."""
+    title = next((row["title"] for row in reversed(rows) if row["kind"] == ActivityType.TICKET_TRANSITION), "")
+    latest = title.rsplit(" → ", 1)[-1].strip().casefold()
     if latest in {"done", "closed", "resolved", "completed", "released"}:
         return "done"
     if latest in {"blocked", "on hold", "impeded"}:
@@ -77,3 +63,14 @@ def state(rows):
     if latest in {"in progress", "in development", "reopened", "review", "in review", "code review"}:
         return "active"
     return "unknown"
+
+
+def carried(report):
+    """Include older open items without repeating plans or blockers already shown by date."""
+    entries = []
+    for row in report.get("open", []):
+        if row["at"][:10] in report["days"]:
+            continue
+        prefix = f"{row['work_item']} · " if row["work_item"] else ""
+        entries.append({**row, "title": prefix + row["title"]})
+    return entries

@@ -2,6 +2,7 @@
 
 import difflib
 import sys
+from collections.abc import Mapping
 from io import StringIO
 
 import click
@@ -51,9 +52,8 @@ DAILY = {
     "add": NOTES["add"],
 }
 MORE = {
-    "report": ("", "Dates, monthly summaries and tickets"),
+    "report": ("", "Date ranges and tickets"),
     "notes": ("", "Notes, plans, blockers and links"),
-    "ui": ("", "Browse the interactive timeline"),
     "setup": SETTINGS["setup"],
     "doctor": SETTINGS["doctor"],
     "help": ("all", "All commands, sync and accounts"),
@@ -94,7 +94,6 @@ def guide(topic=""):
         sections = [
             ("Reports", REPORTS),
             ("Notes", {"notes": ("", "List saved entries"), **NOTES}),
-            ("Timeline", {"ui": MORE["ui"]}),
             ("Setup and storage", SETTINGS),
         ]
     else:
@@ -137,7 +136,7 @@ SYNTAX = {
     "unblock": "[ID]",
 }
 EXAMPLES = {
-    "standup": "standup --copy   ·   logit standup -d 10 --summary",
+    "standup": "standup --copy   ·   logit standup -d 10",
     "today": "--sources git,jira",
     "report": "report --from 2026-12-01 --to 2026-12-25",
     "sync": "sync -s jira -d 7",
@@ -164,7 +163,9 @@ def command_help(name: str, command: click.Command) -> str:
     console = output(buffer)
     syntax = " ".join(filter(None, (name, SYNTAX.get(name), "[options]")))
     console.print(Text("usage: logit " + syntax, style="bold cyan"))
-    args, description = (REPORTS | NOTES | SETTINGS | MORE).get(name, ("", "Summarize an inclusive date range."))
+    args, description = (REPORTS | NOTES | SETTINGS | MORE).get(
+        name, ("", "Show activity across an inclusive date range.")
+    )
     console.print(description + "\n")
     groups = {"Arguments": [], "Options": [], "Sources": []}
     with click.Context(command, info_name=name, help_option_names=["-h", "--help"]) as ctx:
@@ -190,7 +191,7 @@ def unknown(name, choices, prefix="logit"):
     raise click.UsageError(f"Unknown command {name!r}.{hint}")
 
 
-def route(argv: list[str], commands: dict[str, click.Command]) -> list[str]:
+def route(argv: list[str], commands: Mapping[str, click.Command]) -> list[str]:
     """Resolve grouped spellings to the existing commands before parsing their flags."""
     if argv[:1] in (["-h"], ["--help"]):
         print(guide(), end="")

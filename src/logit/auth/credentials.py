@@ -3,6 +3,7 @@ from contextvars import ContextVar
 from getpass import getpass
 
 import keyring
+from keyring.backends.chainer import ChainerBackend
 
 from logit import profiles
 from logit.auth import file_store
@@ -37,7 +38,7 @@ def native():
     # A third-party keyring plugin can use plaintext. Only use native stores.
     """Choose a supported OS keyring, refusing unknown or plaintext plugins."""
     driver = keyring.get_keyring()
-    choices = driver.backends if type(driver).__module__ == "keyring.backends.chainer" else [driver]
+    choices = driver.backends if isinstance(driver, ChainerBackend) else [driver]
     modules = {f"keyring.backends.{name}" for name in ("macOS", "Windows", "SecretService", "kwallet", "libsecret")}
     for candidate in choices:
         if ".".join(type(candidate).__module__.split(".")[:3]) in modules:

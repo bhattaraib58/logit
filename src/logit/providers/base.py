@@ -23,7 +23,10 @@ class Query:
 class ActivityProvider(Protocol):
     """Contract for locally discoverable sources that fetch normalized activity."""
 
-    name: ClassVar[str]
+    @property
+    def name(self) -> str:
+        """Identify the provider in reports and saved snapshots."""
+        ...
 
     async def is_configured(self) -> bool:
         """Check local prerequisites without contacting the remote service."""

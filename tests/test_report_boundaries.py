@@ -7,8 +7,8 @@ import pytest
 
 from logit.domain import Activity, ActivityType, DateRange, SyncResult
 from logit.domain.dates import select
+from logit.renderers.activity import statistics
 from logit.services.standup import build
-from logit.services.summary import statistics
 
 
 def test_fall_back_meeting_uses_elapsed_time_and_private_mirror():

@@ -1,5 +1,9 @@
-name: Standup tests
-on: [push, pull_request]
+name: Test Logit
+on:
+  push:
+    branches-ignore: [main]  # release.yml calls this workflow for main and version tags
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -15,7 +19,6 @@ jobs:
       - run: uv run --no-sync pytest -q
       - run: uv run --no-sync logit --help
       - run: uv run --no-sync logit --version
-      - run: uv run --no-sync --with "textual>=1" pytest -q tests/test_timeline.py
 
   storage:
     strategy:
@@ -34,15 +37,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv build --python 3.13
-      - name: Smoke test installed wheel
+      - name: Smoke test direct Git installation
         run: |
-          uv tool install --python 3.13 dist/*.whl
+          uv tool install --python 3.13 "git+file://$GITHUB_WORKSPACE@$GITHUB_SHA"
           export LOGIT_HOME="$RUNNER_TEMP/logit-home"
           cd "$RUNNER_TEMP"
-          "$(uv tool dir --bin)/logit" add "Installed from wheel"
-          "$(uv tool dir --bin)/logit" --sources local --format text | grep "Installed from wheel"
+          "$(uv tool dir --bin)/logit" add "Installed from Git"
+          "$(uv tool dir --bin)/logit" --sources local --format text | grep "Installed from Git"
 
   quality:
     runs-on: ubuntu-latest

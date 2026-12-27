@@ -13,9 +13,8 @@ from typer.main import get_command
 
 from logit import profiles
 from logit.auth import credentials
-from logit.cli import auth, doctor, local, preferences, setup, standup, sync, timeline
+from logit.cli import auth, doctor, local, preferences, setup, standup, sync
 from logit.cli import help as cli_help
-from logit.cli.arguments import Collection
 from logit.domain import dates
 from logit.network import SourceError
 
@@ -31,7 +30,6 @@ def make_parser() -> cli_help.Group:
     app.command("config")(preferences.preferences)
     app.command("cache")(sync.cache)
     app.command("sync")(sync.Sync)
-    app.command("ui")(timeline.Browse)
     group = get_command(app)
     assert isinstance(group, cli_help.Group)
     for command in group.commands.values():
@@ -58,7 +56,7 @@ def _select_profile(ctx: click.Context, param: click.Parameter, value: str | Non
 def _invoke(raw: list[str]) -> int:
     """Move a leading profile past the shortcut so Click parses both spellings alike."""
     if raw == ["--version"]:
-        print("logit " + version("logit-standup"))
+        print("logit " + version("logit"))
         return 0
     prefix = 0
     if raw[:1] == ["--profile"]:
@@ -72,7 +70,7 @@ def _invoke(raw: list[str]) -> int:
     group = make_parser()
     name, *args = cli_help.route(dates.normalize(raw[prefix:]), group.commands)
     result = group.main(args=[name, *raw[:prefix], *args], prog_name="logit", standalone_mode=False)
-    if isinstance(result, Collection):
+    if isinstance(result, (standup.Report, sync.Sync)):
         return standup.run_report(result)
     return result
 

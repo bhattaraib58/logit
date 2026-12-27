@@ -31,6 +31,8 @@ def record(ctx: typer.Context, message: str, ticket: str | None = None, date: Da
     """Record a note, plan or blocker, optionally backdated in the selected time zone."""
     settings = runtime.load()
     runtime.prune(settings)
+    if ctx.info_name is None:
+        raise click.UsageError("Expected add, plan or block")
     kind = KINDS[ctx.info_name]
     zone = timezone(tz or settings.zone)
     now = datetime.now(zone)

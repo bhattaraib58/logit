@@ -100,4 +100,4 @@ def test_version(capsys):
     from importlib.metadata import version
 
     assert main(["--version"]) == 0
-    assert capsys.readouterr().out.strip() == "logit " + version("logit-standup")
+    assert capsys.readouterr().out.strip() == "logit " + version("logit")
