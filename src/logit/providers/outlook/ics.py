@@ -12,24 +12,18 @@ import httpx
 from dateutil.rrule import rrulestr
 from dateutil.tz import tzical
 
-from logit import profiles
 from logit.auth.credentials import backend, vault
-from logit.auth.oauth import project_root
+from logit.auth.oauth import outlook_setting
 from logit.network import SourceError, session
 
 
 def subscription(*, include_saved=True):
     """Resolve environment, project and saved feed settings in precedence order."""
-    if "OUTLOOK_ICS_URL" in os.environ:
-        return os.environ["OUTLOOK_ICS_URL"].strip()
+    url = outlook_setting("OUTLOOK_ICS_URL")
+    if url is not None:
+        return url
     if backend() == "env":
         return ""
-    path = project_root() / ".env"
-    if not profiles.name() and path.is_file():
-        for line in path.read_text(encoding="utf-8-sig").splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == "OUTLOOK_ICS_URL":
-                return value.strip().strip("\"'")
     if include_saved and not os.getenv("LOGIT_OUTLOOK_TOKEN"):
         return vault("get", "outlook_ics") or ""
     return ""

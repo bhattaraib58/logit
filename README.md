@@ -149,7 +149,6 @@ Logit creates files as needed under `~/.config/logit/`. Set `LOGIT_HOME` to choo
 │   └── personal.toml
 ├── credentials/
 │   ├── google.json
-│   ├── outlook.json
 │   ├── secrets.toml                 # Only with the file backend
 │   └── profiles/work/secrets.toml
 └── data/
@@ -168,7 +167,7 @@ logit config reset    # Confirm, then move settings to a backup beside the file
 
 Reset keeps credentials, local entries and cached activity. It restores the default credential selection. To remove saved credentials, log out while their backend is selected.
 
-**Upgrading** — On first use of each profile in the default home, Logit copies its previous database from `~/.local/share/logit/` using SQLite backup. It also copies legacy `~/.config/logit/{google,outlook}-credentials.json` into `credentials/`. Existing destinations are preserved. Project files remain in place. The old copies remain on disk outside retention and cache clearing. After verifying your history and logins, you can remove the old copies. Leaving originals in place allows them to be imported again if you delete a destination. A custom `LOGIT_HOME` skips legacy imports. Explicit `LOGIT_CONFIG` and `LOGIT_DATABASE` paths take precedence for those files. Keyring entries follow the profile name regardless of home.
+**Upgrading** — On first use of each profile in the default home, Logit copies its previous database from `~/.local/share/logit/` using SQLite backup. It also copies legacy `~/.config/logit/google-credentials.json` into `credentials/`. Existing destinations are preserved. Project files remain in place. The old copies remain on disk outside retention and cache clearing. After verifying your history and logins, you can remove the old copies. Leaving originals in place allows them to be imported again if you delete a destination. A custom `LOGIT_HOME` skips legacy imports. Explicit `LOGIT_CONFIG` and `LOGIT_DATABASE` paths take precedence for those files. Keyring entries follow the profile name regardless of home.
 
 ### Credential storage
 
@@ -192,7 +191,7 @@ Switching backends leaves existing credentials in their previous store. Sign in 
 
 ## Profiles and project settings
 
-Use the arrow keys and Space to select workdays and integrations in setup. Press Enter to confirm. Automatic discovery includes Git and connected accounts. Choose fixed sources to restrict reports. Outlook offers an ICS subscription or Microsoft OAuth. OAuth requires your own client registration. Project client JSON files take precedence over `credentials/google.json` and `credentials/outlook.json` in the Logit home.
+Use the arrow keys and Space to select workdays and integrations in setup. Press Enter to confirm. Automatic discovery includes Git and connected accounts. Choose fixed sources to restrict reports. Outlook offers an ICS subscription or Microsoft OAuth. OAuth requires your own client registration. The project Google credentials file takes precedence over `credentials/google.json` in the Logit home. For Outlook, copy `.env.example` to `.env` if you do not already have one. Uncomment the lines for one connection method and replace the placeholders. Exported variables override file values. Named profiles and the environment-only backend skip `.env`, so export the variables for those invocations.
 
 ```sh
 logit --profile work setup
@@ -263,7 +262,7 @@ Pass `--sources git` for an offline report without credential checks, or `--sour
 | [Jira Cloud](#jira-cloud) | Atlassian API token | Paste it into the hidden login prompt |
 | [Google Calendar](#google-calendar) | Desktop OAuth client | `google-credentials.json` beside `pyproject.toml` |
 | [Outlook ICS](#published-ics-feed) | Published calendar link | `OUTLOOK_ICS_URL` in `.env` beside `pyproject.toml` |
-| [Outlook via Microsoft Graph](#microsoft-graph) | Microsoft desktop app registration | `outlook-credentials.json` beside `pyproject.toml` |
+| [Outlook via Microsoft Graph](#microsoft-graph) | Microsoft desktop app registration | `LOGIT_OUTLOOK_CLIENT_ID` in `.env` beside `pyproject.toml` |
 
 Run the commands below from the Logit checkout. Set up only the sources you use. Git ignores the local credential files and `.env`. Keep their contents out of chat, screenshots and commits.
 
@@ -358,7 +357,15 @@ The reader handles timed meetings, daily through yearly recurrence rules, exclus
 1. In [Microsoft Entra](https://entra.microsoft.com/), open App registrations → New registration. Name the app Logit and select the audience for the account that owns your calendar.
 2. Under Authentication → Add a platform → Mobile and desktop applications, register `http://localhost` for the system browser. See [Microsoft's desktop registration guide](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration).
 3. Under API permissions, add Microsoft Graph delegated [Calendars.ReadBasic](https://learn.microsoft.com/en-us/graph/api/calendar-list-calendarview?view=graph-rest-1.0). Logit requests offline_access at sign-in for token refresh. No client secret is needed.
-4. Copy `outlook-credentials.example.json` to `outlook-credentials.json` beside pyproject.toml. Set client_id to the Application (client) ID from Overview. For tenant_id use the Directory (tenant) ID for a single organization, `consumers` for personal accounts, `organizations` for multiple organizations or `common` for both work and personal accounts. The environment alternative is LOGIT_OUTLOOK_CLIENT_ID plus optional LOGIT_OUTLOOK_TENANT_ID.
+4. Add the following settings to `.env` beside `pyproject.toml` or export them in your shell. For a standalone installation, use the current directory. Replace the client ID with the Application (client) ID from Overview. If you previously used Outlook JSON, transfer its `client_id` and `tenant_id` manually. Logit no longer reads that file.
+
+```dotenv
+OUTLOOK_ICS_URL=
+LOGIT_OUTLOOK_CLIENT_ID=your-application-client-id
+LOGIT_OUTLOOK_TENANT_ID=common
+```
+
+Leave the ICS URL empty to select Graph. The tenant defaults to `common` for both work and personal accounts. Use `consumers` for personal accounts, `organizations` for multiple organizations, or the Directory (tenant) ID for one organization.
 
 ```sh
 uv run logit auth login outlook

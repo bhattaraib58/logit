@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID
 
-from logit import paths
+from logit import paths, profiles
 from logit.auth.credentials import backend, vault
 from logit.network import SourceError, request
 
@@ -72,29 +72,37 @@ def client(source):
     return fields
 
 
+def outlook_setting(key: str) -> str | None:
+    """Read one Outlook setting without exporting local values to other processes."""
+    if key in os.environ:
+        return os.environ[key].strip()
+    if backend() == "env" or profiles.name():
+        return None
+    path = project_root() / ".env"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            name, separator, value = line.partition("=")
+            if separator and name.strip() == key:
+                # An explicitly empty ICS URL disables any saved subscription.
+                return value.strip().strip("\"'")
+    return None
+
+
 def oauth_config(source):
     """Resolve provider endpoints, tenant and scopes for an OAuth flow."""
     authorize, endpoint, scope = PROVIDERS[source]
     if source != "outlook":
         return authorize, endpoint, scope, client(source)
 
-    path = project_root() / "outlook-credentials.json"
-    if not path.exists():
-        path = paths.client("outlook")
-        if not path.exists():
-            path = paths.home() / "outlook-credentials.json"
-    client_id = os.getenv("LOGIT_OUTLOOK_CLIENT_ID")
-    tenant = os.getenv("LOGIT_OUTLOOK_TENANT_ID")
-    try:
-        if not client_id:
-            config = json.loads(path.read_text(encoding="utf-8"))
-            client_id = str(UUID(config["client_id"]))
-            tenant = tenant or config.get("tenant_id")
-        tenant = tenant or "common"
-        if tenant not in ("common", "organizations", "consumers"):
+    client_id = outlook_setting("LOGIT_OUTLOOK_CLIENT_ID")
+    if not client_id:
+        raise SourceError("Set LOGIT_OUTLOOK_CLIENT_ID in .env or the environment for Microsoft Graph")
+    tenant = outlook_setting("LOGIT_OUTLOOK_TENANT_ID") or "common"
+    if tenant not in ("common", "organizations", "consumers"):
+        try:
             tenant = str(UUID(tenant))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        raise SourceError(f"Provide an Outlook client_id and optional tenant_id in {path}") from None
+        except ValueError:
+            raise SourceError("Use common, organizations, consumers or a tenant UUID for LOGIT_OUTLOOK_TENANT_ID") from None
     base = MICROSOFT.replace("/common/", f"/{tenant}/")
     return base + "authorize", base + "token", scope, {"client_id": client_id}
 

@@ -73,7 +73,7 @@ class Subscription(unittest.TestCase):
 
     @patch.dict("os.environ", {}, clear=True)
     def test_dotenv(self):
-        with TemporaryDirectory() as folder, patch.object(ics, "project_root", return_value=Path(folder)):
+        with TemporaryDirectory() as folder, patch("logit.auth.oauth.project_root", return_value=Path(folder)):
             self.assertEqual(ics.subscription(include_saved=False), "")
             Path(folder, ".env").write_text('# comment\nOUTLOOK_ICS_URL="https://outlook.live.com/test"\n')
             self.assertEqual(ics.subscription(), "https://outlook.live.com/test")

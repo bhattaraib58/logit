@@ -40,7 +40,7 @@ def test_env_only_never_uses_stores_or_dotenv(monkeypatch, capsys):
     with (
         patch.object(credentials, "native", side_effect=AssertionError),
         patch.object(file_store, "access", side_effect=AssertionError),
-        patch.object(ics, "project_root", side_effect=AssertionError),
+        patch("logit.auth.oauth.project_root", side_effect=AssertionError),
     ):
         assert ics.subscription() == ""
         assert oauth.access("google") == "private-example"

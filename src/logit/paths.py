@@ -73,5 +73,4 @@ def migrate():
         if profiles.name():
             legacy = legacy / "profiles" / profiles.name()
         _import(legacy / "logit.db", database(), sqlite=True)
-    for source in ("google", "outlook"):
-        _import(home() / f"{source}-credentials.json", client(source))
+    _import(home() / "google-credentials.json", client("google"))
