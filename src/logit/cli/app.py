@@ -57,7 +57,7 @@ def _select_profile(ctx: click.Context, param: click.Parameter, value: str | Non
 def _invoke(raw: list[str]) -> int:
     """Move a leading profile past the shortcut so Click parses both spellings alike."""
     if raw == ["--version"]:
-        print("logit " + version("logit-standup"))
+        print("logit " + version("logit"))
         return 0
     prefix = 0
     if raw[:1] == ["--profile"]:

@@ -1,17 +1,20 @@
 [project]
-name = "logit-standup"
-version = "2.0.0"
-description = "Build daily standups from work activity"
+name = "logit"
+version = "2.0.1"
+description = "Generate standups and activity reports from Git, Jira, code reviews, calendars and local notes"
+authors = [{ name = "Biplap Bhattarai" }]
+license = "GPL-3.0-only"
 readme = "README.md"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
-    "click>=8.2.1,<8.3",
+    # CLI options use external Click types. Typer 0.26 switched to vendored Click.
+    "click>=8.2.1,<8.4",
     "httpx>=0.28",
     "keyring>=25.7.0",
     "python-dateutil>=2.9",
     "rich>=13",
-    "typer>=0.20,<0.21",
+    "typer>=0.20,<0.26",
 ]
 
 [project.urls]
