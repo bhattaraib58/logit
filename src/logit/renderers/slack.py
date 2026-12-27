@@ -2,7 +2,7 @@
 
 from html import escape
 
-from logit.services.summary import description
+from logit.renderers.activity import carried, description
 
 
 def render(report):
@@ -19,4 +19,9 @@ def render(report):
             if row["end"]:
                 stamp += "–" + row["end"][11:16]
             lines.append(f"• {stamp}  *{group}*  {title}")
+    outstanding = carried(report)
+    if outstanding:
+        lines.append("*Still open*")
+        for entry in outstanding:
+            lines.append(f"• {entry['at'][:10]}  {escape(description(entry), quote=False)}")
     return "\n".join(lines)

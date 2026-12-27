@@ -166,13 +166,13 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
     capsys.readouterr()
     for name in events:
         REGISTRY[name].return_value.fetch = AsyncMock(side_effect=AssertionError("unexpected fetch"))
-    assert main(["standup", *options, "--offline", "--summary", "--format", "json"]) == 0
+    assert main(["standup", *options, "--offline", "--format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert all(report["complete"].values())
     assert len(report["days"][day]) == 6
-    assert len(report["standup"][0]["lines"]) == 1
-    line = report["standup"][0]["lines"][0]
-    assert all(part in line for part in ["PAY-5", "Protect retries", "Reviewed", "Pairing", "Review → Done"])
+    work = [row for row in report["days"][day] if row["work_item"] == "PAY-5"]
+    assert len(work) == 5
+    assert {"Protect retries", "PAY-5 Reviewed", "Pairing", "Review → Done"} <= {row["title"] for row in work}
     for name in events:
         REGISTRY[name].return_value.fetch.assert_not_called()
 

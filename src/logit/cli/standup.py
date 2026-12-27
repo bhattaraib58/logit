@@ -14,19 +14,16 @@ import typer
 from rich.console import Console
 
 from logit import config
-from logit.cli import interactive, runtime
+from logit.cli import runtime
 from logit.cli.arguments import Collection, Day, Days, Offline
 from logit.cli.sync import Sync, show_sync
 from logit.domain import DateRange, SyncResult, dates
 from logit.providers import registry
 from logit.providers.base import Query
-from logit.renderers import brief, render, terminal
+from logit.renderers import render, terminal
 from logit.services import history, sync
-from logit.services.brief import generate
 from logit.services.standup import build
 from logit.storage.repositories import links, pending
-
-PERIOD_LABELS = {"week": "This week", "month": "This month", "report": "Report"}
 
 
 @dataclass(kw_only=True)
@@ -51,7 +48,6 @@ class Report(Collection):
     show_empty: Annotated[bool, typer.Option("--show-empty", help="Include inactive days")] = False
     copy: Annotated[bool, typer.Option("--copy", help="Copy to clipboard")] = False
     edit: Annotated[bool, typer.Option("--edit", help="Edit before printing or copying")] = False
-    details: Annotated[bool, typer.Option("--details", help="Show the full timeline")] = False
 
 
 @dataclass(kw_only=True)
@@ -64,10 +60,10 @@ class Daily(Report):
 
 @dataclass(kw_only=True)
 class Standup(Daily):
-    """Summarize the previous working day and today."""
+    """Display the previous working day and today."""
 
-    no_input: Annotated[bool, typer.Option("--no-input", help="Print without interactive actions")] = False
-    summary: Annotated[bool, typer.Option("--summary", help="Summarize an explicit date range")] = False
+    # Older scripts disabled the prompt explicitly. Reports now always exit after printing.
+    no_input: Annotated[bool, typer.Option("--no-input", hidden=True)] = False
 
 
 @dataclass(kw_only=True)
@@ -80,7 +76,7 @@ class Work(Report):
 
 @dataclass(kw_only=True)
 class CustomRange(Report):
-    """Summarize a range including both endpoints."""
+    """Display a range including both endpoints."""
 
     start: Annotated[date, typer.Option("--from", parser=date.fromisoformat, metavar="DATE")]
     end: Annotated[date, typer.Option("--to", parser=date.fromisoformat, metavar="DATE")]
@@ -113,8 +109,6 @@ def _validate(args: Request) -> None:
         raise click.UsageError("Choose --days or --date")
     if isinstance(args, Report) and args.offline and args.refresh:
         raise click.UsageError("Choose --offline or --refresh")
-    if isinstance(args, Standup) and args.summary and args.details:
-        raise click.UsageError("Choose --summary or --details")
     if isinstance(args, Report) and (args.edit or args.copy) and args.format in ("rich", "json"):
         raise click.UsageError("--edit and --copy require Markdown, Slack or text")
 
@@ -161,7 +155,7 @@ def _period(
     return window, selected
 
 
-def _query(args, settings: config.Settings, cutoff: date | None) -> tuple[Query, date, set[str] | None]:
+def _query(args, settings: config.Settings, cutoff: date | None) -> tuple[Query, set[str] | None]:
     """Combine command overrides with the active profile, taking one reading of today."""
     try:
         zone = config.timezone(args.tz or settings.zone)
@@ -172,7 +166,7 @@ def _query(args, settings: config.Settings, cutoff: date | None) -> tuple[Query,
         raise click.UsageError(f"Invalid date range or timezone (try --tz UTC): {exc}")
     path = (args.path or settings.path).expanduser().resolve()
     aliases = frozenset(email.casefold() for email in (args.email or settings.emails))
-    return Query(window, path, aliases, settings.providers, cutoff), today, selected
+    return Query(window, path, aliases, settings.providers, cutoff), selected
 
 
 def _sources(args, settings, query: Query, mode: str):
@@ -198,7 +192,7 @@ def _collect(sources, query: Query, mode: str, warnings: dict[str, str]):
         progress = Console(stderr=True).status("Fetching " + ", ".join(sources))
     with progress:
         results = asyncio.run(sync.run(sources, query, mode=mode))
-    # Discovery failures count just like failed fetches in exports, summaries and exit codes.
+    # Discovery failures count just like failed fetches in exports and exit codes.
     for name, warning in warnings.items():
         results[name] = SyncResult(errors=[f"Source check failed: {warning}"])
     for source, result in results.items():
@@ -214,24 +208,20 @@ def _exit_status(results: dict[str, SyncResult]) -> int:
     return 3 if any(result.errors for result in results.values()) else 0
 
 
-def _prepare(args, report, selected, today: date) -> None:
+def _prepare(args, report, selected) -> None:
     """Filter after correlation so a related change on a different day can supply context."""
     if args.command == "work":
         for day, rows in report["days"].items():
             report["days"][day] = [row for row in rows if row["work_item"].casefold() == args.key.casefold()]
     if selected:
         report["days"] = {k: v for k, v in report["days"].items() if k in selected}
-    if isinstance(args, Standup) and (args.summary or (selected and not args.details)):
-        report["standup"] = generate(report, today.isoformat(), previous_pair=bool(selected))
-    if args.command in PERIOD_LABELS and not (args.details or args.show_empty):
-        report["standup"] = generate(report, today.isoformat(), period=PERIOD_LABELS[args.command])
 
 
-def _show_report(args, settings, query, results, today, selected) -> bool:
-    """Attach sync metadata and render a timeline, a standup or a period summary."""
+def _show_report(args, settings, query, results, selected) -> bool:
+    """Attach sync metadata and render the selected days."""
     associations = {**settings.providers.get("associations", {}), **links()}
     report = build(query.window, results, associations)
-    if isinstance(args, Standup) and selected and not args.details and report["complete"].get("local"):
+    if isinstance(args, Standup) and selected and report["complete"].get("local"):
         report["open"] = pending(query.window.zone, associations)
     report["sync"] = {
         name: {
@@ -243,7 +233,7 @@ def _show_report(args, settings, query, results, today, selected) -> bool:
         for name, result in results.items()
         if result.oldest_sync
     }
-    _prepare(args, report, selected, today)
+    _prepare(args, report, selected)
     return display(args, settings, report, selected)
 
 
@@ -253,7 +243,7 @@ def run_report(args: Request) -> int:
     settings = runtime.load()
     cutoff = runtime.prune(settings)
     mode = _mode(args, settings)
-    query, today, selected = _query(args, settings, cutoff)
+    query, selected = _query(args, settings, cutoff)
     sources, warnings = _sources(args, settings, query, mode)
     if not sources and not warnings:
         print("No saved history for these settings. Run logit sync first.", file=sys.stderr)
@@ -273,7 +263,7 @@ def run_report(args: Request) -> int:
     if isinstance(args, Sync):
         show_sync(results)
         return status
-    if not _show_report(args, settings, query, results, today, selected):
+    if not _show_report(args, settings, query, results, selected):
         return 1
     return status
 
@@ -294,12 +284,7 @@ def display(args, settings, report, selected) -> bool:
             report["days"] = {f"{first} – {last}": []}
     if fmt == "rich":
         compact = settings.compact if args.compact is None else args.compact
-        if "standup" in report:
-            brief.show(report, compact)
-            if args.command == "standup" and not args.format and not args.no_input and interactive.enabled():
-                interactive.actions(report, compact)
-        else:
-            terminal.show(report, compact, details=args.details)
+        terminal.show(report, compact)
     else:
         output = render(report, fmt)
         try:

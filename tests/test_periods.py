@@ -36,9 +36,10 @@ def test_period_reports(capsys):
     )
     data = json.loads(capsys.readouterr().out)
     assert list(data["days"]) == ["2024-02-28", "2024-02-29"]
-    assert "2024-02-29" in data["standup"][0]["lines"][0]
+    assert data["days"]["2024-02-29"][0]["title"] == "2024-02-29"
+    assert "standup" not in data
     assert main(["month", "--sources", "local", "--format", "text"]) == 0
-    assert "This month" in capsys.readouterr().out
+    assert capsys.readouterr().out.strip()
     with pytest.raises(SystemExit):
         main(["report", "--from", "2024-03-01", "--to", "2024-02-28"])
 

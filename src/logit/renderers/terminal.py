@@ -4,7 +4,7 @@ import os
 import shlex
 import shutil
 import subprocess
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,7 +14,7 @@ from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
-from logit.services.summary import description, state, statistics, transitions
+from logit.renderers.activity import carried, description, state, statistics
 
 
 def clean(value):
@@ -49,8 +49,8 @@ def footer(report, console):
     console.print(line)
 
 
-def work(console, entries, details):
-    """Display a linked ticket with its status chain or the underlying timed events."""
+def work(console, entries):
+    """Display each timed activity under its linked ticket."""
     symbol, color = {
         "done": ("✓", "green"),
         "blocked": ("○", "red"),
@@ -62,25 +62,14 @@ def work(console, entries, details):
     link = first["work_link"]
     title.append(clean(first["group"]), Style(bold=True, link=link if link.startswith("https://") else None))
     console.print(title)
-    if not details:
-        chain = transitions(entries)
-        if chain:
-            console.print(Text("    " + clean(chain), style=color))
-        projects = Counter(row["project"] for row in entries if row["kind"] == "commit")
-        for name, count in projects.items():
-            console.print(Text(f"    {clean(name)} · {count} commit{'s' if count != 1 else ''}", style="dim"))
-        if projects and not chain:
-            latest = next(r for r in reversed(entries) if r["kind"] == "commit")
-            console.print(Text("    " + clean(latest["title"])))
     for row in entries:
-        if details or row["kind"] not in ("commit", "ticket_transition"):
-            prefix = row["project"] + " · " if row["kind"] == "commit" else ""
-            hanging(
-                console,
-                "    " + row["at"][11:16] + "  ",
-                prefix + description(row),
-                "bold red" if row["kind"] == "blocker" else "",
-            )
+        prefix = row["project"] + " · " if row["kind"] == "commit" else ""
+        hanging(
+            console,
+            "    " + row["at"][11:16] + "  ",
+            prefix + description(row),
+            "bold red" if row["kind"] == "blocker" else "",
+        )
 
 
 def _counts(console: Console, rows) -> None:
@@ -125,18 +114,18 @@ def _meetings(console: Console, entries) -> None:
         hanging(console, "  " + stamp + "  ", prefix + row["title"], prefix_style="cyan")
 
 
-def _tree(console: Console, group: str, entries, details: bool) -> None:
+def _tree(console: Console, group: str, entries) -> None:
     """Print unlinked commits and local entries as a tree under their project."""
     if group:
         console.print(Text("  " + clean(group), style="bold green"))
     for index, row in enumerate(entries):
         branch = "  └── " if index == len(entries) - 1 else "  ├── "
-        stamp = row["at"][11:16] + "  " if details else ""
+        stamp = row["at"][11:16] + "  "
         style = "bold red" if row["kind"] == "blocker" else ""
         hanging(console, branch + stamp, description(row), style)
 
 
-def show(report, compact=False, console=None, *, details=False) -> None:
+def show(report, compact=False, console=None) -> None:
     """Render daily counts and grouped activity followed by one source status line."""
     console = console or Console()
     for day, rows in report["days"].items():
@@ -158,11 +147,18 @@ def show(report, compact=False, console=None, *, details=False) -> None:
             console.print(Text(title, style="bold cyan"))
             for group, entries in groups.items():
                 if title == "WORK":
-                    work(console, entries, details)
+                    work(console, entries)
                 elif title == "MEETINGS":
                     _meetings(console, entries)
                 else:
-                    _tree(console, group, entries, details)
+                    _tree(console, group, entries)
+    outstanding = carried(report)
+    if outstanding:
+        console.print(Text("STILL OPEN", style="bold cyan"))
+        for entry in outstanding:
+            hanging(
+                console, "  " + entry["at"][:10] + "  ", description(entry), "red" if entry["kind"] == "blocker" else ""
+            )
     footer(report, console)
 
 

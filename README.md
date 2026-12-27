@@ -3,15 +3,14 @@
 Build a standup from Git commits, ticket changes, code reviews, meetings and notes. Logit runs locally and never sends your report.
 
 ```text
-$ logit standup
-Previous workday · 2026-12-24
-- PAY-142 — Fixed duplicate refunds
-
-Today · 2026-12-25
-- Reviewed the deployment plan
-
-Plans
-- 2026-12-25  PAY-142 · Verify retries in staging
+$ logit standup --format text
+2026-12-24
+  PAY-142
+    15:20  Note · Fixed duplicate refunds
+2026-12-25
+  PAY-142
+    09:15  Note · Reviewed the deployment plan
+    10:30  Plan · Verify retries in staging
 ```
 
 ## Install
@@ -33,29 +32,26 @@ Run `logit setup` to choose your projects folder, time zone and working days. Th
 
 ## Daily commands
 
-| Command | Result |
-| --- | --- |
-| `logit setup` | Configure projects, workdays and accounts |
-| `logit` / `logit yesterday` | Today's or yesterday's activity |
-| `logit standup` | Previous working day, today, open plans and blockers |
-| `logit standup --edit --copy` | Edit a Markdown draft and copy it |
-| `logit last 10` / `logit "last friday"` | Ten days including today, or a specific day |
-| `logit week` / `logit month` | A summary of the current week or month |
-| `logit report --from 2026-12-01 --to 2026-12-15` | A summary including both dates |
-| `logit work PAY-142` | Activity linked to a ticket |
-| `logit ui` | Search and browse a timeline |
-| `logit week --format markdown > weekly.md` | Save a weekly report as Markdown |
-| `logit last 10 --format json > activity.json` | Export ten days of activity as JSON |
-| `logit standup --format slack --copy` | Copy a Slack-formatted standup |
-| `logit today --format text > today.txt` | Save today’s activity as plain text |
-| `logit doctor` | Check repositories, accounts and storage |
-| `logit --help` | Show common commands |
-| `logit help all` | List every command |
-| `logit help standup` | Show standup options and examples |
+| Command                                          | Result                                               |
+| ------------------------------------------------ | ---------------------------------------------------- |
+| `logit setup`                                    | Configure projects, workdays and accounts            |
+| `logit` / `logit yesterday`                      | Today's or yesterday's activity                      |
+| `logit standup`                                  | Previous working day, today, open plans and blockers |
+| `logit standup --edit --copy`                    | Edit a Markdown draft and copy it                    |
+| `logit last 10` / `logit "last friday"`          | Ten days including today, or a specific day          |
+| `logit week` / `logit month`                     | Daily activity this week or month                    |
+| `logit report --from 2026-12-01 --to 2026-12-15` | Daily activity including both dates                  |
+| `logit work PAY-142`                             | Activity linked to a ticket                          |
+| `logit week --format markdown > weekly.md`       | Save a weekly report as Markdown                     |
+| `logit last 10 --format json > activity.json`    | Export ten days of activity as JSON                  |
+| `logit standup --format slack --copy`            | Copy a Slack-formatted standup                       |
+| `logit today --format text > today.txt`          | Save today’s activity as plain text                  |
+| `logit doctor`                                   | Check repositories, accounts and storage             |
+| `logit --help`                                   | Show common commands                                 |
+| `logit help all`                                 | List every command                                   |
+| `logit help standup`                             | Show standup options and examples                    |
 
-On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for a daily timeline or add `--summary` for a brief.
-
-In `logit ui`, use the arrow keys to navigate, Enter to expand a group, **/** to search, **s** to filter sources and **?** for help.
+On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for ten calendar days. All reports show individual activities grouped by date. Add `--compact` to reduce spacing and hide counts.
 
 ## Track work outside Git
 
@@ -118,7 +114,5 @@ Run `logit setup`, select GitHub or GitLab and enter repositories such as `owner
 ## Troubleshooting
 
 Run `logit doctor` to check connections or `logit doctor --offline` for local checks. If commits are missing, try `logit --email you@example.com`. For missing meetings, try `logit yesterday --sources outlook --refresh` or substitute `google`. Add `--verbose` for timing and cache details.
-
-Partial reports keep available activity and exit with code `3`. Check the warning or the JSON `complete` map before sharing.
 
 [Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)

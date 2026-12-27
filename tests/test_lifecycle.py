@@ -13,7 +13,11 @@ def test_carry_forward_and_completion(command, action, label, capsys):
     assert main(args) == 0
     before = json.loads(capsys.readouterr().out)
     assert before["open"][0]["work_item"] == "ABC-5"
-    assert "Older work" in str(before["standup"])
+    for fmt in ("text", "markdown", "slack", "rich"):
+        assert main(["standup", "-s", "local", "-f", fmt]) == 0
+        output = capsys.readouterr().out
+        assert output.count("Older work") == 1
+        assert "2020-01-02" in output and "ABC-5" in output
     assert "Older work" not in str(before["days"])
     assert main([action, identity[6:12]]) == 0
     assert main([action, identity]) == 1
@@ -21,7 +25,7 @@ def test_carry_forward_and_completion(command, action, label, capsys):
     assert main(args) == 0
     after = json.loads(capsys.readouterr().out)
     assert not after["open"]
-    assert label in str(after["standup"])
+    assert label in str(after["days"])
     assert main(["2020-01-02", "-s", "local", "-f", "text"]) == 0
     original = capsys.readouterr().out
     assert "Older work" in original and label not in original

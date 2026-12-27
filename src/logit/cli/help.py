@@ -51,7 +51,7 @@ DAILY = {
     "add": NOTES["add"],
 }
 MORE = {
-    "report": ("", "Dates, monthly summaries and tickets"),
+    "report": ("", "Date ranges and tickets"),
     "notes": ("", "Notes, plans, blockers and links"),
     "setup": SETTINGS["setup"],
     "doctor": SETTINGS["doctor"],
@@ -135,7 +135,7 @@ SYNTAX = {
     "unblock": "[ID]",
 }
 EXAMPLES = {
-    "standup": "standup --copy   ·   logit standup -d 10 --summary",
+    "standup": "standup --copy   ·   logit standup -d 10",
     "today": "--sources git,jira",
     "report": "report --from 2026-12-01 --to 2026-12-25",
     "sync": "sync -s jira -d 7",
@@ -162,7 +162,9 @@ def command_help(name: str, command: click.Command) -> str:
     console = output(buffer)
     syntax = " ".join(filter(None, (name, SYNTAX.get(name), "[options]")))
     console.print(Text("usage: logit " + syntax, style="bold cyan"))
-    args, description = (REPORTS | NOTES | SETTINGS | MORE).get(name, ("", "Summarize an inclusive date range."))
+    args, description = (REPORTS | NOTES | SETTINGS | MORE).get(
+        name, ("", "Show activity across an inclusive date range.")
+    )
     console.print(description + "\n")
     groups = {"Arguments": [], "Options": [], "Sources": []}
     with click.Context(command, info_name=name, help_option_names=["-h", "--help"]) as ctx:

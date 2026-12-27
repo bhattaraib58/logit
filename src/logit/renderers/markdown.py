@@ -1,7 +1,7 @@
 import re
 from collections import defaultdict
 
-from logit.services.summary import description
+from logit.renderers.activity import carried, description
 
 
 def render(report, fmt):
@@ -27,4 +27,9 @@ def render(report, fmt):
                 if entry["end"]:
                     stamp += "–" + entry["end"][11:16]
                 lines.append(f"{prefix}{stamp}  {description(entry)}")
+    outstanding = carried(report)
+    if outstanding:
+        lines.append("## Still open" if fmt == "markdown" else "Still open")
+        for entry in outstanding:
+            lines.append(f"- {entry['at'][:10]}  {description(entry)}")
     return "\n".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line) for line in lines)
