@@ -33,7 +33,7 @@ def test_complete_index_and_command_help(capsys):
         assert "logit " + name in index
         assert help_text(capsys, "help", name) == help_text(capsys, name, "-h")
     for name in GROUPS:
-        assert help_text(capsys, name) == help_text(capsys, name, "--help")
+        assert help_text(capsys, "help", name) == help_text(capsys, name, "--help")
     details = help_text(capsys, "help", "standup")
     assert "usage: logit standup [options]" in details
     assert "Sources" in details and "logit standup --copy" in details

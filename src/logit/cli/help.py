@@ -93,7 +93,7 @@ def guide(topic=""):
     elif topic == "all":
         sections = [
             ("Reports", REPORTS),
-            ("Notes", NOTES),
+            ("Notes", {"notes": ("", "List saved entries"), **NOTES}),
             ("Timeline", {"ui": MORE["ui"]}),
             ("Setup and storage", SETTINGS),
         ]
@@ -126,15 +126,15 @@ SYNTAX = {
     "last": "N|WEEKDAY",
     "work": "KEY",
     "report": "--from DATE --to DATE",
-    "edit": "local:ID MESSAGE",
-    "remove": "local:ID",
+    "edit": "[ID] [MESSAGE]",
+    "remove": "[ID]",
     "link": "SOURCE:ID KEY",
     "unlink": "SOURCE:ID",
     "add": "MESSAGE",
     "plan": "MESSAGE",
     "block": "MESSAGE",
-    "done": "ID",
-    "unblock": "ID",
+    "done": "[ID]",
+    "unblock": "[ID]",
 }
 EXAMPLES = {
     "standup": "standup --copy   ·   logit standup -d 10 --summary",
@@ -205,6 +205,8 @@ def route(argv: list[str], commands: dict[str, click.Command]) -> list[str]:
         argv = [*argv, "--help"]
     if argv and argv[0] in GROUPS:
         topic, *rest = argv
+        if topic == "notes" and not asking and (not rest or rest[0].startswith("--profile")):
+            return argv
         if not rest or rest in (["--help"], ["-h"]):
             print(guide(topic), end="")
             raise SystemExit(0)

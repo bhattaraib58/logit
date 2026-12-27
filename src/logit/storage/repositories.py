@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -143,3 +144,15 @@ def pending(zone, associations):
             )
             for key, at, kind, title in rows
         ]
+
+
+def entries():
+    """List manual entries newest first, including their current status and link."""
+    if not location().exists():
+        return []
+    with connect() as db:
+        db.row_factory = sqlite3.Row
+        return db.execute(
+            """SELECT id, at, kind, title, closed_at, target FROM entries
+               LEFT JOIN associations ON identity = 'local:' || id ORDER BY at DESC, id"""
+        ).fetchall()
