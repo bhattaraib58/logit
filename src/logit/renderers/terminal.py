@@ -36,7 +36,7 @@ def footer(report, console):
     line = Text()
     labels = {"github": "GitHub", "gitlab": "GitLab"}
     for name, ok in report["complete"].items():
-        line.append(("✓ " if ok else "! ") + labels.get(name, name.title()) + "   ", style="green" if ok else "red")
+        line.append(("✓ " if ok else "! ") + (labels.get(name) or name.title()) + "   ", style="green" if ok else "red")
     console.rule(style="dim")
     calendars = [name for name in ("google", "outlook") if name in report["complete"]]
     if calendars and not any(row["end"] for rows in report["days"].values() for row in rows):

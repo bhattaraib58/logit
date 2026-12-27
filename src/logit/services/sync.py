@@ -4,6 +4,7 @@ import asyncio
 import sqlite3
 from collections.abc import Mapping, Sequence
 from time import perf_counter
+from typing import Literal, overload
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
@@ -31,6 +32,21 @@ async def discover(query: Query, requested: Sequence[str] | None = None) -> tupl
     return ready, warnings
 
 
+@overload
+async def run(sources: Sequence[str], query: Query, *, diagnose: Literal[True]) -> dict[str, HealthStatus]: ...
+
+
+@overload
+async def run(
+    sources: Sequence[str],
+    query: Query,
+    *,
+    diagnose: Literal[False] = False,
+    cursors: Mapping[str, str] | None = None,
+    mode: str = "live",
+) -> dict[str, SyncResult]: ...
+
+
 async def run(
     sources: Sequence[str],
     query: Query,
@@ -38,7 +54,7 @@ async def run(
     diagnose: bool = False,
     cursors: Mapping[str, str] | None = None,
     mode: str = "live",
-) -> dict[str, HealthStatus | SyncResult]:
+) -> Mapping[str, HealthStatus | SyncResult]:
     """Fetch or diagnose sources concurrently and return results in request order."""
     limit = asyncio.Semaphore(4)
     saved, errors = history.available(query, sources) if mode in ("auto", "refresh") else ({}, {})

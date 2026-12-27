@@ -15,7 +15,6 @@ from logit import profiles
 from logit.auth import credentials
 from logit.cli import auth, doctor, local, preferences, setup, standup, sync
 from logit.cli import help as cli_help
-from logit.cli.arguments import Collection
 from logit.domain import dates
 from logit.network import SourceError
 
@@ -71,7 +70,7 @@ def _invoke(raw: list[str]) -> int:
     group = make_parser()
     name, *args = cli_help.route(dates.normalize(raw[prefix:]), group.commands)
     result = group.main(args=[name, *raw[:prefix], *args], prog_name="logit", standalone_mode=False)
-    if isinstance(result, Collection):
+    if isinstance(result, (standup.Report, sync.Sync)):
         return standup.run_report(result)
     return result
 

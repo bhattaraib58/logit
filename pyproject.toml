@@ -38,5 +38,5 @@ dev = ["pytest>=9"]
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
-include = ["src/logit/domain", "src/logit/services", "src/logit/providers/base.py"]
+include = ["src/logit"]
 extraPaths = ["src"]

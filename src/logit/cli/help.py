@@ -2,6 +2,7 @@
 
 import difflib
 import sys
+from collections.abc import Mapping
 from io import StringIO
 
 import click
@@ -190,7 +191,7 @@ def unknown(name, choices, prefix="logit"):
     raise click.UsageError(f"Unknown command {name!r}.{hint}")
 
 
-def route(argv: list[str], commands: dict[str, click.Command]) -> list[str]:
+def route(argv: list[str], commands: Mapping[str, click.Command]) -> list[str]:
     """Resolve grouped spellings to the existing commands before parsing their flags."""
     if argv[:1] in (["-h"], ["--help"]):
         print(guide(), end="")

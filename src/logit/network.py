@@ -35,7 +35,8 @@ def request(url, *, auth=None, params=None, form=None):
     if auth:
         headers["Authorization"] = auth
     with session() as client:
-        for attempt in range(3):
+        attempt = 0
+        while True:
             try:
                 response = client.request("POST" if form else "GET", url, params=params, data=form, headers=headers)
                 if response.is_success:
@@ -47,5 +48,6 @@ def request(url, *, auth=None, params=None, form=None):
                 if form or attempt == 2 or code not in (429, 502, 503, 504) or not delay.isdigit() or int(delay) > 10:
                     raise SourceError(f"HTTP {code}. Check permissions and account settings.")
                 time.sleep(int(delay))
+                attempt += 1
             except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
                 raise SourceError("Network error or invalid response") from None
