@@ -84,6 +84,6 @@ Logit automatically includes connected accounts. Use `--sources git,jira` to nar
 
 - [Reports, exports and keyboard shortcuts](docs/usage.md) · [Profiles and offline history](docs/usage.md#profiles)
 - [Credential storage and privacy](docs/integrations.md#credential-storage) · [Troubleshooting](docs/usage.md#troubleshooting)
-- [Contributing and releases](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
+- [Contributing](CONTRIBUTING.md) · [GPL-3.0 license](LICENSE)
 
 Run `logit --help` for shortcuts or `logit help all` for the full command list.
