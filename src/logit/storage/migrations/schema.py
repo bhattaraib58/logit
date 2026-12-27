@@ -19,4 +19,8 @@ MIGRATIONS = (
             PRIMARY KEY(source, scope, day)
         )""",
     ),
+    (
+        "ALTER TABLE entries ADD COLUMN closed_at TEXT",
+        "CREATE INDEX entries_closed ON entries(closed_at)",
+    ),
 )

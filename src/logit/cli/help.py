@@ -25,6 +25,8 @@ REPORTS = {
 NOTES = {
     "add": ('"Helped debug login"', "Record work"),
     "plan": ('"Test the fix"', "Save a next step"),
+    "done": ("ID", "Complete a plan"),
+    "unblock": ("ID", "Resolve a blocker"),
     "block": ('"Waiting on access"', "Record a blocker"),
     "edit": ('local:ID "New text"', "Change a saved entry"),
     "remove": ("local:ID", "Delete a saved entry"),
@@ -131,6 +133,8 @@ SYNTAX = {
     "add": "MESSAGE",
     "plan": "MESSAGE",
     "block": "MESSAGE",
+    "done": "ID",
+    "unblock": "ID",
 }
 EXAMPLES = {
     "standup": "standup --copy   ·   logit standup -d 10 --summary",

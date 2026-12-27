@@ -37,6 +37,16 @@ def record(ctx: typer.Context, message: str, ticket: str | None = None, date: Da
     return 0
 
 
+def finish(ctx: typer.Context, identity: str) -> int:
+    """Record an outcome for an open plan or blocker in the active profile."""
+    runtime.load()
+    kind = ActivityType.PLAN if ctx.info_name == "done" else ActivityType.BLOCKER
+    key = repositories.resolve(identity)
+    repositories.finish(key, kind)
+    print(f"Closed {kind.value} {key}")
+    return 0
+
+
 def edit(identity: Entry, message: str) -> int:
     """Change the text of a local entry without changing its links."""
     runtime.prune(runtime.load())
@@ -69,5 +79,7 @@ def register(app: typer.Typer) -> None:
     """Register local commands, sharing one signature for all three entry kinds."""
     for command in KINDS:
         app.command(command)(record)
+    for command in ("done", "unblock"):
+        app.command(command)(finish)
     for handler in (edit, remove, link, unlink):
         app.command()(handler)

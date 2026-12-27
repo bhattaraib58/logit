@@ -12,7 +12,7 @@ def add(kind, title, at, target=None):
     identity = uuid4().hex
     with connect() as db:
         db.execute(
-            "INSERT INTO entries VALUES (?,?,?,?)",
+            "INSERT INTO entries(id, at, kind, title) VALUES (?,?,?,?)",
             (identity, at.astimezone(UTC).isoformat(), kind.value, title.strip()),
         )
         if target:
@@ -50,10 +50,30 @@ def activities(window):
             "SELECT id, at, kind, title FROM entries WHERE at >= ? AND at < ? ORDER BY at, id",
             (window.start.isoformat(), window.end.isoformat()),
         )
-        return [
+        items = [
             Activity("local", key, datetime.fromisoformat(at), title, kind=ActivityType(kind))
             for key, at, kind, title in rows
         ]
+        # Closing an entry adds a dated outcome without moving the original activity.
+        closed = db.execute(
+            """SELECT e.id, closed_at, kind, title, target FROM entries e
+               LEFT JOIN associations ON identity = 'local:' || e.id
+               WHERE closed_at >= ? AND closed_at < ?""",
+            (window.start.isoformat(), window.end.isoformat()),
+        )
+        for key, at, kind, title, target in closed:
+            label = "Completed" if kind == ActivityType.PLAN else "Unblocked"
+            items.append(
+                Activity(
+                    "local",
+                    key + "/closed",
+                    datetime.fromisoformat(at),
+                    f"{label} · {title}",
+                    kind=ActivityType.NOTE,
+                    association=target or "",
+                )
+            )
+        return items
 
 
 def revise(identity, message):
@@ -71,3 +91,55 @@ def revise(identity, message):
             changed = db.execute("UPDATE entries SET title=? WHERE id=?", (message.strip(), key))
         if not changed.rowcount:
             raise ValueError("Local entry not found")
+
+
+def resolve(identity: str) -> str:
+    """Accept only unique hexadecimal prefixes, optionally prefixed by local:."""
+    prefix = identity.removeprefix("local:").lower()
+    if len(prefix) < 4 or any(char not in "0123456789abcdef" for char in prefix):
+        raise ValueError("Use a local ID or at least four hexadecimal characters")
+    if not location().exists():
+        raise ValueError("Local entry not found")
+    with connect() as db:
+        matches = db.execute("SELECT id FROM entries WHERE id LIKE ? LIMIT 2", (prefix + "%",)).fetchall()
+    if not matches:
+        raise ValueError("Local entry not found")
+    if len(matches) > 1:
+        raise ValueError("Ambiguous ID. Use a longer prefix")
+    return "local:" + matches[0][0]
+
+
+def finish(identity: str, kind: ActivityType) -> None:
+    """Close a matching open entry once, leaving future entries untouched."""
+    if kind not in (ActivityType.PLAN, ActivityType.BLOCKER):
+        raise ValueError("Only plans and blockers can be closed")
+    now = datetime.now(UTC).isoformat()
+    with connect() as db:
+        changed = db.execute(
+            "UPDATE entries SET closed_at=? WHERE id=? AND kind=? AND at<=? AND closed_at IS NULL",
+            (now, identity.removeprefix("local:"), kind, now),
+        )
+        if not changed.rowcount:
+            raise ValueError(f"Expected an open {kind.value} dated no later than now")
+
+
+def pending(zone, associations):
+    """List unresolved plans and blockers across the entire active profile."""
+    if not location().exists():
+        return []
+    with connect() as db:
+        rows = db.execute(
+            """SELECT id, at, kind, title FROM entries WHERE kind IN ('plan','blocker')
+               AND closed_at IS NULL AND at <= ? ORDER BY at, id""",
+            (datetime.now(UTC).isoformat(),),
+        )
+        return [
+            dict(
+                identity="local:" + key,
+                kind=kind,
+                title=title,
+                work_item=associations.get("local:" + key, ""),
+                at=datetime.fromisoformat(at).astimezone(zone).isoformat(),
+            )
+            for key, at, kind, title in rows
+        ]

@@ -98,9 +98,18 @@ def generate(report, today, previous_pair=False, period=None):
     meetings, plans, blockers, suggestions = [], [], [], []
     tickets = defaultdict(list)
     planned = set()
+    # Open items keep their original dates and are never copied into today's timeline.
+    for entry in report.get("open", []):
+        key = entry["work_item"]
+        planned.add(key)
+        prefix = f"{key} · " if key else ""
+        target = plans if entry["kind"] == Kind.PLAN else blockers
+        target.append(f"{entry['at'][:10]}  {prefix}{entry['title']}")
     for day, rows in days.items():
         for row in rows:
             kind = row["kind"]
+            if "open" in report and kind in (Kind.PLAN, Kind.BLOCKER):
+                continue
             prefix = f"{row['work_item']} · " if row["work_item"] else ""
             if day == today and kind in (Kind.PLAN, Kind.BLOCKER):
                 planned.add(row["work_item"])

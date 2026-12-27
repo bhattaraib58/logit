@@ -119,7 +119,7 @@ uv run logit work PAY-142 -d 14
 uv run logit work PAY-142 --sources local --format slack
 ```
 
-Use `--date YYYY-MM-DD` on `add`, `plan` or `block` to backdate an entry. A blocker records a point in time. The report does not infer whether it is still open. Slack output is copyable text and sends nothing.
+Use `--date YYYY-MM-DD` on `add`, `plan` or `block` to backdate an entry. Plans and blockers (including existing ones) stay open until you run `logit done ID` or `logit unblock ID`. The default standup carries them forward with their original dates when `local` is included. Its JSON includes an `open` list. Completion adds a dated outcome, preserving the original timeline. Explicit date reports only show events in the selected range. Use a full local ID or a unique prefix of at least four hexadecimal characters. Slack output is copyable text and sends nothing.
 
 Use the ID printed when saving an entry to update it with `uv run logit edit local:ID "Revised text"` or delete it with `uv run logit remove local:ID`. These commands affect only local entries.
 

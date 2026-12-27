@@ -25,7 +25,7 @@ from logit.renderers import brief, render, terminal
 from logit.services import history, sync
 from logit.services.brief import generate
 from logit.services.standup import build
-from logit.storage.repositories import links
+from logit.storage.repositories import links, pending
 
 PERIOD_LABELS = {"week": "This week", "month": "This month", "report": "Report"}
 
@@ -237,6 +237,8 @@ def _show_report(args, settings, query, results, today, selected) -> bool:
     """Attach sync metadata and render a timeline, a standup or a period summary."""
     associations = {**settings.providers.get("associations", {}), **links()}
     report = build(query.window, results, associations)
+    if isinstance(args, Standup) and selected and not args.details and report["complete"].get("local"):
+        report["open"] = pending(query.window.zone, associations)
     report["sync"] = {
         name: {
             "cached_days": result.cached_days,
