@@ -2,6 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 from rich.console import Console
+from rich.text import Text
 
 from logit.auth import oauth
 
@@ -11,7 +12,7 @@ from logit.auth import oauth
 @pytest.mark.parametrize("result", [True, False, OSError("no browser")])
 def test_browser_login_manual_fallback(source, provider, result, terminal, monkeypatch, capsys):
     monkeypatch.setenv("TERM", "xterm-256color")
-    monkeypatch.setattr(oauth, "Console", lambda **kw: Console(**kw, force_terminal=terminal, width=90))
+    monkeypatch.setattr(oauth, "Console", lambda **kw: Console(**kw, force_terminal=terminal, width=40))
     fields = {"client_id": "example", "client_secret": "private-secret"}
     monkeypatch.setattr(oauth, "oauth_config", lambda *_: ("https://example.org/login", "token", "read", fields))
     monkeypatch.setattr(oauth, "request", Mock(return_value={"refresh_token": "saved-token"}))
@@ -34,13 +35,10 @@ def test_browser_login_manual_fallback(source, provider, result, terminal, monke
 
     def launch(url):
         prompt = capsys.readouterr().err
-        assert provider in prompt and "\n\n" in prompt
+        assert provider in " ".join(Text.from_ansi(prompt).plain.split()) and "\n\n" in prompt
         if terminal:
             assert "\x1b]8;" in prompt and f";{url}\x1b\\" in prompt
-            assert f"Open {provider} sign-in" in prompt
-            assert url not in prompt.splitlines()
-        else:
-            assert url in prompt.splitlines()
+        assert Text.from_ansi(prompt).plain.splitlines().count(url) == 1
         assert "private-secret" not in prompt and "code_verifier=" not in prompt
         if isinstance(result, Exception):
             raise result
@@ -49,4 +47,6 @@ def test_browser_login_manual_fallback(source, provider, result, terminal, monke
     monkeypatch.setattr(oauth, "HTTPServer", Server)
     monkeypatch.setattr(oauth.webbrowser, "open", launch)
     assert oauth.login(source) == "saved-token"
-    assert ("Use the link above" in capsys.readouterr().err) == (result is not True)
+    followup = capsys.readouterr().err
+    assert ("Use the link above" in followup) == (result is not True)
+    assert "https://" not in followup

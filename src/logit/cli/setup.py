@@ -49,7 +49,7 @@ def _preferences(settings):
     zone = Prompt.ask("Time zone (local or IANA name)", default=settings.zone)
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
-    automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
+    automatic = Confirm.ask("Automatically include Git and connected accounts in reports?", default=not settings.sources)
     sources = (
         ()
         if automatic
@@ -75,7 +75,17 @@ def _accounts(sources):
     choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
     if not choices or not Confirm.ask("Connect or update accounts now?", default=False):
         return ()
-    return (source for source, label in choices.items() if Confirm.ask(f"Connect {label}?", default=False))
+    if interactive.enabled():
+        return interactive.checklist("Select accounts to connect or update (Enter skips)", choices, (), optional=True)
+    prompt = f"Accounts to connect ({', '.join(choices)}, comma-separated, Enter skips)"
+    while True:
+        answer = Prompt.ask(prompt, default="").strip()
+        if not answer:
+            return ()
+        selected = tuple(dict.fromkeys(value.strip().lower() for value in answer.split(",")))
+        if all(name in choices for name in selected):
+            return selected
+        print("Choose only from " + ", ".join(choices))
 
 
 def _outlook() -> None:
@@ -108,7 +118,7 @@ def wizard(settings) -> int:
         return 0
     save(new)
     print("Preferences saved. Existing logins are unchanged.")
-    print("You can connect accounts later with logit auth login outlook --ics or logit auth login jira.")
+    print("You can connect accounts later with logit auth login. See logit auth --help.")
     for source in _accounts(new.sources):
         print()
         _connect(source, new)

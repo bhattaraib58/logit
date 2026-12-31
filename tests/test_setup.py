@@ -65,10 +65,10 @@ class Setup(unittest.TestCase):
             config.load()
 
     def test_wizard_adds_repository_once(self):
-        answers = [str(self.path.parent), "UTC", "mon,tue", "github", "org/repo, org/repo"]
+        answers = [str(self.path.parent), "UTC", "mon,tue", "github", "github", "org/repo, org/repo"]
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
-            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True, True]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True]),
             patch("logit.cli.setup.manage") as auth,
             redirect_stdout(StringIO()),
         ):
@@ -135,3 +135,45 @@ def test_skip_account_setup_in_terminal():
     ):
         assert tuple(_accounts(())) == ()
         confirm.assert_called_once_with("Connect or update accounts now?", default=False)
+
+
+def test_automatic_reports_only_connect_checked_accounts(tmp_path):
+    with (
+        patch("logit.cli.setup.interactive.enabled", return_value=True),
+        patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
+        patch("logit.cli.setup.Confirm.ask", side_effect=[True, False, True, True]),
+        patch("logit.cli.setup.interactive.checklist", side_effect=[("mon",), ("jira",)]) as checklist,
+        patch("logit.cli.setup._connect") as connect,
+    ):
+        assert main(["setup"]) == 0
+    assert checklist.call_args.args[2] == ()
+    assert checklist.call_args.kwargs["optional"]
+    connect.assert_called_once()
+    assert connect.call_args.args[0] == "jira"
+    assert config.load().sources == ()
+
+
+def test_manual_sources_filter_account_picker():
+    from logit.cli.setup import _accounts
+
+    with (
+        patch("logit.cli.setup.interactive.enabled", return_value=True),
+        patch("logit.cli.setup.Confirm.ask", return_value=True) as confirm,
+        patch("logit.cli.setup.interactive.checklist", return_value=()) as checklist,
+    ):
+        assert _accounts(("git", "local")) == ()
+        confirm.assert_not_called()
+        assert _accounts(("git", "github", "jira")) == ()
+        assert set(checklist.call_args.args[1]) == {"github", "jira"}
+
+
+def test_typed_account_selection_rejects_unselected_sources():
+    from logit.cli.setup import _accounts
+
+    with (
+        patch("logit.cli.setup.interactive.enabled", return_value=False),
+        patch("logit.cli.setup.Confirm.ask", return_value=True),
+        patch("logit.cli.setup.Prompt.ask", side_effect=["gitlab", "jira, github", ""]),
+    ):
+        assert _accounts(("jira", "github")) == ("jira", "github")
+        assert _accounts(()) == ()

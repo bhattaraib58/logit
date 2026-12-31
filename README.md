@@ -32,7 +32,7 @@ brew install logit
 ### First run
 
 1. Run `logit setup` to choose your projects folder, time zone, working days and sources. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
-2. Save your preferences and select the accounts to connect. For **Outlook Calendar → Calendar subscription (ICS)**, paste your private ICS link at the hidden prompt. This works from any directory without a `.env` file.
+2. Save your preferences. Choose **Connect or update accounts now?** to open the account picker. Use Space to select accounts and Enter to confirm. Press Enter with nothing selected to skip. Automatic report discovery leaves all accounts unchecked. For **Outlook Calendar**, choose the published ICS feed and paste your private link at the hidden prompt. This works from any directory without a `.env` file.
 3. Run `logit doctor` to check connections, then `logit` to see today's activity.
 
 To try Git alone, run `logit --sources git` inside a repository.
@@ -133,7 +133,7 @@ Logit includes connected accounts automatically. Use `logit yesterday --sources 
 <details>
 <summary>Outlook Calendar</summary>
 
-**ICS subscription** works without an Azure app. In [Outlook Calendar](https://outlook.live.com/calendar/), open **Settings → Calendar → Shared calendars → Publish a calendar**. Choose the detail level, publish and copy the **ICS** link. Run `logit setup`, choose Outlook → Calendar subscription and paste the link. Anyone with the link can read the published details. Select **Unpublish** in Outlook to revoke it.
+**ICS subscription** works without an Azure app. In [Outlook Calendar](https://outlook.live.com/calendar/), open **Settings → Calendar → Shared calendars → Publish a calendar**. Choose the detail level, publish and copy the **ICS** link. Run `logit setup`, select Outlook Calendar, choose the published ICS feed and paste the link. Anyone with the link can read the published details. Select **Unpublish** in Outlook to revoke it.
 
 **Microsoft Graph** supports multiple calendars. In [Microsoft Entra](https://entra.microsoft.com/), register a desktop app with the redirect URI `http://localhost` and delegated `Calendars.ReadBasic` permission. Run `logit auth login outlook`, enter the application ID and press Enter for the default tenant (`common`), or enter your tenant ID. Complete sign-in in your browser.
 

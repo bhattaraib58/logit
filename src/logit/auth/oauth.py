@@ -76,11 +76,8 @@ def login(source, registration=None):
         console.print(f"Opening your browser for {provider} sign-in.", style="bold cyan")
         console.print("Finish signing in, then return to Logit.")
         console.print()
-        console.print("If no tab opens, use this link on this computer:")
-        if console.is_terminal and not console.is_dumb_terminal:
-            console.print(Text(f"Open {provider} sign-in", style=f"bold underline blue link {url}"))
-        else:
-            console.print(Text(url), soft_wrap=True)
+        console.print("If no tab opens, click or copy this link on this computer:")
+        console.print(Text(url, style=f"underline blue link {url}"), soft_wrap=True)
         console.print()
         console.print("Waiting up to 3 minutes. Press Ctrl+C to cancel.", style="dim")
         console.print()
@@ -90,8 +87,6 @@ def login(source, registration=None):
             opened = False
         if not opened:
             console.print("Could not open the browser automatically. Use the link above.", style="yellow")
-            if console.is_terminal and not console.is_dumb_terminal:
-                console.print(Text(url), soft_wrap=True)
         server.timeout = 1
         deadline = time.monotonic() + 180
         while not response and time.monotonic() < deadline:
