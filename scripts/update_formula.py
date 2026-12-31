@@ -11,6 +11,20 @@ FORMULA = Path("Formula/logit.rb")
 RELEASES = "https://github.com/bhattaraib58/logit/releases/download"
 
 
+def pending_tag() -> str:
+    """Retry a missing archive pin for the current stable project version."""
+    with Path("pyproject.toml").open("rb") as project:
+        version = tomllib.load(project)["project"]["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        return ""
+    tag = f"v{version}"
+    url = f"{RELEASES}/{tag}/logit-{version}.tar.gz"
+    formula = FORMULA.read_text().splitlines()
+    if f'  url "{url}"' in formula and f'  version "{version}"' in formula:
+        return ""
+    return tag
+
+
 def update(tag: str, directory: Path) -> None:
     """Reject downgrades, checksum mismatches and incorrectly versioned archives."""
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
@@ -43,4 +57,7 @@ def update(tag: str, directory: Path) -> None:
 
 
 if __name__ == "__main__":
-    update(sys.argv[1], Path(sys.argv[2]))
+    if sys.argv[1:] == ["--pending"]:
+        print(pending_tag())
+    else:
+        update(sys.argv[1], Path(sys.argv[2]))

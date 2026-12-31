@@ -121,3 +121,21 @@ def test_date_shortcuts_share_the_detailed_report(command, capsys):
         assert "First change" in text and "Second change" in text
         if fmt == "json":
             assert "standup" not in json.loads(text)
+
+
+def test_interactive_standup_prints_details_and_exits(monkeypatch, capsys):
+    import sys
+
+    from logit.cli import interactive
+
+    for title in ("Inspect logs", "Verify retries"):
+        assert main(["add", title]) == 0
+    capsys.readouterr()
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(interactive, "key", lambda: pytest.fail("Standup requested a keypress"))
+    assert main(["standup", "--sources", "local"]) == 0
+    output = capsys.readouterr().out
+    assert "Inspect logs" in output and "Verify retries" in output
+    assert "Copy" not in output and "Details" not in output

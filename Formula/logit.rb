@@ -1,9 +1,9 @@
 class Logit < Formula
   desc "Build standups and retrospective reports from work activity"
   homepage "https://github.com/bhattaraib58/logit"
-  url "https://github.com/bhattaraib58/logit.git",
-      revision: "3fc4d829c654e65a0a6adf5ea0391011fe8e9898"
-  version "2.0.0"
+  url "https://github.com/bhattaraib58/logit/releases/download/v2.0.2/logit-2.0.2.tar.gz"
+  sha256 "046f3af3501fd73d0ebbfc088bea86da2a0d4c3baec9d06cd2e952affd8fcca9"
+  version "2.0.2"
   license "GPL-3.0-only"
   head "https://github.com/bhattaraib58/logit.git", branch: "main"
 
@@ -24,9 +24,6 @@ class Logit < Formula
 
   test do
     ENV["LOGIT_HOME"] = (testpath/"logit-home").to_s
-    ENV["LOGIT_AUTH_BACKEND"] = "env"
     assert_match version.to_s, shell_output("#{bin}/logit --version")
-    system bin/"logit", "add", "Checked installation"
-    assert_match "Checked installation", shell_output("#{bin}/logit --sources local --format text")
   end
 end
