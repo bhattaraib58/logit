@@ -23,8 +23,8 @@ class Correlation(unittest.TestCase):
         ]
         (work,) = correlate(reversed(items), {"local:6": "PAY-142"})
         self.assertEqual(work.title, "PAY-142 · Refund")
-        self.assertEqual(work.related, ("SUP-2",))
-        self.assertCountEqual(items, work.activities)
+        self.assertEqual(work.references[items[4]], ("PAY-142", "SUP-2"))
+        self.assertCountEqual(items, work.references)
 
     def test_issue_scoping_and_manual_priority(self):
         now = datetime.now(UTC)
@@ -32,8 +32,8 @@ class Correlation(unittest.TestCase):
         b = Activity("local", "2", now, "beta#8", "other", kind=Kind.NOTE)
         c = Activity("git", "3", now, "PAY-9", "repo", kind=Kind.COMMIT, association="alpha#8")
         groups = {w.key: w for w in correlate([a, b, c])}
-        self.assertCountEqual(groups["alpha#8"].activities, [a, c])
-        self.assertEqual(groups["beta#8"].activities, (b,))
+        self.assertCountEqual(groups["alpha#8"].references, [a, c])
+        self.assertEqual(groups["beta#8"].references[b], ("beta#8",))
 
     def test_branch_stops_at_shared_history(self):
         with TemporaryDirectory() as folder:
@@ -61,3 +61,31 @@ class Correlation(unittest.TestCase):
         second = Activity("local", "note", now, "Check #17", "acme/repo-2", kind=Kind.NOTE)
         (work,) = correlate([first, second])
         self.assertEqual(work.key, "acme/repo-2#17")
+
+
+def test_one_reference_scan_per_event_and_no_cross_row_references():
+    from unittest.mock import patch
+
+    from logit.domain import SyncResult
+    from logit.renderers import render
+    from logit.services import correlation
+    from logit.services.standup import build
+
+    now = datetime.now(UTC)
+    window = DateRange.ending(now.date(), 1, UTC)
+    events = [
+        Activity("github", "1/review/2", now, "Check OPS-7", "repo", change_id="1", kind=Kind.CODE_REVIEW),
+        Activity("github", "1", now, "PAY-5 and OPS-8", "repo", change_id="1", kind=Kind.PULL_REQUEST),
+        Activity("local", "3", now, "Retry OPS-9 and OPS-9", kind=Kind.NOTE),
+    ]
+    with patch.object(correlation, "references", wraps=correlation.references) as scan:
+        report = build(window, {"fixture": SyncResult(events)}, {"local:3": "PAY-5"})
+        for fmt in ("text", "markdown", "json", "slack"):
+            render(report, fmt)
+        assert scan.call_count == len(events)
+    rows = report["days"][str(now.date())]
+    assert {row["id"]: row["related"] for row in rows} == {
+        "1": ["PAY-5", "OPS-8"],
+        "1/review/2": ["PAY-5", "OPS-7"],
+        "3": ["PAY-5", "OPS-9"],
+    }

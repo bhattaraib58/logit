@@ -16,7 +16,11 @@ def test_config_roundtrip_and_profile_isolation(capsys):
     for profile in ([], ["--profile", "work"]):
         assert main([*profile, "auth", "status", "github"]) == 0
         assert "No saved account" in capsys.readouterr().out
-        with patch.object(credentials, "getpass", return_value='test"secret'):
+        with (
+            patch.object(credentials, "getpass", return_value='test"secret'),
+            patch("logit.auth.credentials.Prompt.ask", return_value="team/project"),
+            patch("logit.providers.changes.request", side_effect=[{"id": 1}, [], []]),
+        ):
             assert main([*profile, "auth", "login", "github"]) == 0
         assert main([*profile, "config"]) == 0
         assert main([*profile, "auth", "status", "github"]) == 0
@@ -41,14 +45,10 @@ def test_ignores_external_credentials(tmp_path, monkeypatch):
     with pytest.raises(SourceError):
         oauth.access("google", settings_file.read().get("google", {}))
     with (
-        patch("logit.cli.setup.interactive.enabled", return_value=False),
-        patch("logit.cli.setup.Prompt.ask", return_value="ics"),
         patch.object(credentials, "getpass", return_value="private-link") as prompt,
-        patch.object(ics, "download", return_value="BEGIN:VCALENDAR"),
+        patch.object(ics, "download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"),
     ):
-        from logit.cli.setup import _outlook
-
-        _outlook({})
+        credentials.login("outlook", {}, use_ics=True)
         prompt.assert_called_once()
     assert settings_file.read()["outlook"]["ics_url"] == "private-link"
 
@@ -94,7 +94,7 @@ def test_outlook_switch_and_logout():
     assert settings_file.read()["outlook"] == {"client_id": "app", "tenant_id": "common", "refresh_token": "refresh"}
     with (
         patch.object(credentials, "getpass", return_value="second"),
-        patch.object(ics, "download", return_value="BEGIN:VCALENDAR"),
+        patch.object(ics, "download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"),
     ):
         assert main(["auth", "login", "outlook", "--ics"]) == 0
     assert (

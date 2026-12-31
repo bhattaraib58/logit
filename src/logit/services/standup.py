@@ -5,7 +5,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from logit.domain import Activity, DateRange, SyncResult, WorkItem
-from logit.services.correlation import correlate, references
+from logit.services.correlation import correlate
 
 
 def _deduplicate(items: Iterable[Activity]) -> list[Activity]:
@@ -30,7 +30,7 @@ def _row(item: Activity, work: WorkItem) -> dict[str, Any]:
     row.update(
         identity=item.identity,
         work_item=work.key,
-        related=list(dict.fromkeys((work.key, *references(item)))) if work.key else [],
+        related=list(work.references[item]),
         work_link=work.link,
         group=work.title,
         link=item.link or work.link,
@@ -63,7 +63,7 @@ def build(
     """Correlate the entire window before allocating activity to individual days."""
     days: dict[str, list[dict[str, Any]]] = {str(day): [] for day in window}
     items = _deduplicate(item for result in results.values() for item in result.items)
-    groups = {item: work for work in correlate(items, associations) for item in work.activities}
+    groups = {item: work for work in correlate(items, associations) for item in work.references}
     for item in sorted(items, key=lambda event: (event.at, event.source, event.id)):
         row = _row(item, groups[item])
         for start, end in _segments(item, window):

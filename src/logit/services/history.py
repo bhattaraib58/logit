@@ -32,19 +32,25 @@ def timestamp(stamp: int) -> str:
     return datetime.fromtimestamp(stamp, UTC).isoformat(timespec="seconds")
 
 
-def available(query: Query, sources: Sequence[str] | None = None) -> tuple[dict[str, str], dict[str, str]]:
-    """Return only snapshot scopes matching the current account and query settings."""
-    saved = snapshots.inventory()
-    candidates = {name for name, _ in saved if sources is None or name in sources}
+def plan(query: Query, sources: Sequence[str], mode: str) -> tuple[dict[str, str], dict[str, str]]:
+    """Choose cache keys up front, isolating any source whose scope cannot be verified."""
+    if mode == "live":
+        return {}, {}
+    if mode not in ("auto", "refresh", "offline", "sync", "full"):
+        raise ValueError(f"Unknown collection mode: {mode}")
+    # Normal reports use history only for profiles that already synced this source.
+    saved = snapshots.inventory() if mode in ("auto", "refresh") else None
+    candidates = set(sources) - {"local"}
+    if saved is not None:
+        candidates.intersection_update(name for name, _ in saved)
     scopes, errors = {}, {}
     for name in sorted(candidates):
         try:
             key = snapshots.scope(name, query)
-        except (OSError, ValueError, SourceError):
-            # A broken account must never fall back to a different account's cache.
+        except (OSError, TypeError, ValueError, SourceError):
             errors[name] = "Cannot verify saved history against local settings"
             continue
-        if (name, key) in saved:
+        if saved is None or (name, key) in saved:
             scopes[name] = key
     return scopes, errors
 

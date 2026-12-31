@@ -75,11 +75,12 @@ class Setup(unittest.TestCase):
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
             patch("logit.cli.setup.Confirm.ask", side_effect=[True, True, True]),
-            patch("logit.cli.setup.manage") as auth,
+            patch("logit.auth.credentials.getpass", return_value="test-token"),
+            patch("logit.providers.changes.request", side_effect=[{"id": 1}, [], []]) as request,
             redirect_stdout(StringIO()),
         ):
             assert main(["setup"]) == 0
-        auth.assert_called_once_with("login", "github", {})
+        assert request.call_count == 3
         settings = config.load()
         assert settings.providers["github"]["repositories"] == ["org/repo"]
         config.save(settings)
@@ -118,7 +119,7 @@ def test_ics_login_after_setup(monkeypatch, tmp_path, capsys):
     url = "https://outlook.live.com/private.ics"
     with (
         patch("logit.auth.credentials.getpass", side_effect=[url, url + "2"]),
-        patch("logit.providers.outlook.ics.download", side_effect=["BEGIN:VCALENDAR", "invalid"]),
+        patch("logit.providers.outlook.ics.download", side_effect=["BEGIN:VCALENDAR\nEND:VCALENDAR", "invalid"]),
         patch("logit.auth.credentials.snapshots.clear") as clear,
     ):
         command = ["auth", "login", "outlook", "--ics"]

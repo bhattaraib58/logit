@@ -28,7 +28,7 @@ def check(offline: Offline = False, sources: Sources = None, path: Projects = No
         console.print("Credentials in the settings file")
     connected, warnings = asyncio.run(sync.discover(query, candidates))
     checks = [name for name in connected if name == "git" or not offline]
-    results = asyncio.run(sync.run(checks, query, diagnose=True))
+    results = asyncio.run(sync.diagnose(checks, query))
     failed = _show_sources(console, settings, candidates, connected, warnings, results, bool(requested))
     healthy = _check_storage(console, candidates, query)
     return int(failed or not healthy)

@@ -33,7 +33,7 @@ brew install logit
 
 1. Run `logit setup` to choose your projects folder, time zone and working days. Reports automatically include Git and connected accounts. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
 2. Save your preferences. Choose **Connect or update accounts now?** to open the account picker. Use Space to select accounts and Enter to confirm. Press Enter with nothing selected to skip. Logit asks **yes or no** before each selected account. Press Enter to skip it and keep its existing settings. See the [account setup guide](#connect-accounts) for prerequisites. For **Outlook Calendar**, press Enter to choose `ics`, then paste your private link at the hidden prompt. This works from any directory without a `.env` file.
-3. Run `logit doctor` to check connections, then `logit` to see today's activity.
+3. If a connection fails, retry it or press Enter to continue with the remaining accounts. Run `logit doctor` to check connections, then `logit` to see today's activity.
 
 To try Git alone, run `logit --sources git` inside a repository.
 
@@ -54,7 +54,7 @@ logit auth login outlook --ics
 logit auth status outlook
 ```
 
-Paste the published ICS URL at the hidden prompt. Logit checks the feed before replacing your saved link. On Homebrew versions without `--ics`, rerun `logit setup` and select Outlook Calendar.
+Paste the published ICS URL at the hidden prompt. Logit downloads and parses the feed before replacing your saved link. On Homebrew versions without `--ics`, rerun `logit setup` and select Outlook Calendar.
 
 ### Edit configuration
 
@@ -144,7 +144,7 @@ A successful ICS login replaces the saved Graph refresh token. A successful Grap
 <details>
 <summary>GitHub and GitLab</summary>
 
-Run `logit setup`, select GitHub or GitLab and enter repositories such as `owner/repo`. Use a read-only token with access to pull requests and issues on GitHub.com or `read_api` access on GitLab.com. Logit collects pull or merge requests, reviews, comments and issue activity. Edit repository lists with `logit config open`.
+Run `logit auth login github`, `logit auth login gitlab` or select the provider in `logit setup`. Enter comma-separated repositories such as `owner/repo`. Press Enter to keep an existing list. Logit checks the account and repository access before saving the token and repositories together. Use a read-only token with access to pull requests and issues on GitHub.com or `read_api` access on GitLab.com. Logit collects pull or merge requests, reviews, comments and issue activity. Edit repository lists with `logit config open`.
 
 </details>
 

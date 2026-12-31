@@ -176,7 +176,7 @@ def _sources(args, settings, query: Query, mode: str):
         return requested, {}
     if mode != "offline":
         return asyncio.run(sync.discover(query))
-    saved, warnings = history.available(query)
+    saved, warnings = history.plan(query, tuple(registry.REGISTRY), "auto")
     local, local_errors = asyncio.run(sync.discover(query, ["local"]))
     sources = [name for name in registry.REGISTRY if name in saved]
     return sources + local, {**warnings, **local_errors}
@@ -188,7 +188,7 @@ def _collect(sources, query: Query, mode: str, warnings: dict[str, str]):
     if sys.stderr.isatty() and len(sources) > 1:
         progress = Console(stderr=True).status("Fetching " + ", ".join(sources))
     with progress:
-        results = asyncio.run(sync.run(sources, query, mode=mode))
+        results = asyncio.run(sync.collect(sources, query, mode=mode))
     # Discovery failures count just like failed fetches in exports and exit codes.
     for name, warning in warnings.items():
         results[name] = SyncResult(errors=[f"Source check failed: {warning}"])

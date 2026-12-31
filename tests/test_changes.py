@@ -63,7 +63,7 @@ def test_attributed_review_and_pr(monkeypatch, source):
     ]
     (work,) = correlate(events)
     assert work.key == "PAY-9"
-    assert len(work.activities) == 3
+    assert len(work.references) == 3
 
 
 def test_merge_in_window_for_older_authored_pr():
@@ -113,7 +113,7 @@ def test_unambiguous_branch_and_review_override():
         kind=ActivityType.PULL_REQUEST,
         change_id="2",
     )
-    assert any(not w.key and commit in w.activities for w in correlate([commit, pr, other]))
+    assert any(not w.key and commit in w.references for w in correlate([commit, pr, other]))
 
 
 @pytest.mark.parametrize("provider", [github, gitlab])

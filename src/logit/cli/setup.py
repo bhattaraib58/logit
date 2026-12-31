@@ -6,11 +6,10 @@ from rich.prompt import Confirm, Prompt
 
 from logit import config, paths
 from logit.auth import credentials
-from logit.auth.credentials import manage
 from logit.cli import interactive, runtime
-from logit.config.settings import DAYS, add_repositories, location, save, timezone
+from logit.config.settings import DAYS, location, save, timezone
+from logit.network import SourceError
 from logit.providers import registry
-from logit.providers.changes import repositories
 
 ACCOUNTS = {
     "google": ("Google Calendar", "Have your Google Desktop app client ID and secret ready for browser sign-in."),
@@ -80,27 +79,20 @@ def _accounts(sources):
         print("Choose only from " + ", ".join(choices))
 
 
-def _outlook(options) -> None:
-    """Choose which Outlook login should replace the previous one."""
-    method = Prompt.ask("Outlook sign-in method", choices=["ics", "graph"], default="ics")
-    if method == "ics":
-        print("Paste your published calendar link at the next prompt. Your input will be hidden.")
-        credentials.login_ics()
-    else:
-        manage("login", "outlook", options)
-
-
-def _connect(source, settings) -> None:
-    """Collect any provider-specific settings before starting account login."""
-    options = settings.providers.get(source, {})
-    if source in ("github", "gitlab") and not options.get("repositories"):
-        raw = Prompt.ask("Repositories (owner/project, comma-separated)")
-        projects = list(repositories({"repositories": [value.strip() for value in raw.split(",")]}))
-        add_repositories(source, projects)
-    if source == "outlook":
-        _outlook(options)
-    else:
-        manage("login", source, options)
+def _connect(source, settings) -> bool:
+    """Keep the rest of onboarding available when a single account fails."""
+    while True:
+        use_ics = (
+            source == "outlook"
+            and Prompt.ask("Outlook sign-in method", choices=["ics", "graph"], default="ics") == "ics"
+        )
+        try:
+            credentials.login(source, settings.providers.get(source, {}), use_ics=use_ics)
+            return True
+        except SourceError as exc:
+            print(f"{ACCOUNTS[source][0]}: {exc}")
+            if not Confirm.ask("Retry this account?", default=False):
+                return False
 
 
 def wizard(settings) -> int:
@@ -114,13 +106,17 @@ def wizard(settings) -> int:
     save(new)
     print("Preferences saved. Existing logins are unchanged.")
     print("You can connect accounts later with logit auth login. See logit auth --help.")
+    failed = []
     for source in _accounts(new.sources):
         label, hint = ACCOUNTS[source]
         print(f"\n{label}\n{hint}")
         if Confirm.ask(f"Connect or update {label} now?", default=False):
-            _connect(source, new)
+            if not _connect(source, new):
+                failed.append(label)
+    if failed:
+        print("Could not connect: " + ", ".join(failed))
     print("Run logit doctor to check your connections.")
-    return 0
+    return 1 if failed else 0
 
 
 def setup() -> int:

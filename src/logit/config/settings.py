@@ -12,7 +12,7 @@ from logit.domain.dates import WEEKDAYS
 from logit.paths import config as location
 from logit.providers.registry import CONNECTED, REGISTRY
 
-__all__ = ["DAYS", "Settings", "add_repositories", "load", "location", "save", "timezone"]
+__all__ = ["DAYS", "Settings", "load", "location", "save", "timezone"]
 
 DAYS = tuple(day[:3] for day in WEEKDAYS)
 
@@ -107,10 +107,3 @@ def save(settings: Settings) -> None:
         emails=list(settings.emails),
     )
     settings_file.update("defaults", values)
-
-
-def add_repositories(source, names):
-    """Save the selected projects alongside the account token."""
-    if source not in ("github", "gitlab"):
-        raise ValueError("Expected github or gitlab")
-    settings_file.update(source, {"repositories": names})
