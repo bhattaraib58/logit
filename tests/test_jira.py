@@ -35,13 +35,13 @@ class JiraLogin(unittest.TestCase):
         )
         request.side_effect = [info, account, page, info, account, page, {"values": [change, reopen], "total": 2}]
         with patch("builtins.print") as output:
-            manage("login", "jira")
+            manage("login", "jira", {})
         self.assertNotIn("example", str(output.call_args_list))
         self.assertEqual(request.call_args_list[0].kwargs, {})
         self.assertEqual(
             request.call_args_list[1].args[0], f"https://api.atlassian.com/ex/jira/{cloud}/rest/api/3/myself"
         )
-        saved = settings_file.section("jira")
+        saved = settings_file.read()["jira"]
         self.assertEqual(saved["projects"], ["APP", "OPS"])
         self.assertEqual(saved["token"], "example")
         moves = list(jira.collect(DateRange.ending(date(2026, 1, 1), 1, ZoneInfo("UTC")), saved))
@@ -54,6 +54,6 @@ class JiraLogin(unittest.TestCase):
     def test_failed_login_preserves_previous_account(self, prompt, password, request):
         settings_file.update("jira", {"token": "old"})
         with self.assertRaises(SourceError):
-            manage("login", "jira")
-        self.assertEqual(settings_file.section("jira"), {"token": "old"})
+            manage("login", "jira", {})
+        self.assertEqual(settings_file.read()["jira"], {"token": "old"})
         self.assertEqual(request.call_args.args[0], "https://test.atlassian.net/rest/api/3/myself")

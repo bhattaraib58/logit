@@ -1,4 +1,3 @@
-import asyncio
 from urllib.parse import quote, urlsplit
 
 from logit.domain import HealthStatus
@@ -13,19 +12,15 @@ class OutlookProvider(AccountProvider):
 
     name = "outlook"
 
-    def configured(self):
-        """Check for a subscription before looking up Graph credentials."""
-        return bool(ics.subscription()) or super().configured()
-
     async def health_check(self):
         """Verify calendar access and identify an active subscription in diagnostics."""
-        feed = await asyncio.to_thread(ics.subscription)
+        feed = self.query.settings.get(self.name, {}).get("ics_url")
         status = await super().health_check()
         return HealthStatus(True, "ICS subscription active") if feed and status.ok else status
 
     def activities(self, window, options):
         """Prefer a configured ICS feed over Graph for the same account."""
-        url = ics.subscription()
+        url = options.get("ics_url")
         if url:
             entries = recurrence.parse(ics.download(url), window)
             return calendars.meetings(window, self.name, options, "ics", entries)

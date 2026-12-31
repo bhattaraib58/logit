@@ -4,13 +4,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from logit.auth.credentials import vault
 from logit.network import SourceError, session
-
-
-def subscription():
-    """Read the active profile's private calendar URL."""
-    return vault("get", "outlook_ics") or ""
 
 
 def download(url):

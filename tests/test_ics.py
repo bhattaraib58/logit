@@ -59,13 +59,12 @@ END:VCALENDAR"""
 
 
 class Subscription(unittest.TestCase):
-    @patch("logit.providers.outlook.ics.subscription", new=lambda: "https://outlook.live.com/example.ics")
     @patch("logit.providers.calendars.access", side_effect=AssertionError)
     @patch("logit.providers.outlook.ics.download", return_value=FEED.replace("\n", "\r\n"))
     def test_ics_overrides_graph(self, download, access):
         window = DateRange.ending(date(2026, 3, 31), 31, ZoneInfo("America/Los_Angeles"))
         provider = OutlookProvider(Query(window, Path.cwd(), frozenset(), {}))
-        events = list(provider.activities(window, {}))
+        events = list(provider.activities(window, {"ics_url": "https://outlook.live.com/example.ics"}))
         self.assertEqual([e.at.strftime("%d %H:%M") for e in events], ["02 18:00", "09 17:00", "23 18:00"])
         self.assertEqual([e.title for e in events], ["Standup, engineering"] * 2 + ["Busy"])
         self.assertNotIn("Hidden title", repr(events))

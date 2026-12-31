@@ -24,7 +24,7 @@ class Outlook(unittest.TestCase):
             oauth_config("outlook", {"client_id": app, "tenant_id": "invalid/path"})
         self.assertIn("/common/", oauth_config("outlook", {"client_id": app})[0])
         with self.assertRaisesRegex(SourceError, "outlook.client_id"):
-            oauth_config("outlook")
+            oauth_config("outlook", {})
 
     @patch("logit.providers.calendars.access", return_value="test")
     @patch("logit.providers.calendars.request")

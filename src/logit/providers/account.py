@@ -1,4 +1,4 @@
-from logit.auth.credentials import vault
+from logit.auth import state
 from logit.domain import SyncResult
 from logit.network import SourceError, session
 from logit.providers.base import BlockingProvider
@@ -9,7 +9,7 @@ class AccountProvider(BlockingProvider):
 
     def configured(self):
         """Check for a saved profile credential."""
-        return bool(vault("get", self.name))
+        return state.configured(self.name, self.query.settings.get(self.name, {}))
 
     def activities(self, window, options):
         """Yield provider-specific events for a date window and source configuration."""

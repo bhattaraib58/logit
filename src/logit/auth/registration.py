@@ -3,7 +3,6 @@
 from getpass import getpass
 from uuid import UUID
 
-from logit import settings_file
 from logit.network import SourceError
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
@@ -21,9 +20,8 @@ PROVIDERS = {
 }
 
 
-def registration(source):
+def registration(source, saved):
     """Prompt only for missing app details during interactive login."""
-    saved = settings_file.section(source)
     if source == "google":
         print("Use the client details from your Google Desktop app.")
         return {
@@ -36,10 +34,9 @@ def registration(source):
     }
 
 
-def oauth_config(source, registration=None):
+def oauth_config(source, config):
     """Prepare a request using only the fields intended for the OAuth provider."""
     authorize, endpoint, scope = PROVIDERS[source]
-    config = registration if registration is not None else settings_file.section(source)
     keys = ("client_id", "client_secret") if source == "google" else ("client_id",)
     fields = {}
     for key in keys:

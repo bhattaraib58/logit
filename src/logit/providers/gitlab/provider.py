@@ -1,6 +1,6 @@
 from urllib.parse import quote
 
-from logit.auth.credentials import credential
+from logit.auth.state import credential
 from logit.network import request
 from logit.providers.account import AccountProvider
 from logit.providers.changes import activity, issues, pages, repositories
@@ -11,10 +11,6 @@ class GitLabProvider(AccountProvider):
 
     name = "gitlab"
 
-    def configured(self):
-        """Require both selected projects and a usable local credential."""
-        return bool(self.query.settings.get(self.name)) and super().configured()
-
     def activities(self, window, options):
         """Read GitLab activity using the configured projects."""
         return collect(window, options)
@@ -23,7 +19,7 @@ class GitLabProvider(AccountProvider):
 def collect(window, config):
     """Attribute merge events and review notes to the authenticated GitLab user."""
     projects = repositories(config)
-    auth = "Bearer " + credential("gitlab")
+    auth = "Bearer " + credential("gitlab", config)
 
     def get(path, **params):
         """Send an authenticated request relative to the GitLab API root."""

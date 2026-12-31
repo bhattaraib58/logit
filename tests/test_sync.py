@@ -76,7 +76,7 @@ def test_cli_offline_and_clear(capsys, tmp_path):
         assert main(["sync", "--source", "git", "-d", "3"]) == 0
     capsys.readouterr()
     with (
-        patch("logit.providers.account.vault", side_effect=AssertionError),
+        patch("logit.providers.account.state.configured", side_effect=AssertionError),
         patch("logit.providers.git.repository.collect", side_effect=AssertionError),
     ):
         assert main(["last", "3", "--offline", "--format", "json"]) == 0

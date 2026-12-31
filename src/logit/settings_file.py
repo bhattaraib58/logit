@@ -70,15 +70,7 @@ def read():
         raise SourceError("Cannot read config.toml. Check permissions and TOML syntax.") from None
 
 
-def section(name):
-    """Return one provider's current settings, including recent token rotations."""
-    table = read().get(name, {})
-    if not isinstance(table, dict):
-        raise SourceError(f"Expected a [{name}] table in config.toml")
-    return table
-
-
-def update(name, values):
+def update(name, values, *, expected=None):
     """Merge only the requested fields under lock, preserving manual edits and comments."""
     path = paths.config()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -99,6 +91,8 @@ def update(name, values):
             table = doc[name]
             if not isinstance(table, dict):
                 raise SourceError(f"Expected a [{name}] table in config.toml")
+            if expected is not None and any(table.get(key) != value for key, value in expected.items()):
+                raise SourceError(f"{name} login changed during refresh. Retry with the current account.")
             for key, value in values.items():
                 if value is None:
                     table.pop(key, None)

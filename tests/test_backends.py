@@ -22,9 +22,9 @@ def test_config_roundtrip_and_profile_isolation(capsys):
         assert main([*profile, "auth", "status", "github"]) == 0
         text = capsys.readouterr().out
         assert "Saved" in text and 'test"secret' not in text
-    assert settings_file.section("github")["token"] == 'test"secret'
+    assert settings_file.read()["github"]["token"] == 'test"secret'
     assert main(["auth", "logout", "github"]) == 0
-    assert credentials.vault("get", "github") is None
+    assert "token" not in settings_file.read()["github"]
     assert main(["--profile", "work", "auth", "status", "github"]) == 0
     assert "Saved" in capsys.readouterr().out
     if os.name != "nt":
@@ -37,9 +37,9 @@ def test_ignores_external_credentials(tmp_path, monkeypatch):
     monkeypatch.setenv("OUTLOOK_ICS_URL", "external")
     monkeypatch.setenv("LOGIT_AUTH_BACKEND", "env")
     monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "external")
-    assert ics.subscription() == ""
+    assert not settings_file.read().get("outlook")
     with pytest.raises(SourceError):
-        oauth.access("google")
+        oauth.access("google", settings_file.read().get("google", {}))
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=False),
         patch("logit.cli.setup.Prompt.ask", return_value="ics"),
@@ -48,27 +48,29 @@ def test_ignores_external_credentials(tmp_path, monkeypatch):
     ):
         from logit.cli.setup import _outlook
 
-        _outlook()
+        _outlook({})
         prompt.assert_called_once()
-    assert ics.subscription() == "private-link"
+    assert settings_file.read()["outlook"]["ics_url"] == "private-link"
 
 
 def test_concurrent_refresh_and_bad_file():
     with ThreadPoolExecutor() as pool:
-        list(pool.map(lambda source: credentials.vault("set", source, "previous"), ["google", "outlook"]))
+        list(
+            pool.map(lambda source: settings_file.update(source, {"refresh_token": "previous"}), ["google", "outlook"])
+        )
     settings_file.update("google", {"client_id": "example", "client_secret": "private"})
     with patch.object(oauth, "request", return_value={"access_token": "access", "refresh_token": "new"}):
-        assert oauth.access("google") == "access"
-    assert settings_file.section("google")["refresh_token"] == "new"
-    assert settings_file.section("outlook")["refresh_token"] == "previous"
+        assert oauth.access("google", settings_file.read().get("google", {})) == "access"
+    assert settings_file.read()["google"]["refresh_token"] == "new"
+    assert settings_file.read()["outlook"]["refresh_token"] == "previous"
     if os.name != "nt":
         paths.config().chmod(0o644)
         with pytest.raises(SourceError):
-            credentials.vault("get", "google")
+            settings_file.read()["google"]["refresh_token"]
         paths.config().chmod(0o600)
     paths.config().write_text("private-example")
     with pytest.raises(SourceError, match="config.toml"):
-        credentials.vault("set", "google", "ignored")
+        settings_file.update("google", {"refresh_token": "ignored"})
     assert paths.config().read_text() == "private-example"
 
 
@@ -89,15 +91,18 @@ def test_outlook_switch_and_logout():
         patch("logit.auth.oauth.login", return_value="refresh"),
     ):
         assert main(["auth", "login", "outlook"]) == 0
-    assert settings_file.section("outlook") == {"client_id": "app", "tenant_id": "common", "refresh_token": "refresh"}
+    assert settings_file.read()["outlook"] == {"client_id": "app", "tenant_id": "common", "refresh_token": "refresh"}
     with (
         patch.object(credentials, "getpass", return_value="second"),
         patch.object(ics, "download", return_value="BEGIN:VCALENDAR"),
     ):
         assert main(["auth", "login", "outlook", "--ics"]) == 0
-    assert ics.subscription() == "second" and not credentials.vault("get", "outlook")
+    assert (
+        settings_file.read()["outlook"]["ics_url"] == "second"
+        and "refresh_token" not in settings_file.read()["outlook"]
+    )
     assert main(["auth", "logout", "outlook"]) == 0
-    assert settings_file.section("outlook") == {"client_id": "app", "tenant_id": "common"}
+    assert settings_file.read()["outlook"] == {"client_id": "app", "tenant_id": "common"}
 
 
 def test_google_registration_saved_after_login(capsys):
@@ -107,12 +112,12 @@ def test_google_registration_saved_after_login(capsys):
         patch.object(oauth, "login", return_value="private-refresh"),
     ):
         assert main(["auth", "login", "google"]) == 0
-    assert settings_file.section("google") == {
+    assert settings_file.read()["google"] == {
         "client_id": "desktop-id",
         "client_secret": "private-secret",
         "refresh_token": "private-refresh",
     }
     assert main(["config", "--retention-days", "5"]) == 0
-    assert credentials.vault("get", "google") == "private-refresh"
+    assert settings_file.read()["google"]["refresh_token"] == "private-refresh"
     output = capsys.readouterr()
     assert "private-" not in output.out + output.err

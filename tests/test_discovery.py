@@ -4,13 +4,12 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
+from logit import settings_file
 from logit.cli import main
 from logit.domain import SyncResult
 from logit.network import SourceError
 
 
-@patch("logit.providers.outlook.ics.subscription", return_value="")
-@patch("logit.providers.account.vault", return_value=None)
 class Discovery(unittest.TestCase):
     def report(self, *args, status=0):
         output = StringIO()
@@ -24,27 +23,32 @@ class Discovery(unittest.TestCase):
         self.assertEqual(len(report["days"]), 10)
         return list(report["complete"])
 
-    def test_default(self, vault, subscription):
+    def test_default(self):
         self.assertEqual(self.report(), ["git"])
-        subscription.return_value = "configured"
-        vault.side_effect = lambda action, source: "saved" if source == "google" else None
+        settings_file.update("outlook", {"ics_url": "configured"})
+        settings_file.update("google", {"refresh_token": "saved"})
         self.assertEqual(self.report(), ["git", "google", "outlook"])
-        vault.side_effect = lambda action, source: "saved" if source in ("google", "jira") else None
+        settings_file.update("jira", {"token": "saved"})
         self.assertEqual(self.report(), ["git", "google", "outlook", "jira"])
 
-    def test_saved_graph(self, vault, subscription):
-        vault.side_effect = lambda action, source: "saved" if source == "outlook" else None
+    def test_saved_graph(self):
+        settings_file.update("outlook", {"refresh_token": "saved"})
         self.assertEqual(self.report(), ["git", "outlook"])
 
-    def test_explicit(self, vault, subscription):
+    @patch("logit.providers.account.state.configured", side_effect=AssertionError)
+    def test_explicit(self, configured):
         self.assertEqual(self.report("--sources", "git"), ["git"])
         self.assertEqual(self.report("--sources", "jira, google"), ["jira", "google"])
-        vault.assert_not_called()
-        subscription.assert_not_called()
+        configured.assert_not_called()
 
-    def test_unavailable_config(self, vault, subscription):
-        vault.side_effect = SourceError("Config unavailable")
-        subscription.return_value = "configured"
-        with patch("sys.stderr", new_callable=StringIO) as errors:
-            self.assertEqual(self.report(status=3), ["git", "outlook", "google", "jira"])
+    def test_unavailable_config(self):
+        settings_file.update("outlook", {"ics_url": "configured"})
+        with (
+            patch(
+                "logit.providers.google.provider.GoogleProvider.configured",
+                side_effect=SourceError("Config unavailable"),
+            ),
+            patch("sys.stderr", new_callable=StringIO) as errors,
+        ):
+            self.assertEqual(self.report(status=3), ["git", "outlook", "google"])
             self.assertIn("Config unavailable", errors.getvalue())

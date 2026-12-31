@@ -18,9 +18,9 @@ def auth(
     """Manage saved credentials for one connected service."""
     if ics and (action, source) != ("login", "outlook"):
         raise typer.BadParameter("Use --ics only with logit auth login outlook")
-    config.load()
+    settings = config.load()
     if ics:
         credentials.login_ics()
     else:
-        credentials.manage(action, source)
+        credentials.manage(action, source, settings.providers.get(source, {}))
     return 0

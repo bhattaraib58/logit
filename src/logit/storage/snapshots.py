@@ -5,6 +5,7 @@ import json
 import os
 from datetime import date, datetime, timedelta
 
+from logit.auth.state import cache_options
 from logit.domain import Activity, ActivityType
 from logit.storage.database import connect, location
 
@@ -14,7 +15,7 @@ def scope(name, query):
     zone = query.window.zone
     # A local ZoneInfo loaded from /etc/localtime has no IANA key.
     zone_id = getattr(zone, "key", None) or (str(zone) if str(zone) == "UTC" else os.path.realpath("/etc/localtime"))
-    parts = [zone_id, query.settings.get(name, {})]
+    parts = [zone_id, cache_options(name, query.settings.get(name, {}))]
     if name == "git":
         parts.extend([str(query.path), sorted(query.aliases)])
     # Never persist credentials, URL or raw configuration. Login/logout clears saved-account data.

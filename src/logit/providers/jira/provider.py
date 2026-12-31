@@ -1,7 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-from logit.auth.credentials import credential
+from logit.auth.state import credential
 from logit.domain import Activity, ActivityType, HealthStatus
 from logit.network import SourceError
 from logit.providers.account import AccountProvider
@@ -59,7 +59,7 @@ def _changes(get, key: str):
 
 def collect(window, config):
     """Emit only status changes made by the authenticated account within the window."""
-    get, me = connect(config, credential("jira"))
+    get, me = connect(config, credential("jira", config))
     for issue in _issues(get, window, config["projects"], me):
         key = issue["key"]
         for change in _changes(get, key):

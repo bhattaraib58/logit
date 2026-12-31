@@ -80,26 +80,27 @@ def _accounts(sources):
         print("Choose only from " + ", ".join(choices))
 
 
-def _outlook() -> None:
+def _outlook(options) -> None:
     """Choose which Outlook login should replace the previous one."""
     method = Prompt.ask("Outlook sign-in method", choices=["ics", "graph"], default="ics")
     if method == "ics":
         print("Paste your published calendar link at the next prompt. Your input will be hidden.")
         credentials.login_ics()
     else:
-        manage("login", "outlook")
+        manage("login", "outlook", options)
 
 
 def _connect(source, settings) -> None:
     """Collect any provider-specific settings before starting account login."""
-    if source in ("github", "gitlab") and not settings.providers.get(source, {}).get("repositories"):
+    options = settings.providers.get(source, {})
+    if source in ("github", "gitlab") and not options.get("repositories"):
         raw = Prompt.ask("Repositories (owner/project, comma-separated)")
         projects = list(repositories({"repositories": [value.strip() for value in raw.split(",")]}))
         add_repositories(source, projects)
     if source == "outlook":
-        _outlook()
+        _outlook(options)
     else:
-        manage("login", source)
+        manage("login", source, options)
 
 
 def wizard(settings) -> int:

@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from rich.console import Console
 from rich.text import Text
 
-from logit.auth.credentials import vault
+from logit.auth import state
 from logit.auth.registration import oauth_config
 from logit.network import SourceError, request
 
@@ -44,7 +44,7 @@ def _callback(state: str, response: dict[str, str]):
     return Callback
 
 
-def login(source, registration=None):
+def login(source, registration):
     """Authorize in a browser via a loopback callback and return the refresh token."""
     authorize, endpoint, scope, fields = oauth_config(source, registration)
     state = secrets.token_urlsafe(32)
@@ -97,14 +97,12 @@ def login(source, registration=None):
     return request(endpoint, form=fields).get("refresh_token")
 
 
-def access(source):
+def access(source, options):
     """Exchange the stored refresh token and save rotations in the same profile."""
-    _, endpoint, _, fields = oauth_config(source)
-    refresh = vault("get", source)
-    if not refresh:
-        raise SourceError(f"Run logit auth login {source}")
+    refresh = state.credential(source, options)
+    _, endpoint, _, fields = oauth_config(source, options)
     fields.update(grant_type="refresh_token", refresh_token=refresh)
     response = request(endpoint, form=fields)
-    if response.get("refresh_token"):
-        vault("set", source, response["refresh_token"])
+    if response.get("refresh_token") and response["refresh_token"] != refresh:
+        state.rotate(source, options, response["refresh_token"])
     return response["access_token"]

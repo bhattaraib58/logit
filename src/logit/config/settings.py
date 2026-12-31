@@ -7,9 +7,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from logit import settings_file
+from logit.auth import state
 from logit.domain.dates import WEEKDAYS
 from logit.paths import config as location
-from logit.providers.registry import REGISTRY
+from logit.providers.registry import CONNECTED, REGISTRY
 
 __all__ = ["DAYS", "Settings", "add_repositories", "load", "location", "save", "timezone"]
 
@@ -54,6 +55,8 @@ class Settings:
 def load() -> Settings:
     """Validate defaults and retain provider-specific sections for the receiving integrations."""
     data = {k: v for k, v in settings_file.read().items() if v != {}}
+    for source in CONNECTED:
+        state.validate(source, data.get(source, {}))
     links = data.get("associations", {})
     if not isinstance(links, dict) or not all(isinstance(v, str) and v.strip() for v in links.values()):
         raise ValueError("Associations must map source:id strings to work item keys")

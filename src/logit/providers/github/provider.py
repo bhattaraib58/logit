@@ -1,4 +1,4 @@
-from logit.auth.credentials import credential
+from logit.auth.state import credential
 from logit.network import request
 from logit.providers.account import AccountProvider
 from logit.providers.changes import activity, issues, pages, repositories, timestamp
@@ -9,10 +9,6 @@ class GitHubProvider(AccountProvider):
 
     name = "github"
 
-    def configured(self):
-        """Require both selected repositories and a usable local credential."""
-        return bool(self.query.settings.get(self.name)) and super().configured()
-
     def activities(self, window, options):
         """Read GitHub activity using the configured repositories."""
         return collect(window, options)
@@ -21,7 +17,7 @@ class GitHubProvider(AccountProvider):
 def collect(window, config):
     """Match authored changes, merges and reviews to the authenticated GitHub user."""
     projects = repositories(config)
-    auth = "Bearer " + credential("github")
+    auth = "Bearer " + credential("github", config)
 
     def get(path, **params):
         """Send an authenticated request relative to the GitHub API root."""

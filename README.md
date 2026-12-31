@@ -72,6 +72,8 @@ token = "your-private-token"
 ics_url = "https://outlook.office.com/your-private-calendar.ics"
 ```
 
+Google and Outlook may rotate their refresh tokens during sync. Logit manages `history_id` and `refresh_digest` in those sections to keep offline history available across rotations. Leave those fields unchanged when editing preferences.
+
 ## Daily commands
 
 | Command                                          | Result                                               |

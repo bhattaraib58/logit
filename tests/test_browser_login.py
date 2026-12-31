@@ -46,7 +46,7 @@ def test_browser_login_manual_fallback(source, provider, result, terminal, monke
 
     monkeypatch.setattr(oauth, "HTTPServer", Server)
     monkeypatch.setattr(oauth.webbrowser, "open", launch)
-    assert oauth.login(source) == "saved-token"
+    assert oauth.login(source, fields) == "saved-token"
     followup = capsys.readouterr().err
     assert ("Use the link above" in followup) == (result is not True)
     assert "https://" not in followup

@@ -13,9 +13,8 @@ WINDOW = DateRange.ending(date(2026, 1, 1), 1, ZoneInfo("UTC"))
 
 
 class Accounts(unittest.TestCase):
-    @patch("logit.providers.jira.provider.credential", return_value="example")
     @patch("logit.providers.jira.client.request")
-    def test_jira(self, request, credential):
+    def test_jira(self, request):
         issue = {"key": "API-4", "fields": {"summary": "Fix replies"}}
         move = {
             "id": "1",
@@ -30,7 +29,11 @@ class Accounts(unittest.TestCase):
             {"total": 3, "values": [move, dict(move, id="2", created="2026-01-02T00:00:00Z")]},
             {"issues": []},
         ]
-        moves = list(jira.collect(WINDOW, {"site": "example.atlassian.net", "email": "me", "projects": ["API"]}))
+        moves = list(
+            jira.collect(
+                WINDOW, {"token": "example", "site": "example.atlassian.net", "email": "me", "projects": ["API"]}
+            )
+        )
         self.assertEqual([m.title for m in moves], ["Open → Review"])
         commit = Activity("git", "sha", WINDOW.start, "API-4 fixes", "repo", kind=ActivityType.COMMIT)
         rows = build(WINDOW, {"git": SyncResult([commit]), "jira": SyncResult(moves)})["days"]["2026-01-01"]
@@ -85,15 +88,16 @@ class Accounts(unittest.TestCase):
             self.assertIn("Busy", output)
         self.assertIn("00:00–01:00", render(report, "text"))
 
-    @patch("logit.auth.oauth.vault")
     @patch("logit.auth.oauth.request", return_value={"access_token": "access", "refresh_token": "new"})
-    @patch("logit.auth.registration.settings_file.section", return_value={"client_id": "id"})
-    def test_refresh(self, settings, request, vault):
+    def test_refresh(self, request):
+        from logit import settings_file
         from logit.auth.oauth import access
 
-        vault.return_value = "previous"
-        self.assertEqual(access("outlook"), "access")
-        vault.assert_called_with("set", "outlook", "new")
+        saved = {"client_id": "id", "refresh_token": "previous"}
+        settings_file.update("outlook", saved)
+        self.assertEqual(access("outlook", saved), "access")
+        self.assertEqual(settings_file.read()["outlook"]["refresh_token"], "new")
+        self.assertEqual(saved["refresh_token"], "new")
 
     def test_google_desktop_client(self):
         from logit.auth.registration import oauth_config
