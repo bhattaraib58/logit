@@ -25,10 +25,29 @@ uv tool install git+https://github.com/bhattaraib58/logit.git
 
 ```sh
 brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
+brew trust bhattaraib58/logit
 brew install logit
 ```
 
-Run `logit setup` to choose your projects folder, time zone and working days. Then run `logit`. To try it without setup, run `logit --sources git` inside a repository.
+### First run
+
+1. Run `logit setup` to choose your projects folder, time zone, working days and sources. Keep **Automatic** for credential storage to use Keychain on macOS.
+2. Save your preferences and select the accounts to connect. For **Outlook Calendar → Calendar subscription (ICS)**, paste your private ICS link at the hidden prompt. This works from any directory without a `.env` file.
+3. Run `logit doctor` to check connections, then `logit` to see today's activity.
+
+To try Git alone, run `logit --sources git` inside a repository.
+
+### Manage accounts after setup
+
+Use `logit auth` for one account at a time. For example, with Jira you can run
+
+```sh
+logit auth login jira
+logit auth status jira
+logit auth logout jira
+```
+
+Replace `jira` with `github`, `gitlab`, `google` or `outlook`. For Outlook, `login` starts Microsoft Graph sign-in. To add or replace an ICS link, rerun `logit setup` and select Outlook Calendar.
 
 ## Daily commands
 
@@ -93,7 +112,7 @@ Logit includes connected accounts automatically. Use `logit yesterday --sources 
 
 **Microsoft Graph** supports multiple calendars. In [Microsoft Entra](https://entra.microsoft.com/), register a desktop app with the redirect URI `http://localhost` and delegated `Calendars.ReadBasic` permission. Set `LOGIT_OUTLOOK_CLIENT_ID` to the application ID and `LOGIT_OUTLOOK_TENANT_ID` to `common` or your tenant ID. Clear `OUTLOOK_ICS_URL` before running `logit auth login outlook`.
 
-For either method, see [.env.example](.env.example). A configured ICS URL takes precedence over Graph. Installed tools read `.env` from the current directory. Named profiles and the `env` backend skip it.
+**Optional local configuration**. With Homebrew, put `OUTLOOK_ICS_URL="https://…"` in `.env` in the directory where you run `logit`. Keep it out of version control. Logit does not search the Homebrew installation or `~/.config/logit` for this file. Named profiles and the `env` backend skip `.env`. You can also export `OUTLOOK_ICS_URL` in your shell. Shell values override `.env`, and an external ICS link overrides a saved subscription. See [.env.example](.env.example).
 
 </details>
 

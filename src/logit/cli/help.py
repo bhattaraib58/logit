@@ -35,7 +35,7 @@ NOTES = {
     "unlink": ("SOURCE:ID", "Remove a manual link"),
 }
 SETTINGS = {
-    "setup": ("", "Connect accounts and choose defaults"),
+    "setup": ("", "Set up accounts and Outlook ICS"),
     "doctor": ("", "Check sources, storage and sync"),
     "config": ("", "Show preferences and paths"),
     "auth": ("login jira", "Log in, log out or check an account"),
@@ -55,6 +55,7 @@ MORE = {
     "report": ("", "Date ranges and tickets"),
     "notes": ("", "Notes, plans, blockers and links"),
     "setup": SETTINGS["setup"],
+    "auth": SETTINGS["auth"],
     "doctor": SETTINGS["doctor"],
     "help": ("all", "All commands, sync and accounts"),
 }

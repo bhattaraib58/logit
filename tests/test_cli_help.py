@@ -20,6 +20,7 @@ def test_help_fits_terminal_without_loading_configuration(width, monkeypatch, ca
     monkeypatch.setenv("LOGIT_AUTH_BACKEND", "invalid")
     text = help_text(capsys, "--help")
     assert "Everyday" in text and "Explore" in text and "logit help all" in text
+    assert "logit auth login jira" in text and "Outlook ICS" in text
     assert "logit remove" not in text and "{add," not in text
     assert max(map(len, text.splitlines())) <= width
     if width >= 80:
