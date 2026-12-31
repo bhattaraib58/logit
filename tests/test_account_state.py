@@ -102,7 +102,7 @@ def test_automatic_discovery_and_collection_use_one_profile_read(capsys):
         patch.object(settings_file, "read", wraps=settings_file.read) as read,
         patch("logit.providers.outlook.ics.download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR") as download,
     ):
-        assert main(["today", "--format", "json"]) == 0
+        assert main(["today", "--email", "bhattaraib58@gmail.com", "--format", "json"]) == 0
         read.assert_called_once_with()
         download.assert_called_once_with("fixture")
     assert "fixture" not in capsys.readouterr().out
