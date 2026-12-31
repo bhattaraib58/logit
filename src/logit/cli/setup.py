@@ -12,6 +12,14 @@ from logit.config.settings import DAYS, add_repositories, location, save, timezo
 from logit.providers import registry
 from logit.providers.changes import repositories
 
+ACCOUNTS = {
+    "google": ("Google Calendar", "Have your Google Desktop app client ID and secret ready for browser sign-in."),
+    "outlook": ("Outlook Calendar", "Use a published ICS link or sign in with Microsoft Graph."),
+    "jira": ("Jira Cloud", "Have your site, account email, project keys and API token ready."),
+    "github": ("GitHub", "Have your repository names and read-only token ready."),
+    "gitlab": ("GitLab", "Have your project paths and a token with read_api access ready."),
+}
+
 
 def describe(settings):
     """Display the effective preferences without printing provider credentials."""
@@ -49,32 +57,16 @@ def _preferences(settings):
     zone = Prompt.ask("Time zone (local or IANA name)", default=settings.zone)
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
-    automatic = Confirm.ask("Automatically include Git and connected accounts in reports?", default=not settings.sources)
-    sources = (
-        ()
-        if automatic
-        else choose(
-            "Sources (git,google,outlook,jira,github,gitlab,local)",
-            tuple(registry.REGISTRY),
-            ",".join(settings.sources) or "git",
-        )
-    )
-    compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
-    return replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
+    return replace(settings, path=path.resolve(), zone=zone, workdays=days)
 
 
 def _accounts(sources):
     """Ask only about providers enabled by the selected source list."""
-    labels = {
-        "google": "Google Calendar",
-        "outlook": "Outlook Calendar",
-        "jira": "Jira",
-        "github": "GitHub",
-        "gitlab": "GitLab",
-    }
-    choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
+    choices = {name: ACCOUNTS[name][0] for name in registry.CONNECTED if not sources or name in sources}
     if not choices or not Confirm.ask("Connect or update accounts now?", default=False):
         return ()
+    print("Setup guide: https://github.com/bhattaraib58/logit#connect-accounts")
+    print("You'll be asked before each sign-in. Press Enter to skip an account and keep its current settings.")
     if interactive.enabled():
         return interactive.checklist("Select accounts to connect or update (Enter skips)", choices, (), optional=True)
     prompt = f"Accounts to connect ({', '.join(choices)}, comma-separated, Enter skips)"
@@ -90,7 +82,9 @@ def _accounts(sources):
 
 def _outlook() -> None:
     """Choose which Outlook login should replace the previous one."""
-    if Confirm.ask("Use a published ICS feed? Choose no for Microsoft Graph", default=True):
+    method = Prompt.ask("Outlook sign-in method", choices=["ics", "graph"], default="ics")
+    if method == "ics":
+        print("Paste your published calendar link at the next prompt. Your input will be hidden.")
         credentials.login_ics()
     else:
         manage("login", "outlook")
@@ -120,8 +114,10 @@ def wizard(settings) -> int:
     print("Preferences saved. Existing logins are unchanged.")
     print("You can connect accounts later with logit auth login. See logit auth --help.")
     for source in _accounts(new.sources):
-        print()
-        _connect(source, new)
+        label, hint = ACCOUNTS[source]
+        print(f"\n{label}\n{hint}")
+        if Confirm.ask(f"Connect or update {label} now?", default=False):
+            _connect(source, new)
     print("Run logit doctor to check your connections.")
     return 0
 

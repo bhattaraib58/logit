@@ -31,11 +31,12 @@ class Setup(unittest.TestCase):
         self.assertEqual(config.load().weekdays, (6,))
         self.assertEqual(config.load().providers, {"google": {"hide_titles": True}})
 
-    def test_wizard(self):
-        answers = [str(self.path.parent), "UTC", "mon,tue,sun", "git"]
+    def test_wizard_preserves_explicit_sources(self):
+        config.save(replace(config.load(), sources=("git",), compact=True))
+        answers = [str(self.path.parent), "UTC", "mon,tue,sun"]
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
-            patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, False]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[True]),
             redirect_stdout(StringIO()),
         ):
             self.assertEqual(main(["setup"]), 0)
@@ -65,10 +66,10 @@ class Setup(unittest.TestCase):
             config.load()
 
     def test_wizard_adds_repository_once(self):
-        answers = [str(self.path.parent), "UTC", "mon,tue", "github", "github", "org/repo, org/repo"]
+        answers = [str(self.path.parent), "UTC", "mon,tue", "github", "org/repo, org/repo"]
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
-            patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True, True]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[True, True, True]),
             patch("logit.cli.setup.manage") as auth,
             redirect_stdout(StringIO()),
         ):
@@ -99,9 +100,9 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
     assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
     assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
     with (
-        patch.object(interactive, "checklist", side_effect=[("mon",), ("git",)]),
+        patch.object(interactive, "checklist", side_effect=[("mon",)]),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
-        patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]),
+        patch("logit.cli.setup.Confirm.ask", side_effect=[True, False]),
     ):
         assert main(["--profile", "work", "config", "--edit"]) == 0
     assert (tmp_path / "profiles/work.toml").is_file()
@@ -137,20 +138,31 @@ def test_skip_account_setup_in_terminal():
         confirm.assert_called_once_with("Connect or update accounts now?", default=False)
 
 
-def test_automatic_reports_only_connect_checked_accounts(tmp_path):
+def test_automatic_reports_only_connect_confirmed_accounts(tmp_path, capsys):
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=True),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
-        patch("logit.cli.setup.Confirm.ask", side_effect=[True, False, True, True]),
-        patch("logit.cli.setup.interactive.checklist", side_effect=[("mon",), ("jira",)]) as checklist,
+        patch("logit.cli.setup.Confirm.ask", side_effect=[True, True, False, True, False]) as confirm,
+        patch(
+            "logit.cli.setup.interactive.checklist", side_effect=[("mon",), ("google", "jira", "github")]
+        ) as checklist,
         patch("logit.cli.setup._connect") as connect,
     ):
         assert main(["setup"]) == 0
+    assert "https://github.com/bhattaraib58/logit#connect-accounts" in capsys.readouterr().out
+    prompts = confirm.call_args_list[-3:]
+    assert [prompt.args[0] for prompt in prompts] == [
+        "Connect or update Google Calendar now?",
+        "Connect or update Jira Cloud now?",
+        "Connect or update GitHub now?",
+    ]
+    assert all(prompt.kwargs["default"] is False for prompt in prompts)
     assert checklist.call_args.args[2] == ()
     assert checklist.call_args.kwargs["optional"]
     connect.assert_called_once()
     assert connect.call_args.args[0] == "jira"
     assert config.load().sources == ()
+    assert config.load().compact is False
 
 
 def test_manual_sources_filter_account_picker():

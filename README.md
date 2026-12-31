@@ -31,8 +31,8 @@ brew install logit
 
 ### First run
 
-1. Run `logit setup` to choose your projects folder, time zone, working days and sources. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
-2. Save your preferences. Choose **Connect or update accounts now?** to open the account picker. Use Space to select accounts and Enter to confirm. Press Enter with nothing selected to skip. Automatic report discovery leaves all accounts unchecked. For **Outlook Calendar**, choose the published ICS feed and paste your private link at the hidden prompt. This works from any directory without a `.env` file.
+1. Run `logit setup` to choose your projects folder, time zone and working days. Reports automatically include Git and connected accounts. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
+2. Save your preferences. Choose **Connect or update accounts now?** to open the account picker. Use Space to select accounts and Enter to confirm. Press Enter with nothing selected to skip. Logit asks **yes or no** before each selected account. Press Enter to skip it and keep its existing settings. See the [account setup guide](#connect-accounts) for prerequisites. For **Outlook Calendar**, press Enter to choose `ics`, then paste your private link at the hidden prompt. This works from any directory without a `.env` file.
 3. Run `logit doctor` to check connections, then `logit` to see today's activity.
 
 To try Git alone, run `logit --sources git` inside a repository.
@@ -95,7 +95,7 @@ ics_url = "https://outlook.office.com/your-private-calendar.ics"
 | `logit help all`                                 | List every command                                   |
 | `logit help standup`                             | Show standup options and examples                    |
 
-On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for ten calendar days. All reports show individual activities grouped by date. Add `--compact` to reduce spacing and hide counts.
+On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for ten calendar days. Terminal reports show individual activities grouped by date with full spacing and counts by default. Use `--compact` for one report or set `compact = true` under `[defaults]` in `config.toml` to reduce spacing and hide counts.
 
 ## Track work outside Git
 
@@ -110,7 +110,7 @@ Plans and blockers carry forward until you run `logit done` or `logit unblock`. 
 
 ## Connect accounts
 
-Logit includes connected accounts automatically. Use `logit yesterday --sources git,jira` to limit a report. Expand a service below for setup.
+The default `sources = []` under `[defaults]` enables automatic discovery. To limit every report, set `sources = ["git", "jira"]` in `config.toml`. Use `logit yesterday --sources git,jira` to limit a report. Expand a service below for setup.
 
 <details>
 <summary>Jira Cloud</summary>

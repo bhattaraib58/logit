@@ -42,7 +42,7 @@ def test_ignores_external_credentials(tmp_path, monkeypatch):
         oauth.access("google")
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=False),
-        patch("logit.cli.setup.Confirm.ask", return_value=True),
+        patch("logit.cli.setup.Prompt.ask", return_value="ics"),
         patch.object(credentials, "getpass", return_value="private-link") as prompt,
         patch.object(ics, "download", return_value="BEGIN:VCALENDAR"),
     ):
