@@ -16,7 +16,7 @@ def test_repository_login_checks_access_before_saving(source, wizard, tmp_path):
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=False),
         patch("rich.prompt.Prompt.ask", side_effect=answers),
-        patch("rich.prompt.Confirm.ask", side_effect=[True, True, True]),
+        patch("rich.prompt.Confirm.ask", side_effect=[False, True, True, True]),
         patch("logit.auth.credentials.getpass", return_value="test-token"),
         patch("logit.providers.changes.request", side_effect=[{"id": 1}, [], []]) as request,
     ):
@@ -72,7 +72,7 @@ def test_setup_skips_failed_outlook_and_continues_to_jira(tmp_path, capsys):
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=False),
         patch("rich.prompt.Prompt.ask", side_effect=answers),
-        patch("rich.prompt.Confirm.ask", side_effect=[True, True, True, False, True]),
+        patch("rich.prompt.Confirm.ask", side_effect=[False, True, True, True, False, True]),
         patch("logit.auth.credentials.getpass", return_value="invalid"),
         patch("logit.providers.jira.auth.login", return_value={"token": "test-token"}),
     ):
@@ -85,7 +85,7 @@ def test_retry_ics_saves_only_the_valid_feed(tmp_path):
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=False),
         patch("rich.prompt.Prompt.ask", side_effect=[str(tmp_path), "UTC", "mon", "outlook", "ics", "ics"]),
-        patch("rich.prompt.Confirm.ask", side_effect=[True, True, True, True]),
+        patch("rich.prompt.Confirm.ask", side_effect=[False, True, True, True, True]),
         patch("logit.auth.credentials.getpass", side_effect=["broken", "working"]),
         patch(
             "logit.providers.outlook.ics.download", side_effect=["BEGIN:VCALENDAR", "BEGIN:VCALENDAR\nEND:VCALENDAR"]

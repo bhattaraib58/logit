@@ -45,6 +45,10 @@ class Report(Collection):
     compact: Annotated[bool | None, typer.Option("--compact/--no-compact", help="Reduce spacing and hide counts")] = (
         None
     )
+    show_time: Annotated[
+        bool | None,
+        typer.Option("--time/--no-time", help="Show or hide activity times and meeting ranges except in JSON"),
+    ] = None
     show_empty: Annotated[bool, typer.Option("--show-empty", help="Include inactive days")] = False
     copy: Annotated[bool, typer.Option("--copy", help="Copy to clipboard")] = False
     edit: Annotated[bool, typer.Option("--edit", help="Edit before printing or copying")] = False
@@ -279,11 +283,12 @@ def display(args, settings, report, selected) -> bool:
         elif len(report["days"]) > 1:
             first, last = next(iter(report["days"])), next(reversed(report["days"]))
             report["days"] = {f"{first} – {last}": []}
+    show_time = settings.show_time if args.show_time is None else args.show_time
     if fmt == "rich":
         compact = settings.compact if args.compact is None else args.compact
-        terminal.show(report, compact)
+        terminal.show(report, compact, show_time=show_time)
     else:
-        output = render(report, fmt)
+        output = render(report, fmt, show_time=show_time)
         try:
             if args.edit:
                 output = terminal.edit(output)

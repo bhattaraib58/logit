@@ -36,7 +36,7 @@ class Setup(unittest.TestCase):
         answers = [str(self.path.parent), "UTC", "mon,tue,sun"]
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
-            patch("logit.cli.setup.Confirm.ask", side_effect=[True]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, True]),
             redirect_stdout(StringIO()),
         ):
             self.assertEqual(main(["setup"]), 0)
@@ -44,6 +44,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(config.load().workdays, ("mon", "tue", "sun"))
         self.assertEqual(config.load().zone, "UTC")
         self.assertTrue(config.load().compact)
+        self.assertFalse(config.load().show_time)
 
     def test_doctor_git_only(self):
         with (
@@ -74,7 +75,7 @@ class Setup(unittest.TestCase):
         answers = [str(self.path.parent), "UTC", "mon,tue", "github", "org/repo, org/repo"]
         with (
             patch("logit.cli.setup.Prompt.ask", side_effect=answers),
-            patch("logit.cli.setup.Confirm.ask", side_effect=[True, True, True]),
+            patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, True]),
             patch("logit.auth.credentials.getpass", return_value="test-token"),
             patch("logit.providers.changes.request", side_effect=[{"id": 1}, [], []]) as request,
             redirect_stdout(StringIO()),
@@ -107,7 +108,7 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
     with (
         patch.object(interactive, "checklist", side_effect=[("mon",)]),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
-        patch("logit.cli.setup.Confirm.ask", side_effect=[True, False]),
+        patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, False]),
     ):
         assert main(["--profile", "work", "config", "--edit"]) == 0
     assert (tmp_path / "profiles/work.toml").is_file()
@@ -147,7 +148,7 @@ def test_automatic_reports_only_connect_confirmed_accounts(tmp_path, capsys):
     with (
         patch("logit.cli.setup.interactive.enabled", return_value=True),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
-        patch("logit.cli.setup.Confirm.ask", side_effect=[True, True, False, True, False]) as confirm,
+        patch("logit.cli.setup.Confirm.ask", side_effect=[False, True, True, False, True, False]) as confirm,
         patch(
             "logit.cli.setup.interactive.checklist", side_effect=[("mon",), ("google", "jira", "github")]
         ) as checklist,
