@@ -1,6 +1,6 @@
 [project]
 name = "logit"
-version = "2.0.3"
+version = "2.0.4"
 description = "Generate standups and activity reports from Git, Jira, code reviews, calendars and local notes"
 authors = [{ name = "Biplap Bhattarai" }]
 license = "GPL-3.0-only"
