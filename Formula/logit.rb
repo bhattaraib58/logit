@@ -1,9 +1,9 @@
 class Logit < Formula
   desc "Build standups and retrospective reports from work activity"
   homepage "https://github.com/bhattaraib58/logit"
-  url "https://github.com/bhattaraib58/logit/releases/download/v2.0.3/logit-2.0.3.tar.gz"
-  sha256 "5e0d804934424a901111fb96a211fa7809988fc679e846f521bb9d944d60aeaf"
-  version "2.0.3"
+  url "https://github.com/bhattaraib58/logit/releases/download/v2.0.4/logit-2.0.4.tar.gz"
+  sha256 "f000c763ad205d401d96f8eac8d3e8bd9a082d8496223a73e56029b02c68fc92"
+  version "2.0.4"
   license "GPL-3.0-only"
   head "https://github.com/bhattaraib58/logit.git", branch: "main"
 
