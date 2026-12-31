@@ -30,7 +30,7 @@ def test_detailed_exports_keep_individual_commits_and_transitions():
         Activity("git", "def", now, "Second commit", "repo", branch="PAY-5", kind=Kind.COMMIT),
         Activity("local", "3", now, "Waiting on deployment", kind=Kind.BLOCKER),
         Activity("local", "4", now + timedelta(days=1), "Check metrics", kind=Kind.PLAN),
-        Activity("google", "5", now, "Planning", end=now + timedelta(hours=1), kind=Kind.MEETING),
+        Activity("google", "5", now, "Planning (tentative)", end=now + timedelta(hours=1), kind=Kind.MEETING),
     ]
     report = build(window, {"fixture": SyncResult(events), "outlook": SyncResult(errors=["unavailable"])})
     console = Console(width=100, record=True)
@@ -39,8 +39,12 @@ def test_detailed_exports_keep_individual_commits_and_transitions():
     terminal.show(report, console=console, show_time=False)
     hidden = [console.export_text()]
     hidden.extend(render(report, fmt, show_time=False) for fmt in ("text", "markdown", "slack"))
-    assert "00:00–01:00" in rich
+    assert "• 00:00–01:00  Planning" in rich
+    assert "• Planning\n\n" in hidden[0]
+    assert "    - Planning\n\n" in hidden[1]
+    assert "Planning (tentative)" in render(report, "json")
     for output in hidden:
+        assert "(tentative)" not in output
         assert not re.search(r"\d{2}:\d{2}", output)
         for detail in ("Open → Review", "Guard retries", "Planning"):
             assert detail in output

@@ -57,7 +57,9 @@ def statistics(rows):
 def description(row):
     """Label entries whose raw titles do not identify the type of activity."""
     kind = row["kind"]
-    if kind in (ActivityType.MEETING, ActivityType.COMMIT, ActivityType.TICKET_TRANSITION):
+    if kind == ActivityType.MEETING:
+        return row["title"].removesuffix(" (tentative)")
+    if kind in (ActivityType.COMMIT, ActivityType.TICKET_TRANSITION):
         return row["title"]
     return f"{LABELS[kind]} · {row['title']}"
 

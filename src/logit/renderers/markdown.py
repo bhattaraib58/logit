@@ -8,6 +8,8 @@ def render(report, fmt, *, show_time=True):
     """Group daily rows for Markdown or plain text, stripping terminal control characters."""
     lines = []
     for date, rows in report["days"].items():
+        if lines:
+            lines.append("")
         lines.append(("## " if fmt == "markdown" else "") + date)
         groups = defaultdict(list)
         for row in rows:
@@ -18,14 +20,16 @@ def render(report, fmt, *, show_time=True):
             link = entries[0]["work_link"]
             if fmt == "markdown" and link:
                 group = f"[{group}]({link})"
+            lines.append("")
             lines.append(("### " if fmt == "markdown" else "  ") + group)
             for entry in entries:
-                prefix = "- " if fmt == "markdown" else "    "
+                prefix = "- " if fmt == "markdown" else "    - "
                 if entry["source"] == "git" and entry["related"]:
                     prefix += entry["project"] + " · "
                 lines.append(f"{prefix}{time_prefix(entry, show_time)}{description(entry)}")
     outstanding = carried(report)
     if outstanding:
+        lines.append("")
         lines.append("## Still open" if fmt == "markdown" else "Still open")
         for entry in outstanding:
             lines.append(f"- {entry['at'][:10]}  {description(entry)}")

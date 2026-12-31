@@ -66,7 +66,7 @@ def work(console, entries, show_time=True):
         prefix = row["project"] + " · " if row["kind"] == "commit" else ""
         hanging(
             console,
-            "    " + time_prefix(row, show_time),
+            "    • " + time_prefix(row, show_time),
             prefix + description(row),
             "bold red" if row["kind"] == "blocker" else "",
         )
@@ -111,28 +111,28 @@ def _meetings(console: Console, entries, show_time) -> None:
     for row in sorted(entries, key=lambda entry: entry["at"]):
         stamp = time_prefix(row, show_time)
         prefix = row["work_item"] + " · " if row["work_item"] else ""
-        hanging(console, "  " + stamp, prefix + row["title"], prefix_style="cyan")
+        hanging(console, "  • " + stamp, prefix + description(row), prefix_style="cyan")
 
 
-def _tree(console: Console, group: str, entries, show_time) -> None:
-    """Print unlinked commits and local entries as a tree under their project."""
+def _project(console: Console, group: str, entries, show_time) -> None:
+    """Print unlinked commits and local entries under their project."""
     if group:
         console.print(Text("  " + clean(group), style="bold green"))
-    for index, row in enumerate(entries):
-        branch = "  └── " if index == len(entries) - 1 else "  ├── "
+    bullet = "    • " if group else "  • "
+    for row in entries:
         stamp = time_prefix(row, show_time)
         style = "bold red" if row["kind"] == "blocker" else ""
-        hanging(console, branch + stamp, description(row), style)
+        hanging(console, bullet + stamp, description(row), style)
 
 
 def show(report, compact=False, console=None, *, show_time=True) -> None:
     """Render daily counts and grouped activity followed by one source status line."""
     console = console or Console()
-    for day, rows in report["days"].items():
+    for index, (day, rows) in enumerate(report["days"].items()):
+        if index and not compact:
+            console.print()
         heading = date.fromisoformat(day).strftime("%A, %b %d · %Y") if rows else day
-        gap = max(1, min(console.width, 100) - len(heading) - 5)
-        console.print(Text.assemble(("LOGIT", "bold cyan"), " " * gap, (heading, "bold")))
-        console.rule(style="dim cyan")
+        console.rule(Text(heading, style="bold cyan"), align="left", style="dim cyan")
         if not rows:
             message = "No activity found" if all(report["complete"].values()) else "Incomplete data"
             console.print("  " + message, style="dim")
@@ -145,19 +145,26 @@ def show(report, compact=False, console=None, *, show_time=True) -> None:
             if not compact:
                 console.print()
             console.print(Text(title, style="bold cyan"))
-            for group, entries in groups.items():
+            for position, (group, entries) in enumerate(groups.items()):
+                if position and not compact:
+                    console.print()
                 if title == "WORK":
                     work(console, entries, show_time)
                 elif title == "MEETINGS":
                     _meetings(console, entries, show_time)
                 else:
-                    _tree(console, group, entries, show_time)
+                    _project(console, group, entries, show_time)
     outstanding = carried(report)
     if outstanding:
+        if not compact:
+            console.print()
         console.print(Text("STILL OPEN", style="bold cyan"))
         for entry in outstanding:
             hanging(
-                console, "  " + entry["at"][:10] + "  ", description(entry), "red" if entry["kind"] == "blocker" else ""
+                console,
+                "  • " + entry["at"][:10] + "  ",
+                description(entry),
+                "red" if entry["kind"] == "blocker" else "",
             )
     footer(report, console)
 
