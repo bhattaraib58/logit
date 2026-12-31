@@ -18,7 +18,9 @@ from logit.storage import repositories
 
 KINDS = {"add": ActivityType.NOTE, "block": ActivityType.BLOCKER, "plan": ActivityType.PLAN}
 Entry = Annotated[str | None, typer.Argument(metavar="ID")]
-Identity = Annotated[str, typer.Argument(metavar="SOURCE:ID")]
+Identity = Annotated[
+    str, typer.Argument(metavar="SOURCE:ID", help="Short ID from logit notes or source:id from a JSON report.")
+]
 
 
 def _ticket(value: str | None) -> str | None:

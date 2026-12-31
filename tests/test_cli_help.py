@@ -107,3 +107,9 @@ def test_version(capsys):
 
     assert main(["--version"]) == 0
     assert capsys.readouterr().out.strip() == "logit " + version("logit")
+
+
+def test_auth_help_lists_actions_and_providers(capsys):
+    output = help_text(capsys, "auth", "--help")
+    for option in ("login", "logout", "status", "google", "outlook", "jira", "github", "gitlab"):
+        assert option in output

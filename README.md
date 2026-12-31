@@ -106,7 +106,7 @@ logit block "Waiting for staging credentials"
 logit notes
 ```
 
-Plans and blockers carry forward until you run `logit done` or `logit unblock`. Run `logit edit` or `logit remove` to pick an entry, or pass a short ID from `logit notes`. Removing by ID skips confirmation.
+Plans and blockers carry forward in both default and ranged standups (`logit standup -d 10`) until you run `logit done` or `logit unblock`. Run `logit edit` or `logit remove` to pick an entry, or pass a short ID from `logit notes`. Removing by ID skips confirmation. You can also use a short ID to assign or clear a ticket with `logit link ab12cd34 PAY-142` or `logit unlink ab12cd34`.
 
 ## Connect accounts
 

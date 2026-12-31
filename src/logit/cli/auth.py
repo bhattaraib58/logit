@@ -9,10 +9,12 @@ from logit.auth import credentials
 from logit.cli.arguments import choice
 from logit.providers import registry
 
+ACTIONS = ("login", "logout", "status")
+
 
 def auth(
-    action: Annotated[str, typer.Argument(callback=choice(["login", "logout", "status"]))],
-    source: Annotated[str, typer.Argument(callback=choice(registry.CONNECTED))],
+    action: Annotated[str, typer.Argument(callback=choice(ACTIONS), help=", ".join(ACTIONS))],
+    source: Annotated[str, typer.Argument(callback=choice(registry.CONNECTED), help=", ".join(registry.CONNECTED))],
     ics: Annotated[bool, typer.Option("--ics", help="Use logit auth login outlook --ics.")] = False,
 ) -> int:
     """Manage saved credentials for one connected service."""

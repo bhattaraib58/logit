@@ -218,7 +218,7 @@ def _show_report(args, settings, query, results, selected) -> bool:
     """Attach sync metadata and render the selected days."""
     associations = {**settings.providers.get("associations", {}), **links()}
     report = build(query.window, results, associations)
-    if isinstance(args, Standup) and selected and report["complete"].get("local"):
+    if isinstance(args, Standup) and args.date is None and report["complete"].get("local"):
         report["open"] = pending(query.window.zone, associations)
     report["sync"] = {
         name: {

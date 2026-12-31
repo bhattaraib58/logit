@@ -23,6 +23,9 @@ def add(kind, title, at, target=None):
 
 def link(identity, target):
     """Assign a primary work item or delete the override when target is None."""
+    if ":" not in identity or identity.startswith("local:"):
+        suffix = "/closed" if identity.endswith("/closed") else ""
+        identity = resolve(identity.removesuffix(suffix)) + suffix
     if not all(identity.partition(":")[::2]):
         raise ValueError("Use a source:id from the JSON report")
     if identity.startswith("jira:"):
