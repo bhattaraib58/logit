@@ -5,10 +5,15 @@ from uuid import UUID
 from logit.network import SourceError, request
 
 
-def validate(site, projects):
-    """Check the Jira Cloud hostname and project key syntax before building requests."""
+def validate_site(site):
+    """Check the Jira Cloud hostname before requesting credentials."""
     if not re.fullmatch(r"[a-zA-Z0-9-]+\.atlassian\.net", site):
         raise SourceError("Enter a Jira Cloud site such as team.atlassian.net")
+
+
+def validate(site, projects):
+    """Validate the site and project keys before building requests."""
+    validate_site(site)
     if (
         not isinstance(projects, list)
         or not projects

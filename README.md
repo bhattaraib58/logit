@@ -31,7 +31,7 @@ brew install logit
 
 ### First run
 
-1. Run `logit setup` to choose your projects folder, time zone, working days and sources. Keep **Automatic** for credential storage to use Keychain on macOS.
+1. Run `logit setup` to choose your projects folder, time zone, working days and sources. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
 2. Save your preferences and select the accounts to connect. For **Outlook Calendar → Calendar subscription (ICS)**, paste your private ICS link at the hidden prompt. This works from any directory without a `.env` file.
 3. Run `logit doctor` to check connections, then `logit` to see today's activity.
 
@@ -55,6 +55,24 @@ logit auth status outlook
 ```
 
 Paste the published ICS URL at the hidden prompt. Logit checks the feed before replacing your saved link. On Homebrew versions without `--ics`, rerun `logit setup` and select Outlook Calendar.
+
+### Edit configuration
+
+Run `logit config path` to see the active file or `logit config open` to edit it. Each provider has a commented section. For example, you can change project keys or replace a subscription by editing the corresponding fields in place.
+
+```toml
+[jira]
+site = "team.atlassian.net"
+email = "you@example.com"
+projects = ["PAY", "OPS"]
+scoped = true
+token = "your-private-token"
+
+[outlook]
+ics_url = "https://outlook.office.com/your-private-calendar.ics"
+```
+
+**Upgrading from an earlier version?** Reconnect each account once with `logit setup` or `logit auth login`. Logit no longer reads authentication from Keychain, shell variables, `.env`, separate secrets files or Google JSON files. It leaves those originals untouched. Logging out removes the saved token or feed from the active profile and keeps app registration and project settings.
 
 ## Daily commands
 
@@ -107,8 +125,8 @@ Logit includes connected accounts automatically. Use `logit yesterday --sources 
 <summary>Google Calendar</summary>
 
 1. [Enable the Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in your Google Cloud project. Configure Google Auth Platform branding and audience. If the app is in testing, add the calendar owner as a test user.
-2. Create a [Desktop app OAuth client](https://console.cloud.google.com/auth/clients). Download the JSON and save it as `~/.config/logit/credentials/google.json`. Create the directory if needed. In a checkout, you can also use `google-credentials.json` beside `pyproject.toml`.
-3. Run `logit auth login google` and select your calendar account. Keep the JSON for token refresh.
+2. Create a [Desktop app OAuth client](https://console.cloud.google.com/auth/clients). Copy the client ID and secret from the downloaded desktop app JSON.
+3. Run `logit auth login google`. Enter those two values once. Finish sign-in in the browser and return to Logit. If no tab opens, use the terminal link on the same computer.
 
 </details>
 
@@ -117,9 +135,9 @@ Logit includes connected accounts automatically. Use `logit yesterday --sources 
 
 **ICS subscription** works without an Azure app. In [Outlook Calendar](https://outlook.live.com/calendar/), open **Settings → Calendar → Shared calendars → Publish a calendar**. Choose the detail level, publish and copy the **ICS** link. Run `logit setup`, choose Outlook → Calendar subscription and paste the link. Anyone with the link can read the published details. Select **Unpublish** in Outlook to revoke it.
 
-**Microsoft Graph** supports multiple calendars. In [Microsoft Entra](https://entra.microsoft.com/), register a desktop app with the redirect URI `http://localhost` and delegated `Calendars.ReadBasic` permission. Set `LOGIT_OUTLOOK_CLIENT_ID` to the application ID and `LOGIT_OUTLOOK_TENANT_ID` to `common` or your tenant ID. Clear `OUTLOOK_ICS_URL` before running `logit auth login outlook`.
+**Microsoft Graph** supports multiple calendars. In [Microsoft Entra](https://entra.microsoft.com/), register a desktop app with the redirect URI `http://localhost` and delegated `Calendars.ReadBasic` permission. Run `logit auth login outlook`, enter the application ID and press Enter for the default tenant (`common`), or enter your tenant ID. Complete sign-in in your browser.
 
-**Optional local configuration**. With Homebrew, put `OUTLOOK_ICS_URL="https://…"` in `.env` in the directory where you run `logit`. Keep it out of version control. Logit does not search the Homebrew installation or `~/.config/logit` for this file. Named profiles and the `env` backend skip `.env`. You can also export `OUTLOOK_ICS_URL` in your shell. Shell values override `.env`, and an external ICS link overrides a saved subscription. See [.env.example](.env.example).
+A successful ICS login replaces the saved Graph refresh token. A successful Graph login replaces the ICS link.
 
 </details>
 
@@ -132,10 +150,10 @@ Run `logit setup`, select GitHub or GitLab and enter repositories such as `owner
 
 ## Profiles, storage and privacy
 
-- **Profiles** — Run `logit --profile work setup`, then `logit --profile work standup`. Each profile has separate settings, saved logins and history. Exported credentials can apply across profiles.
+- **Profiles** — Run `logit --profile work setup`, then `logit --profile work standup`. Each profile has separate settings, saved logins and history.
 - **Offline history** — Run `logit sync -d 10` before `logit last 10 --offline`. Use `logit cache status` to inspect saved history. `logit cache clear` removes synced activity and keeps manual entries and links.
 - **Storage** — Settings and plaintext SQLite history live under `~/.config/logit/` by default. `logit config --no-persistence` stops new syncs. Running `logit config --retention-days 30` immediately deletes older synced dates.
-- **Credentials** — Saved logins use the OS keyring by default. The `file` backend stores secrets unencrypted. Use `logit config --auth-backend env` for environment-only tokens. Keep tokens, credential files and calendar URLs private.
+- **Credentials** — Run `logit config open` to edit the current profile. The file contains plaintext secrets. Keep it private and out of version control. On macOS and Linux, use `chmod 600 ~/.config/logit/config.toml` if an editor changes its permissions.
 
 ## Troubleshooting
 

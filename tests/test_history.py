@@ -58,7 +58,7 @@ class History(unittest.TestCase):
             partial = subprocess.run(
                 command + ["--sources", "git,jira"],
                 capture_output=True,
-                env={**os.environ, "HOME": folder, "LOGIT_JIRA_TOKEN": "test"},
+                env={**os.environ, "HOME": folder},
             )
             self.assertEqual(partial.returncode, 3)
             self.assertEqual(json.loads(partial.stdout)["complete"], {"git": True, "jira": False})

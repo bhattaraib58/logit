@@ -81,11 +81,7 @@ class Setup(unittest.TestCase):
 
 
 def test_profile_separation(tmp_path, capsys):
-    with patch("logit.auth.credentials.native") as native:
-        read = native.return_value.get_password
-        read.return_value = None
-        assert main(["--profile", "personal", "auth", "status", "jira"]) == 0
-        read.assert_called_once_with("logit.standup.personal", "jira")
+    assert main(["--profile", "personal", "auth", "status", "jira"]) == 0
     assert main(["--profile", "personal", "add", "Personal event"]) == 0
     capsys.readouterr()
     for profile in ([], ["--profile=work"], ["--profile", "personal"]):
@@ -103,7 +99,7 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
     assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
     assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
     with (
-        patch.object(interactive, "checklist", side_effect=[("mon",), ("git",), ("auto",)]),
+        patch.object(interactive, "checklist", side_effect=[("mon",), ("git",)]),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),
         patch("logit.cli.setup.Confirm.ask", side_effect=[False, False, True]),
     ):
@@ -114,11 +110,8 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
 
 def test_ics_login_after_setup(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("LOGIT_HOME", str(tmp_path))
-    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "file")
-    monkeypatch.delenv("LOGIT_OUTLOOK_TOKEN", raising=False)
     url = "https://outlook.live.com/private.ics"
     with (
-        patch("logit.providers.outlook.ics.outlook_setting", return_value=None),
         patch("logit.auth.credentials.getpass", side_effect=[url, url + "2"]),
         patch("logit.providers.outlook.ics.download", side_effect=["BEGIN:VCALENDAR", "invalid"]),
         patch("logit.auth.credentials.snapshots.clear") as clear,
@@ -131,3 +124,14 @@ def test_ics_login_after_setup(monkeypatch, tmp_path, capsys):
     output = capsys.readouterr()
     assert "ICS subscription saved" in output.out
     assert url not in output.out + output.err
+
+
+def test_skip_account_setup_in_terminal():
+    from logit.cli.setup import _accounts
+
+    with (
+        patch("logit.cli.setup.interactive.enabled", return_value=True),
+        patch("logit.cli.setup.Confirm.ask", return_value=False) as confirm,
+    ):
+        assert tuple(_accounts(())) == ()
+        confirm.assert_called_once_with("Connect or update accounts now?", default=False)

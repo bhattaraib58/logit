@@ -92,13 +92,13 @@ def test_cli_offline_and_clear(capsys, tmp_path):
 def test_change_account_and_visibility_isolation(monkeypatch, tmp_path):
     window = DateRange.ending(date(2026, 1, 1), 1, UTC)
     query = Query(window, tmp_path, frozenset(), {})
-    monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "private-token")
+    query.settings["google"] = {"refresh_token": "private-token"}
     key = snapshots.scope("google", query)
     assert "private-token" not in key
     query.settings["google"] = {"hide_titles": True}
     assert snapshots.scope("google", query) != key
     query.settings.clear()
-    monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "second")
+    query.settings["google"] = {"refresh_token": "second"}
     assert snapshots.scope("google", query) != key
 
 
@@ -159,7 +159,6 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
         provider.name = name
         provider.fetch = AsyncMock(return_value=SyncResult([event]))
         monkeypatch.setitem(REGISTRY, name, Mock(return_value=provider))
-    monkeypatch.setenv("OUTLOOK_ICS_URL", "")
     assert main(["add", "Pairing", "--ticket", "PAY-5", "--date", day, "--tz", "UTC"]) == 0
     options = ["--date", day, "--tz", "UTC", "--sources", sources]
     assert main(["sync", *options]) == 0

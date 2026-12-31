@@ -36,7 +36,6 @@ class Accounts(unittest.TestCase):
         rows = build(WINDOW, {"git": Result([commit]), "jira": Result(moves)})["days"]["2026-01-01"]
         self.assertEqual(rows[0]["group"], rows[1]["group"])
 
-    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
     @patch("logit.providers.calendars.access", return_value="example")
     @patch("logit.providers.calendars.request")
     def test_calendar_privacy(self, request, access):
@@ -88,60 +87,23 @@ class Accounts(unittest.TestCase):
 
     @patch("logit.auth.oauth.vault")
     @patch("logit.auth.oauth.request", return_value={"access_token": "access", "refresh_token": "new"})
-    @patch.dict("os.environ", {"LOGIT_OUTLOOK_CLIENT_ID": "id"}, clear=True)
-    def test_refresh(self, request, vault):
+    @patch("logit.auth.registration.settings_file.section", return_value={"client_id": "id"})
+    def test_refresh(self, settings, request, vault):
         from logit.auth.oauth import access
 
         vault.return_value = "previous"
         self.assertEqual(access("outlook"), "access")
         vault.assert_called_with("set", "outlook", "new")
 
-    @patch.dict("os.environ", {}, clear=True)
-    @patch("logit.auth.registration.Path.read_text")
-    def test_google_desktop_client(self, read):
-        from logit.auth.registration import client
+    def test_google_desktop_client(self):
+        from logit.auth.registration import oauth_config
         from logit.network import SourceError
 
-        read.return_value = '{"installed":{"client_id":"id","client_secret":"sample","token_uri":"ignored"}}'
-        self.assertEqual(client("google"), {"client_id": "id", "client_secret": "sample"})
-        read.return_value = '{"web":{"client_secret":"sample"}}'
-        with self.assertRaisesRegex(SourceError, "Desktop app"):
-            client("google")
-        read.return_value = '{"installed":{}}'
+        fields = {"client_id": "id", "client_secret": "sample"}
+        self.assertEqual(oauth_config("google", {**fields, "token_uri": "ignored"})[-1], fields)
         with self.assertRaises(SourceError):
-            client("google")
+            oauth_config("google", {"client_id": "id"})
 
-    def test_project_google_credentials(self):
-        import os
-
-        environment = patch.dict(os.environ, {"LOGIT_HOME": ""})
-        environment.start()
-        self.addCleanup(environment.stop)
-        from contextlib import chdir
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-
-        from logit.auth.registration import google_credentials_path
-
-        with TemporaryDirectory() as folder:
-            root = Path(folder).resolve()
-            package = root / "src/logit"
-            package.mkdir(parents=True)
-            local = root / "google-credentials.json"
-            legacy = root / ".config/logit/google-credentials.json"
-            with (
-                chdir(package),
-                patch("logit.auth.registration.__file__", str(package / "auth/oauth.py")),
-                patch("logit.auth.registration.Path.home", return_value=root),
-            ):
-                self.assertEqual(google_credentials_path(), local)
-                legacy.parent.mkdir(parents=True)
-                legacy.touch()
-                self.assertEqual(google_credentials_path(), legacy)
-                local.touch()
-                self.assertEqual(google_credentials_path(), local)
-
-    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})
     @patch("logit.providers.calendars.access", return_value="example")
     @patch("logit.providers.calendars.request")
     def test_google_default_visibility_shows_meeting_title(self, request, access):

@@ -5,11 +5,9 @@ from datetime import UTC, datetime
 from rich.console import Console
 
 from logit import config
-from logit.auth import credentials
 from logit.cli import runtime
 from logit.cli.arguments import Offline, Projects, Sources
 from logit.domain import DateRange
-from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.base import Query
 from logit.services import history, sync
@@ -28,10 +26,7 @@ def check(offline: Offline = False, sources: Sources = None, path: Projects = No
     query = Query(window, path, frozenset(settings.emails), settings.providers)
     candidates = requested or tuple(registry.REGISTRY)
     if any(name in registry.CONNECTED for name in candidates):
-        try:
-            console.print(f"Credentials · {credentials.backend()} · {credentials.diagnose()}")
-        except SourceError as exc:
-            console.print(f"! Credentials · {exc}", style="yellow")
+        console.print("Credentials in the settings file")
     connected, warnings = asyncio.run(sync.discover(query, candidates))
     checks = [name for name in connected if name == "git" or not offline]
     results = asyncio.run(sync.run(checks, query, diagnose=True))
@@ -47,7 +42,7 @@ def _show_sources(console, settings, candidates, connected, warnings, results, r
         if name in warnings:
             console.print(f"! {name:<8} {warnings[name]}", style="yellow")
             failed = True
-        elif name in ("github", "gitlab") and not settings.providers.get(name):
+        elif name in ("github", "gitlab") and not settings.providers.get(name, {}).get("repositories"):
             console.print(f"· {name:<8} No repositories configured")
             failed |= required
         elif name == "local" and name not in connected:

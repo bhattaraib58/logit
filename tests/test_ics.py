@@ -1,7 +1,6 @@
 import unittest
 from datetime import date
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -60,7 +59,7 @@ END:VCALENDAR"""
 
 
 class Subscription(unittest.TestCase):
-    @patch.dict("os.environ", {"OUTLOOK_ICS_URL": "https://outlook.live.com/example.ics"})
+    @patch("logit.providers.outlook.ics.subscription", new=lambda: "https://outlook.live.com/example.ics")
     @patch("logit.providers.calendars.access", side_effect=AssertionError)
     @patch("logit.providers.outlook.ics.download", return_value=FEED.replace("\n", "\r\n"))
     def test_ics_overrides_graph(self, download, access):
@@ -70,13 +69,6 @@ class Subscription(unittest.TestCase):
         self.assertEqual([e.at.strftime("%d %H:%M") for e in events], ["02 18:00", "09 17:00", "23 18:00"])
         self.assertEqual([e.title for e in events], ["Standup, engineering"] * 2 + ["Busy"])
         self.assertNotIn("Hidden title", repr(events))
-
-    @patch.dict("os.environ", {}, clear=True)
-    def test_dotenv(self):
-        with TemporaryDirectory() as folder, patch("logit.auth.registration.project_root", return_value=Path(folder)):
-            self.assertEqual(ics.subscription(include_saved=False), "")
-            Path(folder, ".env").write_text('# comment\nOUTLOOK_ICS_URL="https://outlook.live.com/test"\n')
-            self.assertEqual(ics.subscription(), "https://outlook.live.com/test")
 
     def test_bad_url(self):
         with self.assertRaises(SourceError) as error:

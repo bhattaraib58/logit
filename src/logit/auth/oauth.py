@@ -3,14 +3,16 @@
 import base64
 import hashlib
 import hmac
-import os
 import secrets
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from logit.auth.credentials import backend, vault
+from rich.console import Console
+from rich.text import Text
+
+from logit.auth.credentials import vault
 from logit.auth.registration import oauth_config
 from logit.network import SourceError, request
 
@@ -42,9 +44,9 @@ def _callback(state: str, response: dict[str, str]):
     return Callback
 
 
-def login(source):
+def login(source, registration=None):
     """Authorize in a browser via a loopback callback and return the refresh token."""
-    authorize, endpoint, scope, fields = oauth_config(source)
+    authorize, endpoint, scope, fields = oauth_config(source, registration)
     state = secrets.token_urlsafe(32)
     # Send the challenge in the browser and keep the verifier for token exchange.
     verifier = secrets.token_urlsafe(64)
@@ -67,8 +69,29 @@ def login(source):
             params.update(access_type="offline", prompt="select_account consent")
         else:
             params["prompt"] = "select_account"
-        if not webbrowser.open(authorize + "?" + urlencode(params)):
-            raise SourceError("Cannot open a browser for sign-in")
+        provider = "Google Calendar" if source == "google" else "Outlook Calendar"
+        url = authorize + "?" + urlencode(params)
+        console = Console(stderr=True, highlight=False)
+        console.print()
+        console.print(f"Opening your browser for {provider} sign-in.", style="bold cyan")
+        console.print("Finish signing in, then return to Logit.")
+        console.print()
+        console.print("If no tab opens, use this link on this computer:")
+        if console.is_terminal and not console.is_dumb_terminal:
+            console.print(Text(f"Open {provider} sign-in", style=f"bold underline blue link {url}"))
+        else:
+            console.print(Text(url), soft_wrap=True)
+        console.print()
+        console.print("Waiting up to 3 minutes. Press Ctrl+C to cancel.", style="dim")
+        console.print()
+        try:
+            opened = webbrowser.open(url)
+        except (webbrowser.Error, OSError):
+            opened = False
+        if not opened:
+            console.print("Could not open the browser automatically. Use the link above.", style="yellow")
+            if console.is_terminal and not console.is_dumb_terminal:
+                console.print(Text(url), soft_wrap=True)
         server.timeout = 1
         deadline = time.monotonic() + 180
         while not response and time.monotonic() < deadline:
@@ -80,12 +103,7 @@ def login(source):
 
 
 def access(source):
-    """Use a supplied access token or exchange and rotate a saved refresh token."""
-    token = os.getenv(f"LOGIT_{source.upper()}_TOKEN")
-    if token:
-        return token
-    if backend() == "env":
-        raise SourceError(f"Set LOGIT_{source.upper()}_TOKEN in your environment")
+    """Exchange the stored refresh token and save rotations in the same profile."""
     _, endpoint, _, fields = oauth_config(source)
     refresh = vault("get", source)
     if not refresh:

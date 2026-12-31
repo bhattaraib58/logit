@@ -1,5 +1,3 @@
-import os
-
 from logit.auth.credentials import vault
 from logit.domain import SyncResult
 from logit.network import SourceError, session
@@ -10,8 +8,8 @@ class AccountProvider(BlockingProvider):
     """Share token discovery, connection pooling and partial-result handling across accounts."""
 
     def configured(self):
-        """Check for an environment token or an existing profile credential."""
-        return bool(os.getenv(f"LOGIT_{self.name.upper()}_TOKEN") or vault("get", self.name))
+        """Check for a saved profile credential."""
+        return bool(vault("get", self.name))
 
     def activities(self, window, options):
         """Yield provider-specific events for a date window and source configuration."""

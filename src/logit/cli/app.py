@@ -13,7 +13,6 @@ import typer
 from typer.main import get_command
 
 from logit import profiles
-from logit.auth import credentials
 from logit.cli import auth, doctor, local, preferences, setup, standup, sync
 from logit.cli import help as cli_help
 from logit.domain import dates
@@ -85,7 +84,6 @@ def _invoke(raw: list[str]) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Translate expected failures to shell exit codes and restore invocation state."""
     token = profiles.current.set("")
-    auth_token = credentials.selected.set("auto")
     try:
         return _invoke(list(sys.argv[1:] if argv is None else argv))
     except (click.ClickException, typer.TyperException) as exc:
@@ -101,5 +99,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Logit configuration: {exc}", file=sys.stderr)
         return 1
     finally:
-        credentials.selected.reset(auth_token)
         profiles.current.reset(token)

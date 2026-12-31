@@ -1,7 +1,7 @@
 """Async contract for both native async and blocking activity sources."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import ClassVar, Protocol
@@ -16,7 +16,7 @@ class Query:
     window: DateRange
     path: Path
     aliases: frozenset[str]
-    settings: dict
+    settings: dict = field(repr=False)
     cutoff: date | None = None
 
 

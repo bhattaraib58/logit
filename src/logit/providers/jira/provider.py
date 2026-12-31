@@ -29,13 +29,8 @@ class JiraProvider(AccountProvider):
 
 
 def account(config):
-    """Accept both saved account bundles and legacy token-only credentials."""
-    token = credential("jira")
-    # Older logins stored just the token and used the TOML profile.
-    if token.startswith("{"):
-        saved = json.loads(token)
-        config, token = saved["config"], saved["token"]
-    return config, token
+    """Use editable Jira settings and the active profile's token."""
+    return config, credential("jira")
 
 
 def _issues(get, window, projects, account_id):

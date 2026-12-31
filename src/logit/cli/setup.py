@@ -1,4 +1,3 @@
-import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -9,11 +8,9 @@ from logit import paths
 from logit.auth import credentials
 from logit.auth.credentials import manage
 from logit.cli import interactive, runtime
-from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
-from logit.network import SourceError
+from logit.config.settings import DAYS, add_repositories, location, save, timezone
 from logit.providers import registry
 from logit.providers.changes import repositories
-from logit.providers.outlook import ics
 
 
 def describe(settings):
@@ -21,7 +18,7 @@ def describe(settings):
     console = Console(markup=False, highlight=False)
     console.print(f"Settings   {location()}")
     console.print(f"Database   {paths.database()}")
-    console.print(f"Auth       {credentials.backend()} · {credentials.storage_label()}")
+    console.print("Auth       plaintext in the settings file")
     console.print(f"Projects   {settings.path.resolve()}")
     console.print(f"Git author {', '.join(settings.emails) or 'repository default'}")
     console.print(f"Time zone  {settings.zone}")
@@ -66,24 +63,6 @@ def _preferences(settings):
     return replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
 
 
-def _choose_backend() -> str | None:
-    """Request explicit consent before switching to a plaintext credential file."""
-    backend = credentials.backend()
-    if interactive.enabled() and not os.getenv("LOGIT_AUTH_BACKEND"):
-        labels = {
-            "auto": "Automatic (environment or system keyring)",
-            "keyring": "System keyring",
-            "file": "Local file (plaintext)",
-            "env": "Environment variables only",
-        }
-        (backend,) = interactive.checklist("Credential storage", labels, (backend,), single=True)
-        if backend == "file" and credentials.backend() != "file":
-            if not Confirm.ask("Store tokens unencrypted in secrets.toml?", default=False):
-                return None
-        credentials.configure({"backend": backend})
-    return backend
-
-
 def _accounts(sources):
     """Ask only about providers enabled by the selected source list."""
     labels = {
@@ -94,36 +73,22 @@ def _accounts(sources):
         "gitlab": "GitLab",
     }
     choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
-    if interactive.enabled():
-        if not choices:
-            return ()
-        return interactive.checklist("Connect or update accounts (optional)", choices, (), optional=True)
-    if not Confirm.ask("Connect or update accounts now?", default=False):
+    if not choices or not Confirm.ask("Connect or update accounts now?", default=False):
         return ()
-    return (source for source in choices if Confirm.ask(f"Connect {source}?", default=False))
+    return (source for source, label in choices.items() if Confirm.ask(f"Connect {label}?", default=False))
 
 
 def _outlook() -> None:
-    """Connect one Outlook method without silently overriding an existing subscription."""
-    if interactive.enabled():
-        methods = {"ics": "Calendar subscription (ICS)", "graph": "Microsoft OAuth"}
-        use_feed = interactive.checklist("Connect Outlook", methods, ("ics",), single=True) == ("ics",)
+    """Choose which Outlook login should replace the previous one."""
+    if Confirm.ask("Use a published ICS feed? Choose no for Microsoft Graph", default=True):
+        credentials.login_ics()
     else:
-        use_feed = Confirm.ask("Use a published ICS feed?", default=True)
-    if not use_feed:
-        if ics.subscription():
-            raise SourceError("Disable the existing Outlook subscription before selecting Microsoft OAuth")
         manage("login", "outlook")
-        return
-    if ics.subscription(include_saved=False):
-        print("Using the existing Outlook feed from .env or the environment.")
-        return
-    credentials.login_ics()
 
 
 def _connect(source, settings) -> None:
     """Collect any provider-specific settings before starting account login."""
-    if source in ("github", "gitlab") and source not in settings.providers:
+    if source in ("github", "gitlab") and not settings.providers.get(source, {}).get("repositories"):
         raw = Prompt.ask("Repositories (owner/project, comma-separated)")
         projects = list(repositories({"repositories": [value.strip() for value in raw.split(",")]}))
         add_repositories(source, projects)
@@ -137,23 +102,15 @@ def wizard(settings) -> int:
     """Confirm preferences before offering optional per-account setup."""
     Console().rule("Welcome to Logit")
     new = _preferences(settings)
-    backend = _choose_backend()
-    if backend is None:
-        print("No changes saved.")
-        return 0
     describe(new)
     if not Confirm.ask("Save preferences?", default=True):
         print("No changes saved.")
         return 0
     save(new)
-    if not os.getenv("LOGIT_AUTH_BACKEND") and backend != settings.providers.get("auth", {}).get("backend", "auto"):
-        save_backend(backend)
-    if backend == "env":
-        print("Preferences saved. Set LOGIT_<SOURCE>_TOKEN or OUTLOOK_ICS_URL in your environment.")
-        print("Use logit doctor to check your connections.")
-        return 0
     print("Preferences saved. Existing logins are unchanged.")
+    print("You can connect accounts later with logit auth login outlook --ics or logit auth login jira.")
     for source in _accounts(new.sources):
+        print()
         _connect(source, new)
     print("Run logit doctor to check your connections.")
     return 0

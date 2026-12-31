@@ -1,5 +1,4 @@
 import json
-import os
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
@@ -10,7 +9,6 @@ from logit.domain import Result
 from logit.network import SourceError
 
 
-@patch.dict(os.environ, {f"LOGIT_{name}_TOKEN": "" for name in ("GOOGLE", "OUTLOOK", "JIRA", "GITHUB", "GITLAB")})
 @patch("logit.providers.outlook.ics.subscription", return_value="")
 @patch("logit.providers.account.vault", return_value=None)
 class Discovery(unittest.TestCase):
@@ -31,7 +29,7 @@ class Discovery(unittest.TestCase):
         subscription.return_value = "configured"
         vault.side_effect = lambda action, source: "saved" if source == "google" else None
         self.assertEqual(self.report(), ["git", "google", "outlook"])
-        os.environ["LOGIT_JIRA_TOKEN"] = "configured"
+        vault.side_effect = lambda action, source: "saved" if source in ("google", "jira") else None
         self.assertEqual(self.report(), ["git", "google", "outlook", "jira"])
 
     def test_saved_graph(self, vault, subscription):
@@ -44,9 +42,9 @@ class Discovery(unittest.TestCase):
         vault.assert_not_called()
         subscription.assert_not_called()
 
-    def test_unavailable_keyring(self, vault, subscription):
-        vault.side_effect = SourceError("Keyring unavailable")
+    def test_unavailable_config(self, vault, subscription):
+        vault.side_effect = SourceError("Config unavailable")
         subscription.return_value = "configured"
         with patch("sys.stderr", new_callable=StringIO) as errors:
             self.assertEqual(self.report(status=3), ["git", "outlook", "google", "jira"])
-            self.assertIn("Keyring unavailable", errors.getvalue())
+            self.assertIn("Config unavailable", errors.getvalue())

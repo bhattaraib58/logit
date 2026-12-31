@@ -1,12 +1,9 @@
-"""Resolve calendar registrations and local overrides without starting an OAuth flow."""
+"""Read calendar application registrations from the active profile."""
 
-import json
-import os
-from pathlib import Path
+from getpass import getpass
 from uuid import UUID
 
-from logit import paths, profiles
-from logit.auth.credentials import backend
+from logit import settings_file
 from logit.network import SourceError
 
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
@@ -24,83 +21,40 @@ PROVIDERS = {
 }
 
 
-def project_root():
-    """Locate the editable checkout or use the current directory for standalone installs."""
-    package = Path(__file__).resolve().parents[1]
-    # Anchor editable installs to Logit, independent of the Git scan path.
-    return package.parent.parent if package.parent.name == "src" else Path.cwd()
-
-
-def google_credentials_path():
-    """Prefer project OAuth credentials, then centralized and legacy user files."""
-    local = project_root() / "google-credentials.json"
-    if not local.exists() and paths.client("google").is_file():
-        return paths.client("google")
-    legacy = paths.home() / "google-credentials.json"
-    return legacy if not local.exists() and legacy.is_file() else local
-
-
-def client(source):
-    """Load Desktop client fields from the environment or a Google download."""
-    name = f"LOGIT_{source.upper()}_CLIENT_ID"
-    if source == "google" and not os.getenv(name):
-        path = google_credentials_path()
-        try:
-            config = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(config, dict) and "web" in config:
-                raise SourceError("Google Web client detected. Download Desktop app credentials instead.")
-            installed = config["installed"]
-            fields = {key: installed[key] for key in ("client_id", "client_secret")}
-            if not all(isinstance(value, str) and value.strip() for value in fields.values()):
-                raise ValueError
-            return fields
-        except (OSError, ValueError, KeyError, TypeError):
-            raise SourceError(f"Provide valid Google Desktop app credentials at {path}") from None
-    if not os.getenv(name):
-        raise SourceError(f"Set {name} for {source} sign-in")
-    fields = {"client_id": os.environ[name]}
+def registration(source):
+    """Prompt only for missing app details during interactive login."""
+    saved = settings_file.section(source)
     if source == "google":
-        if not os.getenv("LOGIT_GOOGLE_CLIENT_SECRET"):
-            raise SourceError("Set LOGIT_GOOGLE_CLIENT_SECRET from your desktop app configuration")
-        fields["client_secret"] = os.environ["LOGIT_GOOGLE_CLIENT_SECRET"]
-    return fields
+        print("Use the client details from your Google Desktop app.")
+        return {
+            "client_id": saved.get("client_id") or input("Google client ID: ").strip(),
+            "client_secret": saved.get("client_secret") or getpass("Google client secret (hidden): ").strip(),
+        }
+    return {
+        "client_id": saved.get("client_id") or input("Microsoft Graph client ID: ").strip(),
+        "tenant_id": saved.get("tenant_id") or input("Tenant ID [common]: ").strip() or "common",
+    }
 
 
-def outlook_setting(key: str) -> str | None:
-    """Read one Outlook setting without exporting local values to other processes."""
-    if key in os.environ:
-        return os.environ[key].strip()
-    if backend() == "env" or profiles.name():
-        return None
-    path = project_root() / ".env"
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8-sig").splitlines():
-            name, separator, value = line.partition("=")
-            if separator and name.strip() == key:
-                # An explicitly empty ICS URL disables any saved subscription.
-                return value.strip().strip("\"'")
-    return None
-
-
-def oauth_config(source):
-    """Resolve provider endpoints, tenant and scopes for an OAuth flow."""
+def oauth_config(source, registration=None):
+    """Prepare a request using only the fields intended for the OAuth provider."""
     authorize, endpoint, scope = PROVIDERS[source]
-    if source != "outlook":
-        return authorize, endpoint, scope, client(source)
+    config = registration if registration is not None else settings_file.section(source)
+    keys = ("client_id", "client_secret") if source == "google" else ("client_id",)
+    fields = {}
+    for key in keys:
+        value = config.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise SourceError(f"Set {source}.{key} in config.toml or run logit auth login {source}")
+        fields[key] = value.strip()
+    if source == "google":
+        return authorize, endpoint, scope, fields
 
-    client_id = outlook_setting("LOGIT_OUTLOOK_CLIENT_ID")
-    if not client_id:
-        raise SourceError(
-            "Set LOGIT_OUTLOOK_CLIENT_ID in .env or the environment for Microsoft Graph. "
-            "For a published ICS link, run logit auth login outlook --ics"
-        )
-    tenant = outlook_setting("LOGIT_OUTLOOK_TENANT_ID") or "common"
+    tenant = config.get("tenant_id") or "common"
     if tenant not in ("common", "organizations", "consumers"):
         try:
-            tenant = str(UUID(tenant))
+            tenant = str(UUID(str(tenant)))
         except ValueError:
-            raise SourceError(
-                "Use common, organizations, consumers or a tenant UUID for LOGIT_OUTLOOK_TENANT_ID"
-            ) from None
+            raise SourceError("Use common, organizations, consumers or a tenant UUID for outlook.tenant_id") from None
     base = MICROSOFT.replace("/common/", f"/{tenant}/")
-    return base + "authorize", base + "token", scope, {"client_id": client_id}
+    return base + "authorize", base + "token", scope, fields
