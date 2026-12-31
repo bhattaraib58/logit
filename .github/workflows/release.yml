@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.detect.outputs.tag }}
+      formula_only: ${{ steps.detect.outputs.formula_only }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,6 +27,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           tag=$(python3 scripts/release_tag.py)
+          if [[ -z "$tag" && "$GITHUB_REF" == refs/heads/main ]]; then
+            pending=$(python3 scripts/update_formula.py --pending)
+            if [[ -n "$pending" ]] && git merge-base --is-ancestor "refs/tags/$pending" HEAD; then
+              tag=$pending
+              echo "formula_only=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   release:
@@ -41,7 +49,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Recover a missed formula update from an existing release
+        if: needs.version.outputs.formula_only == 'true'
+        run: |
+          archive="logit-${TAG#v}.tar.gz"
+          gh release download "$TAG" --pattern "$archive" --pattern "$archive.sha256"
       - name: Prepare the source archive or verify the existing release on retry
+        if: needs.version.outputs.formula_only != 'true'
         run: |
           git merge-base --is-ancestor HEAD origin/main
           if git show-ref --verify --quiet "refs/tags/$TAG"; then
@@ -58,6 +72,8 @@ jobs:
             git archive --prefix="logit-$version/" --format=tar HEAD | gzip -n > "$archive"
             sha256sum "$archive" > "$archive.sha256"
           fi
+      - name: Generate and validate the Homebrew formula
+        run: |
           python3 scripts/update_formula.py "$TAG" .
           ruby -c Formula/logit.rb
       - uses: actions/upload-artifact@v7
@@ -67,6 +83,7 @@ jobs:
           overwrite: true
           retention-days: 7
       - name: Tag the tested commit and publish once
+        if: needs.version.outputs.formula_only != 'true'
         run: |
           if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
             git config user.name "$(git show -s --format=%an HEAD)"
@@ -86,7 +103,7 @@ jobs:
         os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: Homebrew/actions/setup-homebrew@master
+      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
       - uses: actions/download-artifact@v8
         with:
           name: logit-formula
@@ -96,6 +113,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           brew tap bhattaraib58/logit https://github.com/bhattaraib58/logit.git
+          brew trust --tap bhattaraib58/logit
           cp candidate/logit.rb "$(brew --repo bhattaraib58/logit)/Formula/logit.rb"
           brew install --build-from-source bhattaraib58/logit/logit
           brew test bhattaraib58/logit/logit

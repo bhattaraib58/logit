@@ -1,7 +1,7 @@
 """Async contract for both native async and blocking activity sources."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import ClassVar, Protocol
@@ -16,7 +16,7 @@ class Query:
     window: DateRange
     path: Path
     aliases: frozenset[str]
-    settings: dict
+    settings: dict = field(repr=False)
     cutoff: date | None = None
 
 
@@ -36,14 +36,14 @@ class ActivityProvider(Protocol):
         """Check access and return a safe diagnostic without activity titles."""
         ...
 
-    async def fetch(self, window: DateRange, cursor: str | None = None) -> SyncResult:
+    async def fetch(self, window: DateRange) -> SyncResult:
         """Read one date window and report partial failures alongside successful activity."""
         ...
 
 
 @dataclass(frozen=True)
 class BlockingProvider:
-    """Keep Git, Keychain and paginated HTTP calls off the event loop."""
+    """Keep Git and paginated HTTP calls off the event loop."""
 
     name: ClassVar[str]
     query: Query
@@ -67,8 +67,6 @@ class BlockingProvider:
             not result.errors, result.errors[0] if result.errors else f"Connected · {len(result.items)} items today"
         )
 
-    async def fetch(self, window: DateRange, cursor: str | None = None) -> SyncResult:
+    async def fetch(self, window: DateRange) -> SyncResult:
         """Read one date window and report partial failures alongside successful activity."""
-        if cursor is not None:
-            return SyncResult(errors=["This provider only supports complete date windows"])
         return await asyncio.to_thread(self.read, window)

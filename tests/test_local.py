@@ -59,3 +59,17 @@ def test_plan_edit_and_remove(capsys):
     assert main(["--sources", "local", "--format", "json"]) == 0
     assert not any(json.loads(capsys.readouterr().out)["days"].values())
     assert main(["remove", "git:abc"]) == 1
+
+
+def test_short_id_ticket_links(capsys):
+    from logit.storage import repositories
+
+    assert main(["add", "Example"]) == 0
+    identity = capsys.readouterr().out.split()[-1]
+    assert main(["notes"]) == 0
+    short = capsys.readouterr().out.split()[0]
+    assert main(["link", "local:" + short, "PAY-10"]) == 0
+    assert repositories.links() == {identity: "PAY-10"}
+    assert main(["unlink", short]) == 0
+    assert main(["link", "deadbeefdeadbeefdeadbeefdeadbeef", "PAY-10"]) == 1
+    assert repositories.links() == {}

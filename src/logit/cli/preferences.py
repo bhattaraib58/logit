@@ -11,8 +11,7 @@ import click
 import typer
 from rich.prompt import Confirm
 
-from logit import config, paths
-from logit.auth import credentials
+from logit import config, paths, settings_file
 from logit.cli import runtime, setup
 from logit.cli.arguments import Emails, choice
 
@@ -30,16 +29,17 @@ def manage(action):
             raise ValueError("Set EDITOR to an editor command")
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not path.exists():
-            path.touch(mode=0o600, exist_ok=False)
+            settings_file.update("defaults", {})
         return subprocess.run([*command, str(path)]).returncode
     if not path.exists():
         print("No settings to reset.")
         return 0
-    print(f"Reset {path} including provider settings and the credential backend choice?")
+    print(f"Reset {path} including saved logins and provider settings?")
     if Confirm.ask("Keep a backup and restore defaults?", default=False):
         backup = path.with_name(f"{path.name}.{uuid4().hex[:10]}.bak")
+        path.chmod(0o600)
         path.rename(backup)
-        print(f"Settings backed up to {backup}. Credentials and history are unchanged.")
+        print(f"Settings backed up to {backup}. The backup includes saved logins. History is unchanged.")
     else:
         print("No changes saved.")
     return 0
@@ -47,9 +47,6 @@ def manage(action):
 
 def preferences(
     action: Annotated[str | None, typer.Argument(callback=choice(["path", "list", "open", "reset"]))] = None,
-    auth_backend: Annotated[
-        str | None, typer.Option(help="file opts into plaintext storage", callback=choice(credentials.BACKENDS))
-    ] = None,
     email: Emails = None,
     edit: Annotated[bool, typer.Option("--edit", help="Run the settings wizard")] = False,
     persistence: Annotated[
@@ -59,12 +56,12 @@ def preferences(
 ) -> int:
     """Inspect, repair or update preferences for the active profile."""
     updates = bool(email) or persistence is not None or retention_days is not None
-    if sum(map(bool, (action, auth_backend, edit, updates))) > 1:
+    if sum(map(bool, (action, edit, updates))) > 1:
         raise click.UsageError("Run configuration actions separately from preference changes")
     # Repair commands must work even if the existing file cannot be parsed.
     if action and action != "list":
         return manage(action)
-    settings = runtime.load(backend=auth_backend)
+    settings = config.load()
     if email:
         emails = tuple(dict.fromkeys(e.strip().casefold() for e in email if e.strip()))
         if any("@" not in address for address in emails):

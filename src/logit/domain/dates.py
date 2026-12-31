@@ -3,7 +3,7 @@
 from collections.abc import Collection, Sequence
 from datetime import date, timedelta, tzinfo
 
-from logit.domain import Window
+from logit.domain import DateRange
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
@@ -16,30 +16,30 @@ def select(
     days: int | None = None,
     on: date | None = None,
     workdays: Collection[int] = range(5),
-) -> tuple[Window, set[str] | None]:
+) -> tuple[DateRange, set[str] | None]:
     """Resolve a shortcut to a fetch window and, for standups, the dates to display."""
     if days is not None:
-        return Window.ending(today, days, zone), None
+        return DateRange.ending(today, days, zone), None
     if on:
-        return Window(on, on, zone), None
+        return DateRange(on, on, zone), None
     if command == "standup":
         if not any(day in workdays for day in range(7)):
             raise ValueError("Select at least one workday")
         previous = today - timedelta(days=1)
         while previous.weekday() not in workdays:
             previous -= timedelta(days=1)
-        return Window(previous, today, zone), {str(previous), str(today)}
+        return DateRange(previous, today, zone), {str(previous), str(today)}
     if command == "month":
-        return Window(today.replace(day=1), today, zone), None
+        return DateRange(today.replace(day=1), today, zone), None
     if command == "week":
-        return Window.ending(today, today.weekday() + 1, zone), None
+        return DateRange.ending(today, today.weekday() + 1, zone), None
     if command == "yesterday":
         today -= timedelta(days=1)
     elif command.startswith("last "):
         weekday = WEEKDAYS.index(command[5:])
         # Asking for last Friday on a Friday means seven days ago.
         today -= timedelta(days=(today.weekday() - weekday) % 7 or 7)
-    return Window(today, today, zone), None
+    return DateRange(today, today, zone), None
 
 
 def normalize(argv: Sequence[str]) -> list[str]:

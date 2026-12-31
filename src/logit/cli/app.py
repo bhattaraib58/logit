@@ -10,19 +10,19 @@ from zoneinfo import ZoneInfoNotFoundError
 
 import click
 import typer
+from typer.core import TyperGroup
 from typer.main import get_command
 
 from logit import profiles
-from logit.auth import credentials
 from logit.cli import auth, doctor, local, preferences, setup, standup, sync
 from logit.cli import help as cli_help
 from logit.domain import dates
 from logit.network import SourceError
 
 
-def make_parser() -> cli_help.Group:
+def make_parser() -> TyperGroup:
     """Register handlers and attach the profile selector shared by every command."""
-    app = typer.Typer(cls=cli_help.Group, add_completion=False, rich_markup_mode=None)
+    app = typer.Typer(add_completion=False, rich_markup_mode=None)
     app.callback()(_profile_option)
     local.register(app)
     standup.register(app)
@@ -33,7 +33,7 @@ def make_parser() -> cli_help.Group:
     app.command("cache")(sync.cache)
     app.command("sync")(sync.Sync)
     group = get_command(app)
-    assert isinstance(group, cli_help.Group)
+    assert isinstance(group, TyperGroup)
     # Routing puts --profile after the command. Move its declaration there too.
     profile_option = group.params.pop()
     for command in group.commands.values():
@@ -85,7 +85,6 @@ def _invoke(raw: list[str]) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Translate expected failures to shell exit codes and restore invocation state."""
     token = profiles.current.set("")
-    auth_token = credentials.selected.set("auto")
     try:
         return _invoke(list(sys.argv[1:] if argv is None else argv))
     except (click.ClickException, typer.TyperException) as exc:
@@ -101,5 +100,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Logit configuration: {exc}", file=sys.stderr)
         return 1
     finally:
-        credentials.selected.reset(auth_token)
         profiles.current.reset(token)

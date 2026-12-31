@@ -1,6 +1,6 @@
 [project]
 name = "logit"
-version = "2.0.2"
+version = "2.0.3"
 description = "Generate standups and activity reports from Git, Jira, code reviews, calendars and local notes"
 authors = [{ name = "Biplap Bhattarai" }]
 license = "GPL-3.0-only"
@@ -10,7 +10,7 @@ requires-python = ">=3.13"
 dependencies = [
     "click>=8.5.1",
     "httpx>=0.28",
-    "keyring>=25.7.0",
+    "tomlkit>=0.13",
     "python-dateutil>=2.9",
     "rich>=13",
     "typer>=0.30.1",
@@ -35,7 +35,7 @@ include = ["logit*"]
 dev = ["pytest>=9"]
 
 [tool.uv]
-required-version = ">=0.13.17,<0.14"
+required-version = ">=0.13.17"
 
 [tool.pyright]
 pythonVersion = "3.13"

@@ -5,12 +5,13 @@ from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from logit.cli import main
 from logit.domain import Activity, ActivityType, DateRange, SyncResult
 from logit.providers.base import Query
 from logit.services import history
 from logit.storage import database, repositories, snapshots
-from logit.storage.migrations import MIGRATIONS
 
 
 def test_incremental_missing_stale_and_failure(tmp_path):
@@ -38,7 +39,7 @@ def test_incremental_missing_stale_and_failure(tmp_path):
     assert first.fetched_days == 5 and first.items[0].title == "Busy"
     assert b"Secret" not in database.location().read_bytes()
     assert run("auto").cached_days == 5
-    provider.fetch.assert_awaited_once_with(window, None)
+    provider.fetch.assert_awaited_once_with(window)
     assert run("sync").fetched_days == 2
     assert provider.fetch.await_args.args[0].first == date(2026, 3, 9)
     provider.fetch.return_value = SyncResult(errors=["timeout"])
@@ -75,7 +76,7 @@ def test_cli_offline_and_clear(capsys, tmp_path):
         assert main(["sync", "--source", "git", "-d", "3"]) == 0
     capsys.readouterr()
     with (
-        patch("logit.providers.account.vault", side_effect=AssertionError),
+        patch("logit.providers.account.state.configured", side_effect=AssertionError),
         patch("logit.providers.git.repository.collect", side_effect=AssertionError),
     ):
         assert main(["last", "3", "--offline", "--format", "json"]) == 0
@@ -92,24 +93,36 @@ def test_cli_offline_and_clear(capsys, tmp_path):
 def test_change_account_and_visibility_isolation(monkeypatch, tmp_path):
     window = DateRange.ending(date(2026, 1, 1), 1, UTC)
     query = Query(window, tmp_path, frozenset(), {})
-    monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "private-token")
+    query.settings["google"] = {"refresh_token": "private-token"}
     key = snapshots.scope("google", query)
     assert "private-token" not in key
     query.settings["google"] = {"hide_titles": True}
     assert snapshots.scope("google", query) != key
     query.settings.clear()
-    monkeypatch.setenv("LOGIT_GOOGLE_TOKEN", "second")
+    query.settings["google"] = {"refresh_token": "second"}
     assert snapshots.scope("google", query) != key
 
 
-def test_version_one_upgrade():
-    with sqlite3.connect(database.location()) as db:
-        for statement in MIGRATIONS[0]:
-            db.execute(statement)
+def test_initial_schema_and_reopen():
+    with database.connect() as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (database.SCHEMA_VERSION,)
+        columns = {row[1] for row in db.execute("PRAGMA table_info(entries)")}
+        assert "closed_at" in columns
         db.execute("INSERT INTO associations VALUES ('git:abc','PAY-142')")
-        db.execute("PRAGMA user_version=1")
     assert snapshots.inventory() == {}
     assert repositories.links() == {"git:abc": "PAY-142"}
+
+
+def test_incompatible_database_is_untouched():
+    from contextlib import closing
+
+    with closing(sqlite3.connect(database.location())) as db:
+        db.execute("PRAGMA user_version=1")
+        with pytest.raises(sqlite3.DatabaseError, match="Unsupported Logit database version"):
+            with database.connect():
+                pytest.fail("Opened an incompatible database")
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
 def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, capsys):
@@ -159,7 +172,6 @@ def test_multi_provider_report_matches_offline_with_local_entries(monkeypatch, c
         provider.name = name
         provider.fetch = AsyncMock(return_value=SyncResult([event]))
         monkeypatch.setitem(REGISTRY, name, Mock(return_value=provider))
-    monkeypatch.setenv("OUTLOOK_ICS_URL", "")
     assert main(["add", "Pairing", "--ticket", "PAY-5", "--date", day, "--tz", "UTC"]) == 0
     options = ["--date", day, "--tz", "UTC", "--sources", sources]
     assert main(["sync", *options]) == 0
@@ -189,7 +201,7 @@ def test_retention_clips_sync_preserves_old_live_results_and_notes(capsys):
                     "repo",
                     kind=ActivityType.COMMIT,
                 )
-                for day in snapshots.dates(window)
+                for day in window
             ]
         )
 

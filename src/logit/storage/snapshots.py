@@ -5,6 +5,7 @@ import json
 import os
 from datetime import date, datetime, timedelta
 
+from logit.auth.state import cache_options
 from logit.domain import Activity, ActivityType
 from logit.storage.database import connect, location
 
@@ -14,26 +15,11 @@ def scope(name, query):
     zone = query.window.zone
     # A local ZoneInfo loaded from /etc/localtime has no IANA key.
     zone_id = getattr(zone, "key", None) or (str(zone) if str(zone) == "UTC" else os.path.realpath("/etc/localtime"))
-    parts = [zone_id, query.settings.get(name, {})]
+    parts = [zone_id, cache_options(name, query.settings.get(name, {}))]
     if name == "git":
         parts.extend([str(query.path), sorted(query.aliases)])
-    else:
-        from logit.auth.credentials import backend
-
-        if backend() in ("file", "env"):
-            parts.append(backend())
-        parts.append(os.getenv(f"LOGIT_{name.upper()}_TOKEN"))
-        if name == "outlook":
-            from logit.providers.outlook.ics import subscription
-
-            parts.append(subscription(include_saved=False))
     # Never persist credentials, URL or raw configuration. Login/logout clears saved-account data.
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
-
-
-def dates(window):
-    """Iterate local dates for callers working with stored snapshots."""
-    return iter(window)
 
 
 def encode(item):
@@ -74,7 +60,7 @@ def load(name, key, window):
 
 def store(name, key, window, items, stamp):
     """Replace complete dates, including empty ones, without overwriting a newer sync."""
-    buckets = {day: [] for day in dates(window)}
+    buckets = {day: [] for day in window}
     for item in items:
         if item.at >= window.end or (item.end <= window.start if item.end else item.at < window.start):
             continue

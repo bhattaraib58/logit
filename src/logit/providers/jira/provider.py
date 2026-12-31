@@ -1,8 +1,7 @@
-import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
-from logit.auth.credentials import credential
+from logit.auth.state import credential
 from logit.domain import Activity, ActivityType, HealthStatus
 from logit.network import SourceError
 from logit.providers.account import AccountProvider
@@ -23,19 +22,8 @@ class JiraProvider(AccountProvider):
         status = await super().health_check()
         if not status.ok:
             return status
-        config, _ = await asyncio.to_thread(account, self.query.settings.get("jira", {}))
-        count = len(config["projects"])
+        count = len(self.query.settings[self.name]["projects"])
         return HealthStatus(True, f"Connected · {count} configured project{'s' if count != 1 else ''}")
-
-
-def account(config):
-    """Accept both saved account bundles and legacy token-only credentials."""
-    token = credential("jira")
-    # Older logins stored just the token and used the TOML profile.
-    if token.startswith("{"):
-        saved = json.loads(token)
-        config, token = saved["config"], saved["token"]
-    return config, token
 
 
 def _issues(get, window, projects, account_id):
@@ -71,8 +59,7 @@ def _changes(get, key: str):
 
 def collect(window, config):
     """Emit only status changes made by the authenticated account within the window."""
-    config, token = account(config)
-    get, me = connect(config, token)
+    get, me = connect(config, credential("jira", config))
     for issue in _issues(get, window, config["projects"], me):
         key = issue["key"]
         for change in _changes(get, key):

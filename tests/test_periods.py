@@ -63,13 +63,12 @@ def test_profile_email_scope_and_doctor(capsys):
 
 
 def test_doctor_connected_counts_and_failed_auth(monkeypatch, capsys):
+    from logit import settings_file
     from logit.network import SourceError
 
-    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "env")
-    monkeypatch.setenv("LOGIT_JIRA_TOKEN", "example")
-    monkeypatch.setenv("LOGIT_GITHUB_TOKEN", "example")
-    monkeypatch.setenv("OUTLOOK_ICS_URL", "https://outlook.live.com/hidden")
-    paths.config().write_text('[jira]\nprojects = ["A","B","C"]\n[github]\nrepositories=["team/repo"]')
+    settings_file.update("jira", {"projects": ["A", "B", "C"], "token": "example"})
+    settings_file.update("github", {"repositories": ["team/repo"], "token": "example"})
+    settings_file.update("outlook", {"ics_url": "https://outlook.live.com/hidden"})
     with (
         patch("logit.providers.jira.provider.collect", return_value=[]),
         patch("logit.providers.outlook.provider.ics.download", return_value="BEGIN:VCALENDAR\nEND:VCALENDAR"),

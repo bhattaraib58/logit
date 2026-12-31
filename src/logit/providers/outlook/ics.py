@@ -1,25 +1,23 @@
 """Read a published Outlook calendar without storing the feed on disk."""
 
-import os
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 import httpx
 
-from logit.auth.credentials import backend, vault
-from logit.auth.registration import outlook_setting
+from logit.domain import DateRange
 from logit.network import SourceError, session
+from logit.providers.outlook import recurrence
 
 
-def subscription(*, include_saved=True):
-    """Resolve environment, project and saved feed settings in precedence order."""
-    url = outlook_setting("OUTLOOK_ICS_URL")
-    if url is not None:
-        return url
-    if backend() == "env":
-        return ""
-    if include_saved and not os.getenv("LOGIT_OUTLOOK_TOKEN"):
-        return vault("get", "outlook_ics") or ""
-    return ""
+def validate(url: str) -> None:
+    """Exercise the report parser before replacing the previous Outlook login."""
+    window = DateRange.ending(datetime.now(UTC).date(), 1, UTC)
+    try:
+        for _ in recurrence.parse(download(url), window):
+            pass
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+        raise SourceError("Invalid Outlook calendar. Check the published ICS link.") from None
 
 
 def download(url):

@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_release_formula(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    update = runpy.run_path(str(ROOT / "scripts/update_formula.py"))["update"]
+    script = runpy.run_path(str(ROOT / "scripts/update_formula.py"))
+    update = script["update"]
     formula = Path("Formula/logit.rb")
     formula.parent.mkdir()
     original = (ROOT / formula).read_text()
@@ -19,6 +20,7 @@ def test_release_formula(tmp_path, monkeypatch):
     root = f"logit-{version}"
     archive = Path(root + ".tar.gz")
     Path("pyproject.toml").write_text(f'[project]\nversion = "{version}"\n')
+    assert script["pending_tag"]() == "v" + version
     with tarfile.open(archive, "w:gz") as source:
         source.add("pyproject.toml", arcname=root + "/pyproject.toml")
         source.add(ROOT / "uv.lock", arcname=root + "/uv.lock")
@@ -32,6 +34,9 @@ def test_release_formula(tmp_path, monkeypatch):
     checksum.write_text(f"{digest}  {archive.name}\n")
     update("v" + version, tmp_path)
     result = formula.read_text()
+    assert script["pending_tag"]() == ""
+    assert "revision:" not in result
+    assert f'  version "{version}"' in result
     assert f'/releases/download/v{version}/{archive.name}"' in result
     assert f'sha256 "{digest}"' in result
     assert result.split("  license ")[1] == original.split("  license ")[1]

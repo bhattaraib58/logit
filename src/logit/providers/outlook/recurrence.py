@@ -64,7 +64,7 @@ def parse(text, window):
     """Unfold an ICS feed and yield normalized, timed occurrences in the requested window."""
     # A leading space or tab continues the previous physical line in iCalendar.
     text = re.sub(r"\r?\n[ \t]", "", text).replace("\r\n", "\n").strip()
-    if not text.startswith("BEGIN:VCALENDAR") or not text.endswith("END:VCALENDAR"):
+    if not text.startswith("BEGIN:VCALENDAR\n") or not text.endswith("\nEND:VCALENDAR"):
         raise SourceError("Expected an Outlook ICS calendar. Check that the link is ICS, not HTML.")
     zones = {}
     for block in re.findall(r"(?ms)^BEGIN:VTIMEZONE\n.*?^END:VTIMEZONE", text):
@@ -90,6 +90,8 @@ def parse(text, window):
         return dt.replace(tzinfo=zone)
 
     events = [properties(block) for block in re.findall(r"(?ms)^BEGIN:VEVENT\n(.*?)^END:VEVENT", text)]
+    if len(events) != text.count("\nBEGIN:VEVENT\n") or len(events) != text.count("\nEND:VEVENT\n"):
+        raise SourceError("Incomplete Outlook calendar event")
     # Even a cancelled override suppresses the original occurrence. Index these
     # before filtering cancellations, independently of their position in the feed.
     overrides = {

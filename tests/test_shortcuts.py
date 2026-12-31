@@ -7,7 +7,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from logit.cli import main
-from logit.domain import Activity, ActivityType, Result
+from logit.domain import Activity, ActivityType, SyncResult
 from logit.domain.dates import select
 
 
@@ -20,7 +20,7 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(select("last monday", monday, zone)[0].first, date(2026, 12, 21))
         self.assertIsNone(select("standup", monday, zone, days=10)[1])
 
-    @patch("logit.providers.git.repository.collect", return_value=Result())
+    @patch("logit.providers.git.repository.collect", return_value=SyncResult())
     def test_cli_dates(self, git):
         def days(*args):
             with redirect_stdout(StringIO()) as output:
@@ -36,7 +36,7 @@ class Shortcuts(unittest.TestCase):
     @patch("logit.providers.git.repository.collect")
     def test_rich_literal_text(self, git):
         def collect(window, *args):
-            return Result([Activity("git", "hash", window.start, "[red]subject", "repo", kind=ActivityType.COMMIT)])
+            return SyncResult([Activity("git", "hash", window.start, "[red]subject", "repo", kind=ActivityType.COMMIT)])
 
         git.side_effect = collect
         with redirect_stdout(StringIO()) as output:
@@ -45,7 +45,7 @@ class Shortcuts(unittest.TestCase):
         self.assertIn("1 commit", output.getvalue())
         self.assertNotIn("No activity", output.getvalue())
 
-    @patch("logit.providers.git.repository.collect", return_value=Result())
+    @patch("logit.providers.git.repository.collect", return_value=SyncResult())
     @patch("logit.renderers.terminal.copy")
     @patch("logit.renderers.terminal.edit", return_value="edited")
     def test_edit_before_copy(self, edit, copy, git):
@@ -53,7 +53,7 @@ class Shortcuts(unittest.TestCase):
             main(["standup", "--sources", "git", "--edit", "--copy"])
         copy.assert_called_once_with("edited")
 
-    @patch("logit.providers.git.repository.collect", return_value=Result())
+    @patch("logit.providers.git.repository.collect", return_value=SyncResult())
     def test_empty_ranges(self, git):
         for flags, count in [([], 1), (["--show-empty"], 10)]:
             with redirect_stdout(StringIO()) as output:

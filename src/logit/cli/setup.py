@@ -1,21 +1,23 @@
-import os
 from dataclasses import replace
-from getpass import getpass
 from pathlib import Path
 
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from logit import paths
+from logit import config, paths
 from logit.auth import credentials
-from logit.auth.credentials import manage, vault
 from logit.cli import interactive, runtime
-from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
+from logit.config.settings import DAYS, location, save, timezone
 from logit.network import SourceError
 from logit.providers import registry
-from logit.providers.changes import repositories
-from logit.providers.outlook import ics
-from logit.storage import snapshots
+
+ACCOUNTS = {
+    "google": ("Google Calendar", "Have your Google Desktop app client ID and secret ready for browser sign-in."),
+    "outlook": ("Outlook Calendar", "Use a published ICS link or sign in with Microsoft Graph."),
+    "jira": ("Jira Cloud", "Have your site, account email, project keys and API token ready."),
+    "github": ("GitHub", "Have your repository names and read-only token ready."),
+    "gitlab": ("GitLab", "Have your project paths and a token with read_api access ready."),
+}
 
 
 def describe(settings):
@@ -23,7 +25,7 @@ def describe(settings):
     console = Console(markup=False, highlight=False)
     console.print(f"Settings   {location()}")
     console.print(f"Database   {paths.database()}")
-    console.print(f"Auth       {credentials.backend()} · {credentials.storage_label()}")
+    console.print("Auth       plaintext in the settings file")
     console.print(f"Projects   {settings.path.resolve()}")
     console.print(f"Git author {', '.join(settings.emails) or 'repository default'}")
     console.print(f"Time zone  {settings.zone}")
@@ -54,120 +56,71 @@ def _preferences(settings):
     zone = Prompt.ask("Time zone (local or IANA name)", default=settings.zone)
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
-    automatic = Confirm.ask("Include Git and all connected accounts automatically?", default=not settings.sources)
-    sources = (
-        ()
-        if automatic
-        else choose(
-            "Sources (git,google,outlook,jira,github,gitlab,local)",
-            tuple(registry.REGISTRY),
-            ",".join(settings.sources) or "git",
-        )
-    )
-    compact = Confirm.ask("Compact terminal reports?", default=settings.compact)
-    return replace(settings, path=path.resolve(), zone=zone, workdays=days, sources=sources, compact=compact)
-
-
-def _choose_backend() -> str | None:
-    """Request explicit consent before switching to a plaintext credential file."""
-    backend = credentials.backend()
-    if interactive.enabled() and not os.getenv("LOGIT_AUTH_BACKEND"):
-        labels = {
-            "auto": "Automatic (environment or system keyring)",
-            "keyring": "System keyring",
-            "file": "Local file (plaintext)",
-            "env": "Environment variables only",
-        }
-        (backend,) = interactive.checklist("Credential storage", labels, (backend,), single=True)
-        if backend == "file" and credentials.backend() != "file":
-            if not Confirm.ask("Store tokens unencrypted in secrets.toml?", default=False):
-                return None
-        credentials.configure({"backend": backend})
-    return backend
+    return replace(settings, path=path.resolve(), zone=zone, workdays=days)
 
 
 def _accounts(sources):
     """Ask only about providers enabled by the selected source list."""
-    labels = {
-        "google": "Google Calendar",
-        "outlook": "Outlook Calendar",
-        "jira": "Jira",
-        "github": "GitHub",
-        "gitlab": "GitLab",
-    }
-    choices = {name: labels.get(name, name) for name in registry.CONNECTED if not sources or name in sources}
-    if interactive.enabled():
-        if not choices:
-            return ()
-        return interactive.checklist("Connect or update accounts (optional)", choices, (), optional=True)
-    if not Confirm.ask("Connect or update accounts now?", default=False):
+    choices = {name: ACCOUNTS[name][0] for name in registry.CONNECTED if not sources or name in sources}
+    if not choices or not Confirm.ask("Connect or update accounts now?", default=False):
         return ()
-    return (source for source in choices if Confirm.ask(f"Connect {source}?", default=False))
-
-
-def _outlook() -> None:
-    """Connect one Outlook method without silently overriding an existing subscription."""
+    print("Setup guide: https://github.com/bhattaraib58/logit#connect-accounts")
+    print("You'll be asked before each sign-in. Press Enter to skip an account and keep its current settings.")
     if interactive.enabled():
-        methods = {"ics": "Calendar subscription (ICS)", "graph": "Microsoft OAuth"}
-        use_feed = interactive.checklist("Connect Outlook", methods, ("ics",), single=True) == ("ics",)
-    else:
-        use_feed = Confirm.ask("Use a published ICS feed?", default=True)
-    if not use_feed:
-        if ics.subscription():
-            raise SourceError("Disable the existing Outlook subscription before selecting Microsoft OAuth")
-        manage("login", "outlook")
-        return
-    if ics.subscription(include_saved=False):
-        print("Using the existing Outlook feed from .env or the environment.")
-        return
-    url = getpass("Outlook ICS URL (hidden): ").strip()
-    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
-        raise SourceError("Expected an ICS feed")
-    snapshots.clear("outlook")
-    vault("set", "outlook_ics", url)
-    print(f"Saved Outlook subscription in {credentials.storage_label()}.")
+        return interactive.checklist("Select accounts to connect or update (Enter skips)", choices, (), optional=True)
+    prompt = f"Accounts to connect ({', '.join(choices)}, comma-separated, Enter skips)"
+    while True:
+        answer = Prompt.ask(prompt, default="").strip()
+        if not answer:
+            return ()
+        selected = tuple(dict.fromkeys(value.strip().lower() for value in answer.split(",")))
+        if all(name in choices for name in selected):
+            return selected
+        print("Choose only from " + ", ".join(choices))
 
 
-def _connect(source, settings) -> None:
-    """Collect any provider-specific settings before starting account login."""
-    if source in ("github", "gitlab") and source not in settings.providers:
-        raw = Prompt.ask("Repositories (owner/project, comma-separated)")
-        projects = list(repositories({"repositories": [value.strip() for value in raw.split(",")]}))
-        add_repositories(source, projects)
-    if source == "outlook":
-        _outlook()
-    else:
-        manage("login", source)
+def _connect(source, settings) -> bool:
+    """Keep the rest of onboarding available when a single account fails."""
+    while True:
+        use_ics = (
+            source == "outlook"
+            and Prompt.ask("Outlook sign-in method", choices=["ics", "graph"], default="ics") == "ics"
+        )
+        try:
+            credentials.login(source, settings.providers.get(source, {}), use_ics=use_ics)
+            return True
+        except SourceError as exc:
+            print(f"{ACCOUNTS[source][0]}: {exc}")
+            if not Confirm.ask("Retry this account?", default=False):
+                return False
 
 
 def wizard(settings) -> int:
     """Confirm preferences before offering optional per-account setup."""
     Console().rule("Welcome to Logit")
     new = _preferences(settings)
-    backend = _choose_backend()
-    if backend is None:
-        print("No changes saved.")
-        return 0
     describe(new)
     if not Confirm.ask("Save preferences?", default=True):
         print("No changes saved.")
         return 0
     save(new)
-    if not os.getenv("LOGIT_AUTH_BACKEND") and backend != settings.providers.get("auth", {}).get("backend", "auto"):
-        save_backend(backend)
-    if backend == "env":
-        print("Preferences saved. Set LOGIT_<SOURCE>_TOKEN or OUTLOOK_ICS_URL in your environment.")
-        print("Use logit doctor to check your connections.")
-        return 0
     print("Preferences saved. Existing logins are unchanged.")
+    print("You can connect accounts later with logit auth login. See logit auth --help.")
+    failed = []
     for source in _accounts(new.sources):
-        _connect(source, new)
+        label, hint = ACCOUNTS[source]
+        print(f"\n{label}\n{hint}")
+        if Confirm.ask(f"Connect or update {label} now?", default=False):
+            if not _connect(source, new):
+                failed.append(label)
+    if failed:
+        print("Could not connect: " + ", ".join(failed))
     print("Run logit doctor to check your connections.")
-    return 0
+    return 1 if failed else 0
 
 
 def setup() -> int:
     """Start onboarding for the current profile."""
-    settings = runtime.load()
+    settings = config.load()
     runtime.prune(settings)
     return wizard(settings)

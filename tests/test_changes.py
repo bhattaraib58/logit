@@ -54,9 +54,8 @@ def test_attributed_review_and_pr(monkeypatch, source):
         return [change, dict(change, number=9, iid=9, user=other, author=other, created_at=earlier)]
 
     monkeypatch.setattr(provider, "request", request)
-    monkeypatch.setattr(provider, "credential", lambda name: "example")
     window = DateRange.ending(date(2026, 12, 25), 1, UTC)
-    events = list(provider.collect(window, {"repositories": ["team/project"]}))
+    events = list(provider.collect(window, {"token": "example", "repositories": ["team/project"]}))
     assert [item.kind for item in events] == [
         ActivityType.PULL_REQUEST,
         ActivityType.CODE_REVIEW,
@@ -64,7 +63,7 @@ def test_attributed_review_and_pr(monkeypatch, source):
     ]
     (work,) = correlate(events)
     assert work.key == "PAY-9"
-    assert len(work.activities) == 3
+    assert len(work.references) == 3
 
 
 def test_merge_in_window_for_older_authored_pr():
@@ -114,7 +113,7 @@ def test_unambiguous_branch_and_review_override():
         kind=ActivityType.PULL_REQUEST,
         change_id="2",
     )
-    assert any(not w.key and commit in w.activities for w in correlate([commit, pr, other]))
+    assert any(not w.key and commit in w.references for w in correlate([commit, pr, other]))
 
 
 @pytest.mark.parametrize("provider", [github, gitlab])
@@ -164,9 +163,8 @@ def test_issue_actor_review_and_comment_attribution(provider, monkeypatch):
         return [review]
 
     monkeypatch.setattr(provider, "request", get)
-    monkeypatch.setattr(provider, "credential", lambda _: "example")
     window = DateRange.ending(date(2026, 1, 2), 1, UTC)
-    events = list(provider.collect(window, {"repositories": ["org/repo"]}))
+    events = list(provider.collect(window, {"token": "example", "repositories": ["org/repo"]}))
     assert len({item.identity for item in events}) == len(events) == 6
     assert [e.title.split(" · ")[0] for e in events] == [
         "Merged another author’s change",

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from logit.domain.activity import Activity
@@ -5,10 +6,9 @@ from logit.domain.activity import Activity
 
 @dataclass(frozen=True, slots=True)
 class WorkItem:
-    """Activities assigned to one primary key, with secondary keys retained for context."""
+    """One group with the ordered report references belonging to each activity."""
 
     key: str
     title: str
-    activities: tuple[Activity, ...]
-    related: tuple[str, ...] = ()
+    references: Mapping[Activity, tuple[str, ...]]
     link: str = ""

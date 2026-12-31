@@ -1,21 +1,9 @@
-"""Initialize profile storage only after Typer has validated the selected command."""
+"""Apply the active profile’s retention policy."""
 
 from datetime import date, datetime, timedelta
 
-from logit import config, paths
-from logit.auth import credentials
-from logit.config.settings import save_backend
+from logit import config
 from logit.storage import snapshots
-
-
-def load(*, backend: str | None = None) -> config.Settings:
-    """Load preferences and bind credentials, leaving help and config recovery independent of disk."""
-    paths.migrate()
-    if backend:
-        save_backend(backend)
-    settings = config.load()
-    credentials.configure(settings.providers.get("auth", {}))
-    return settings
 
 
 def prune(settings: config.Settings) -> date | None:

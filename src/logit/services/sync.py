@@ -2,16 +2,14 @@
 
 import asyncio
 import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from time import perf_counter
-from typing import Literal, overload
 
 from logit.domain import HealthStatus, SyncResult
 from logit.network import SourceError
 from logit.providers.base import Query
 from logit.providers.registry import REGISTRY
 from logit.services import history
-from logit.storage import snapshots
 
 
 async def discover(query: Query, requested: Sequence[str] | None = None) -> tuple[list[str], dict[str, str]]:
@@ -32,61 +30,51 @@ async def discover(query: Query, requested: Sequence[str] | None = None) -> tupl
     return ready, warnings
 
 
-@overload
-async def run(sources: Sequence[str], query: Query, *, diagnose: Literal[True]) -> dict[str, HealthStatus]: ...
-
-
-@overload
-async def run(
-    sources: Sequence[str],
-    query: Query,
-    *,
-    diagnose: Literal[False] = False,
-    cursors: Mapping[str, str] | None = None,
-    mode: str = "live",
-) -> dict[str, SyncResult]: ...
-
-
-async def run(
-    sources: Sequence[str],
-    query: Query,
-    *,
-    diagnose: bool = False,
-    cursors: Mapping[str, str] | None = None,
-    mode: str = "live",
-) -> Mapping[str, HealthStatus | SyncResult]:
-    """Fetch or diagnose sources concurrently and return results in request order."""
+async def _parallel[T](
+    sources: Sequence[str], operation: Callable[[str], Awaitable[T]], failure: Callable[[str], T]
+) -> dict[str, T]:
+    """Run each source once, isolating failures and preserving request order."""
     limit = asyncio.Semaphore(4)
-    saved, errors = history.available(query, sources) if mode in ("auto", "refresh") else ({}, {})
 
-    async def execute(name: str) -> HealthStatus | SyncResult:
-        """Isolate one provider failure so the other providers can finish."""
+    async def execute(name: str) -> T:
         async with limit:
             try:
-                if name in errors:
-                    return SyncResult(errors=[errors[name]])
-                provider = REGISTRY[name](query)
-                if diagnose:
-                    return await provider.health_check()
-                if name != "local" and (name in saved or mode in ("offline", "sync", "full")):
-                    key = saved.get(name) or snapshots.scope(name, query)
-                    return await history.read(provider, query, mode=mode, key=key)
-                return await provider.fetch(query.window, (cursors or {}).get(name))
+                return await operation(name)
             except SourceError as exc:
-                message = str(exc)
+                return failure(str(exc))
             except Exception:
-                # HTTP exceptions can contain private calendar links.
-                message = "Unexpected provider failure. Check settings and retry."
-            return HealthStatus(False, message) if diagnose else SyncResult(errors=[message])
-
-    async def timed(name: str) -> HealthStatus | SyncResult:
-        """Measure collection including time waiting for the concurrency limit."""
-        started = perf_counter()
-        result = await execute(name)
-        if isinstance(result, SyncResult):
-            result.elapsed = perf_counter() - started
-        return result
+                # Arbitrary exception messages may contain credentials or private URLs.
+                return failure("Unexpected provider failure. Check settings and retry.")
 
     names = tuple(dict.fromkeys(sources))
-    results = await asyncio.gather(*(timed(name) for name in names))
+    results = await asyncio.gather(*(execute(name) for name in names))
     return dict(zip(names, results, strict=True))
+
+
+async def diagnose(sources: Sequence[str], query: Query) -> dict[str, HealthStatus]:
+    """Check provider health without consulting the activity cache."""
+    return await _parallel(
+        sources, lambda name: REGISTRY[name](query).health_check(), lambda error: HealthStatus(False, error)
+    )
+
+
+async def collect(sources: Sequence[str], query: Query, *, mode: str = "live") -> dict[str, SyncResult]:
+    """Collect live or saved activity and include queue time in source timings."""
+    scopes, errors = history.plan(query, sources, mode)
+    started = perf_counter()
+
+    def failed(message: str) -> SyncResult:
+        return SyncResult(errors=[message], elapsed=perf_counter() - started)
+
+    async def fetch(name: str) -> SyncResult:
+        if name in errors:
+            return failed(errors[name])
+        provider = REGISTRY[name](query)
+        if name in scopes:
+            result = await history.read(provider, query, mode=mode, key=scopes[name])
+        else:
+            result = await provider.fetch(query.window)
+        result.elapsed = perf_counter() - started
+        return result
+
+    return await _parallel(sources, fetch, failed)

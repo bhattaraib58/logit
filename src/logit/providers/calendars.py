@@ -29,7 +29,7 @@ def instant(value):
 
 def collect(window, source, config, events):
     """Authorize once and read the configured calendars, defaulting to the primary calendar."""
-    auth = "Bearer " + access(source)
+    auth = "Bearer " + access(source, config)
     calendars = config.get("calendars", ["primary"])
     if not isinstance(calendars, list) or not calendars:
         raise SourceError("Provide a list of calendar IDs")

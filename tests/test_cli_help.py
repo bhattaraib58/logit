@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from logit import paths
 from logit.cli import main
 from logit.cli.app import make_parser
 from logit.cli.help import GROUPS
@@ -17,9 +18,10 @@ def help_text(capsys, *args):
 @pytest.mark.parametrize("width", [38, 80, 120])
 def test_help_fits_terminal_without_loading_configuration(width, monkeypatch, capsys):
     monkeypatch.setenv("COLUMNS", str(width))
-    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "invalid")
+    paths.config().write_text("broken = [")
     text = help_text(capsys, "--help")
     assert "Everyday" in text and "Explore" in text and "logit help all" in text
+    assert "logit auth login jira" in text and "Outlook ICS" in text
     assert "logit remove" not in text and "{add," not in text
     assert max(map(len, text.splitlines())) <= width
     if width >= 80:
@@ -29,7 +31,7 @@ def test_help_fits_terminal_without_loading_configuration(width, monkeypatch, ca
 
 def test_complete_index_and_command_help(capsys):
     index = help_text(capsys, "help", "all")
-    for name in make_parser().command_names:
+    for name in make_parser().commands:
         assert "logit " + name in index
         assert help_text(capsys, "help", name) == help_text(capsys, name, "-h")
     for name in GROUPS:
@@ -86,8 +88,8 @@ def test_suggest_without_running(args, correction, capsys):
         ["week", "--summary"],
     ],
 )
-def test_invalid_options_fail_before_loading_settings(args, monkeypatch):
-    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "invalid")
+def test_invalid_options_fail_before_loading_settings(args):
+    paths.config().write_text("broken = [")
     with pytest.raises(SystemExit) as error:
         main(args)
     assert error.value.code == 2
@@ -105,3 +107,9 @@ def test_version(capsys):
 
     assert main(["--version"]) == 0
     assert capsys.readouterr().out.strip() == "logit " + version("logit")
+
+
+def test_auth_help_lists_actions_and_providers(capsys):
+    output = help_text(capsys, "auth", "--help")
+    for option in ("login", "logout", "status", "google", "outlook", "jira", "github", "gitlab"):
+        assert option in output

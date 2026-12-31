@@ -7,14 +7,14 @@ from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from logit.domain import Window
+from logit.domain import DateRange
 
 
 class History(unittest.TestCase):
     def test_dates(self):
         zone = ZoneInfo("America/Los_Angeles")
         for day, hours in [(date(2025, 3, 9), 23), (date(2025, 11, 2), 25)]:
-            window = Window.ending(day, 0, zone)
+            window = DateRange.ending(day, 0, zone)
             self.assertEqual(window.end - window.start, timedelta(hours=hours))
 
     def test_git(self):
@@ -58,7 +58,7 @@ class History(unittest.TestCase):
             partial = subprocess.run(
                 command + ["--sources", "git,jira"],
                 capture_output=True,
-                env={**os.environ, "HOME": folder, "LOGIT_JIRA_TOKEN": "test"},
+                env={**os.environ, "HOME": folder},
             )
             self.assertEqual(partial.returncode, 3)
             self.assertEqual(json.loads(partial.stdout)["complete"], {"git": True, "jira": False})

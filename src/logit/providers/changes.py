@@ -2,9 +2,10 @@
 
 import re
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from logit.domain import Activity, ActivityType
-from logit.network import SourceError
+from logit.network import SourceError, request, session
 
 
 def repositories(config):
@@ -18,6 +19,29 @@ def repositories(config):
         if any(part in (".", "..") for part in project.split("/")):
             raise SourceError("Invalid repository name")
     return dict.fromkeys(projects)
+
+
+def verify_access(source, projects, token, *, issues):
+    """Check identity and read access to each configured activity endpoint."""
+    github = source == "github"
+    api = "https://api.github.com" if github else "https://gitlab.com/api/v4"
+    auth = "Bearer " + token
+    with session():
+        user = request(f"{api}/user", auth=auth)
+        if not isinstance(user, dict) or not user.get("id"):
+            raise SourceError(f"Could not verify the {source} account")
+        for project in projects:
+            path = f"repos/{project}" if github else f"projects/{quote(project, safe='')}"
+            resources = ["pulls" if github else "merge_requests"]
+            if issues:
+                resources.append("issues")
+            for resource in resources:
+                try:
+                    page = request(f"{api}/{path}/{resource}", auth=auth, params={"per_page": 1})
+                except SourceError as exc:
+                    raise SourceError(f"Cannot read {project} {resource}: {exc}") from None
+                if not isinstance(page, list):
+                    raise SourceError(f"Unexpected response for {project} {resource}")
 
 
 def pages(get, path, **params):

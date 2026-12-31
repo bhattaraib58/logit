@@ -6,15 +6,16 @@ from logit.cli import main
 
 
 @pytest.mark.parametrize("command,action,label", [("plan", "done", "Completed"), ("block", "unblock", "Unblocked")])
-def test_carry_forward_and_completion(command, action, label, capsys):
+@pytest.mark.parametrize("period", [[], ["-d", "10"]])
+def test_carry_forward_and_completion(command, action, label, period, capsys):
     assert main([command, "Older work", "--ticket", "ABC-5", "--date", "2020-01-02"]) == 0
     identity = capsys.readouterr().out.split()[-1]
-    args = ["standup", "-s", "local", "-f", "json"]
+    args = ["standup", *period, "-s", "local", "-f", "json"]
     assert main(args) == 0
     before = json.loads(capsys.readouterr().out)
     assert before["open"][0]["work_item"] == "ABC-5"
     for fmt in ("text", "markdown", "slack", "rich"):
-        assert main(["standup", "-s", "local", "-f", fmt]) == 0
+        assert main(["standup", *period, "-s", "local", "-f", fmt]) == 0
         output = capsys.readouterr().out
         assert output.count("Older work") == 1
         assert "2020-01-02" in output and "ABC-5" in output

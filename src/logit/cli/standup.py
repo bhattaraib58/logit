@@ -62,9 +62,6 @@ class Daily(Report):
 class Standup(Daily):
     """Display the previous working day and today."""
 
-    # Older scripts disabled the prompt explicitly. Reports now always exit after printing.
-    no_input: Annotated[bool, typer.Option("--no-input", hidden=True)] = False
-
 
 @dataclass(kw_only=True)
 class Work(Report):
@@ -179,7 +176,7 @@ def _sources(args, settings, query: Query, mode: str):
         return requested, {}
     if mode != "offline":
         return asyncio.run(sync.discover(query))
-    saved, warnings = history.available(query)
+    saved, warnings = history.plan(query, tuple(registry.REGISTRY), "auto")
     local, local_errors = asyncio.run(sync.discover(query, ["local"]))
     sources = [name for name in registry.REGISTRY if name in saved]
     return sources + local, {**warnings, **local_errors}
@@ -191,7 +188,7 @@ def _collect(sources, query: Query, mode: str, warnings: dict[str, str]):
     if sys.stderr.isatty() and len(sources) > 1:
         progress = Console(stderr=True).status("Fetching " + ", ".join(sources))
     with progress:
-        results = asyncio.run(sync.run(sources, query, mode=mode))
+        results = asyncio.run(sync.collect(sources, query, mode=mode))
     # Discovery failures count just like failed fetches in exports and exit codes.
     for name, warning in warnings.items():
         results[name] = SyncResult(errors=[f"Source check failed: {warning}"])
@@ -221,7 +218,7 @@ def _show_report(args, settings, query, results, selected) -> bool:
     """Attach sync metadata and render the selected days."""
     associations = {**settings.providers.get("associations", {}), **links()}
     report = build(query.window, results, associations)
-    if isinstance(args, Standup) and selected and report["complete"].get("local"):
+    if isinstance(args, Standup) and args.date is None and report["complete"].get("local"):
         report["open"] = pending(query.window.zone, associations)
     report["sync"] = {
         name: {
@@ -240,7 +237,7 @@ def _show_report(args, settings, query, results, selected) -> bool:
 def run_report(args: Request) -> int:
     """Resolve a single request, collect all sources and return the command exit status."""
     _validate(args)
-    settings = runtime.load()
+    settings = config.load()
     cutoff = runtime.prune(settings)
     mode = _mode(args, settings)
     query, selected = _query(args, settings, cutoff)
