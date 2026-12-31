@@ -33,6 +33,7 @@ def describe(settings):
     console.print(f"Sources    {', '.join(settings.sources) or 'auto'}")
     console.print(f"Sync       {'enabled on request' if settings.persistence else 'disabled'}")
     console.print(f"Retention  {str(settings.retention_days) + ' days' if settings.retention_days else 'unlimited'}")
+    console.print(f"Show times {'yes' if settings.show_time else 'no'}")
     console.print(f"Compact    {'yes' if settings.compact else 'no'}")
 
 
@@ -56,7 +57,8 @@ def _preferences(settings):
     zone = Prompt.ask("Time zone (local or IANA name)", default=settings.zone)
     timezone(zone)
     days = choose("Workdays (mon through sun)", DAYS, ",".join(settings.workdays))
-    return replace(settings, path=path.resolve(), zone=zone, workdays=days)
+    show_time = Confirm.ask("Show activity times and meeting ranges in reports?", default=settings.show_time)
+    return replace(settings, path=path.resolve(), zone=zone, workdays=days, show_time=show_time)
 
 
 def _accounts(sources):

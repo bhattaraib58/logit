@@ -16,6 +16,16 @@ LABELS = {
 }
 
 
+def time_prefix(row, show_time: bool) -> str:
+    """Format an optional local clock time or meeting range."""
+    if not show_time:
+        return ""
+    stamp = row["at"][11:16]
+    if row["end"]:
+        stamp += "–" + row["end"][11:16]
+    return stamp + "  "
+
+
 def statistics(rows):
     """Count activity by kind and sum scheduled time, including overlapping meetings."""
     counts = Counter(row["kind"] for row in rows)

@@ -1,10 +1,10 @@
 import re
 from collections import defaultdict
 
-from logit.renderers.activity import carried, description
+from logit.renderers.activity import carried, description, time_prefix
 
 
-def render(report, fmt):
+def render(report, fmt, *, show_time=True):
     """Group daily rows for Markdown or plain text, stripping terminal control characters."""
     lines = []
     for date, rows in report["days"].items():
@@ -23,10 +23,7 @@ def render(report, fmt):
                 prefix = "- " if fmt == "markdown" else "    "
                 if entry["source"] == "git" and entry["related"]:
                     prefix += entry["project"] + " · "
-                stamp = entry["at"][11:16]
-                if entry["end"]:
-                    stamp += "–" + entry["end"][11:16]
-                lines.append(f"{prefix}{stamp}  {description(entry)}")
+                lines.append(f"{prefix}{time_prefix(entry, show_time)}{description(entry)}")
     outstanding = carried(report)
     if outstanding:
         lines.append("## Still open" if fmt == "markdown" else "Still open")

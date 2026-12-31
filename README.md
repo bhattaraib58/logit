@@ -31,7 +31,7 @@ brew install logit
 
 ### First run
 
-1. Run `logit setup` to choose your projects folder, time zone and working days. Reports automatically include Git and connected accounts. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
+1. Run `logit setup` to choose your projects folder, time zone, working days and whether reports show activity times. Reports automatically include Git and connected accounts. Logit saves preferences and credentials in `~/.config/logit/config.toml`.
 2. Save your preferences. Choose **Connect or update accounts now?** to open the account picker. Use Space to select accounts and Enter to confirm. Press Enter with nothing selected to skip. Logit asks **yes or no** before each selected account. Press Enter to skip it and keep its existing settings. See the [account setup guide](#connect-accounts) for prerequisites. For **Outlook Calendar**, press Enter to choose `ics`, then paste your private link at the hidden prompt. This works from any directory without a `.env` file.
 3. If a connection fails, retry it or press Enter to continue with the remaining accounts. Run `logit doctor` to check connections, then `logit` to see today's activity.
 
@@ -95,7 +95,9 @@ Google and Outlook may rotate their refresh tokens during sync. Logit manages `h
 | `logit help all`                                 | List every command                                   |
 | `logit help standup`                             | Show standup options and examples                    |
 
-On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for ten calendar days. Terminal reports show individual activities grouped by date with full spacing and counts by default. Use `--compact` for one report or set `compact = true` under `[defaults]` in `config.toml` to reduce spacing and hide counts.
+On Monday, the default standup covers Friday and Monday. Use `logit standup -d 10` for ten calendar days. Terminal reports show individual activities grouped by date with full spacing and counts by default.
+
+Reports show activity times and meeting ranges by default. To hide them, answer **No** during `logit setup` or set `show_time = false` under `[defaults]` in `~/.config/logit/config.toml`. Override this for one report with `logit standup --time` or `logit standup --no-time`. Date headings, chronological order and JSON timestamps stay unchanged. Use `--compact` for one report or set `compact = true` under `[defaults]` in `config.toml` to reduce spacing and hide counts.
 
 ## Track work outside Git
 

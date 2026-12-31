@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, date, timedelta
 
 import pytest
@@ -35,6 +36,14 @@ def test_detailed_exports_keep_individual_commits_and_transitions():
     console = Console(width=100, record=True)
     terminal.show(report, compact=True, console=console)
     rich = console.export_text()
+    terminal.show(report, console=console, show_time=False)
+    hidden = [console.export_text()]
+    hidden.extend(render(report, fmt, show_time=False) for fmt in ("text", "markdown", "slack"))
+    assert "00:00–01:00" in rich
+    for output in hidden:
+        assert not re.search(r"\d{2}:\d{2}", output)
+        for detail in ("Open → Review", "Guard retries", "Planning"):
+            assert detail in output
     for detail in ("Open → Review", "Review → Done", "Guard retries", "Second commit"):
         assert rich.count(detail) == 1
     for fmt in ("text", "markdown", "slack"):
@@ -53,13 +62,19 @@ def test_standup_cli_formats(capsys):
         assert main(["standup", "--format", fmt, "--sources", "local"]) == 0
         text = capsys.readouterr().out
         assert "Inspect logs" in text
+        assert main(["standup", "--format", fmt, "--sources", "local", "--no-time"]) == 0
+        hidden = capsys.readouterr().out
+        assert "Inspect logs" in hidden
         if fmt == "json":
+            assert json.loads(hidden) == json.loads(text)
             data = json.loads(text)
             assert len(data["days"]) == 2
             assert "standup" not in data
             assert data["open"][0]["work_item"] == "PAY-7"
         else:
             assert text.count("Inspect logs") == 1
+            assert re.search(r"\d{2}:\d{2}", text)
+            assert not re.search(r"\d{2}:\d{2}", hidden)
 
 
 @pytest.mark.parametrize(
@@ -141,3 +156,18 @@ def test_interactive_standup_prints_details_and_exits(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Inspect logs" in output and "Verify retries" in output
     assert "Copy" not in output and "Details" not in output
+
+
+def test_saved_time_preference_and_one_report_override(capsys):
+    from dataclasses import replace
+
+    from logit import config
+
+    config.save(replace(config.load(), show_time=False))
+    assert main(["add", "Inspect logs"]) == 0
+    capsys.readouterr()
+    for flags, visible in [([], False), (["--time"], True), ([], False)]:
+        assert main(["today", "-s", "local", "-f", "text", *flags]) == 0
+        output = capsys.readouterr().out
+        assert "Inspect logs" in output
+        assert bool(re.search(r"\d{2}:\d{2}", output)) is visible

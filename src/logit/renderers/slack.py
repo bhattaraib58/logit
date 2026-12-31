@@ -2,10 +2,10 @@
 
 from html import escape
 
-from logit.renderers.activity import carried, description
+from logit.renderers.activity import carried, description, time_prefix
 
 
-def render(report):
+def render(report, *, show_time=True):
     """Build copyable Slack text while escaping markup in provider-supplied names."""
     lines = []
     for day, rows in report["days"].items():
@@ -15,10 +15,7 @@ def render(report):
         for row in rows:
             group = escape(row["group"], quote=False)
             title = escape(description(row), quote=False)
-            stamp = row["at"][11:16]
-            if row["end"]:
-                stamp += "–" + row["end"][11:16]
-            lines.append(f"• {stamp}  *{group}*  {title}")
+            lines.append(f"• {time_prefix(row, show_time)}*{group}*  {title}")
     outstanding = carried(report)
     if outstanding:
         lines.append("*Still open*")

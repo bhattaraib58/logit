@@ -40,6 +40,7 @@ class Settings:
     workdays: tuple[str, ...] = DAYS[:5]
     sources: tuple[str, ...] = ()
     compact: bool = False
+    show_time: bool = True
     providers: dict = field(default_factory=dict, repr=False)
 
     persistence: bool = True
@@ -73,6 +74,9 @@ def load() -> Settings:
     root = defaults.get("path", ".")
     zone = defaults.get("zone", "local")
     compact = defaults.get("compact", False)
+    show_time = defaults.get("show_time", True)
+    if not isinstance(show_time, bool):
+        raise ValueError("Set defaults.show_time to true or false")
     days = defaults.get("workdays", list(DAYS[:5]))
     sources = defaults.get("sources", [])
     if not isinstance(root, str) or not isinstance(zone, str) or not isinstance(compact, bool):
@@ -87,6 +91,7 @@ def load() -> Settings:
         workdays=tuple(days),
         sources=tuple(dict.fromkeys(sources)),
         compact=compact,
+        show_time=show_time,
         providers=data,
         persistence=persist,
         retention_days=retention,
@@ -102,6 +107,7 @@ def save(settings: Settings) -> None:
         workdays=list(settings.workdays),
         sources=list(settings.sources),
         compact=settings.compact,
+        show_time=settings.show_time,
         persistence=settings.persistence,
         retention_days=settings.retention_days,
         emails=list(settings.emails),

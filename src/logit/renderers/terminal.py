@@ -14,7 +14,7 @@ from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
-from logit.renderers.activity import carried, description, state, statistics
+from logit.renderers.activity import carried, description, state, statistics, time_prefix
 
 
 def clean(value):
@@ -49,7 +49,7 @@ def footer(report, console):
     console.print(line)
 
 
-def work(console, entries):
+def work(console, entries, show_time=True):
     """Display each timed activity under its linked ticket."""
     symbol, color = {
         "done": ("✓", "green"),
@@ -66,7 +66,7 @@ def work(console, entries):
         prefix = row["project"] + " · " if row["kind"] == "commit" else ""
         hanging(
             console,
-            "    " + row["at"][11:16] + "  ",
+            "    " + time_prefix(row, show_time),
             prefix + description(row),
             "bold red" if row["kind"] == "blocker" else "",
         )
@@ -106,26 +106,26 @@ def _sections(rows):
     return groups
 
 
-def _meetings(console: Console, entries) -> None:
+def _meetings(console: Console, entries, show_time) -> None:
     """Show each booking with local times and any explicit ticket assignment."""
     for row in sorted(entries, key=lambda entry: entry["at"]):
-        stamp = row["at"][11:16] + "–" + row["end"][11:16]
+        stamp = time_prefix(row, show_time)
         prefix = row["work_item"] + " · " if row["work_item"] else ""
-        hanging(console, "  " + stamp + "  ", prefix + row["title"], prefix_style="cyan")
+        hanging(console, "  " + stamp, prefix + row["title"], prefix_style="cyan")
 
 
-def _tree(console: Console, group: str, entries) -> None:
+def _tree(console: Console, group: str, entries, show_time) -> None:
     """Print unlinked commits and local entries as a tree under their project."""
     if group:
         console.print(Text("  " + clean(group), style="bold green"))
     for index, row in enumerate(entries):
         branch = "  └── " if index == len(entries) - 1 else "  ├── "
-        stamp = row["at"][11:16] + "  "
+        stamp = time_prefix(row, show_time)
         style = "bold red" if row["kind"] == "blocker" else ""
         hanging(console, branch + stamp, description(row), style)
 
 
-def show(report, compact=False, console=None) -> None:
+def show(report, compact=False, console=None, *, show_time=True) -> None:
     """Render daily counts and grouped activity followed by one source status line."""
     console = console or Console()
     for day, rows in report["days"].items():
@@ -147,11 +147,11 @@ def show(report, compact=False, console=None) -> None:
             console.print(Text(title, style="bold cyan"))
             for group, entries in groups.items():
                 if title == "WORK":
-                    work(console, entries)
+                    work(console, entries, show_time)
                 elif title == "MEETINGS":
-                    _meetings(console, entries)
+                    _meetings(console, entries, show_time)
                 else:
-                    _tree(console, group, entries)
+                    _tree(console, group, entries, show_time)
     outstanding = carried(report)
     if outstanding:
         console.print(Text("STILL OPEN", style="bold cyan"))
