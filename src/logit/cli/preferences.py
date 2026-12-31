@@ -61,7 +61,7 @@ def preferences(
     # Repair commands must work even if the existing file cannot be parsed.
     if action and action != "list":
         return manage(action)
-    settings = runtime.load()
+    settings = config.load()
     if email:
         emails = tuple(dict.fromkeys(e.strip().casefold() for e in email if e.strip()))
         if any("@" not in address for address in emails):

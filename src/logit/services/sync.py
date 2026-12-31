@@ -42,7 +42,6 @@ async def run(
     query: Query,
     *,
     diagnose: Literal[False] = False,
-    cursors: Mapping[str, str] | None = None,
     mode: str = "live",
 ) -> dict[str, SyncResult]: ...
 
@@ -52,7 +51,6 @@ async def run(
     query: Query,
     *,
     diagnose: bool = False,
-    cursors: Mapping[str, str] | None = None,
     mode: str = "live",
 ) -> Mapping[str, HealthStatus | SyncResult]:
     """Fetch or diagnose sources concurrently and return results in request order."""
@@ -71,7 +69,7 @@ async def run(
                 if name != "local" and (name in saved or mode in ("offline", "sync", "full")):
                     key = saved.get(name) or snapshots.scope(name, query)
                     return await history.read(provider, query, mode=mode, key=key)
-                return await provider.fetch(query.window, (cursors or {}).get(name))
+                return await provider.fetch(query.window)
             except SourceError as exc:
                 message = str(exc)
             except Exception:

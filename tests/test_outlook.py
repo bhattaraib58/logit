@@ -5,7 +5,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from logit.auth.registration import oauth_config
-from logit.domain import Window
+from logit.domain import DateRange
 from logit.network import SourceError
 from logit.providers.base import Query
 from logit.providers.outlook import OutlookProvider
@@ -30,7 +30,7 @@ class Outlook(unittest.TestCase):
     @patch("logit.providers.calendars.request")
     def test_meeting_titles_and_time(self, request, access):
         zone = ZoneInfo("America/Los_Angeles")
-        window = Window.ending(date(2026, 12, 23), 1, zone)
+        window = DateRange.ending(date(2026, 12, 23), 1, zone)
         meeting = dict(
             id="1",
             subject="Sprint review",

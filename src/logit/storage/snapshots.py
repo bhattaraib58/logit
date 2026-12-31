@@ -21,11 +21,6 @@ def scope(name, query):
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def dates(window):
-    """Iterate local dates for callers working with stored snapshots."""
-    return iter(window)
-
-
 def encode(item):
     """Serialize timestamps and redact private event titles before writing to SQLite."""
     row = item.as_record()
@@ -64,7 +59,7 @@ def load(name, key, window):
 
 def store(name, key, window, items, stamp):
     """Replace complete dates, including empty ones, without overwriting a newer sync."""
-    buckets = {day: [] for day in dates(window)}
+    buckets = {day: [] for day in window}
     for item in items:
         if item.at >= window.end or (item.end <= window.start if item.end else item.at < window.start):
             continue

@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from rich.console import Console
 
 from logit import config
-from logit.cli import runtime
 from logit.cli.arguments import Offline, Projects, Sources
 from logit.domain import DateRange
 from logit.providers import registry
@@ -16,7 +15,7 @@ from logit.storage import database, snapshots
 
 def check(offline: Offline = False, sources: Sources = None, path: Projects = None) -> int:
     """Check the active profile's integrations, history integrity and snapshot age."""
-    settings = runtime.load()
+    settings = config.load()
     console = Console(markup=False, highlight=False)
     zone = config.timezone(settings.zone)
     window = DateRange.ending(datetime.now(zone).date(), 1, zone)

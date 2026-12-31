@@ -4,7 +4,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from logit import paths
+from logit import config, paths
 from logit.auth import credentials
 from logit.auth.credentials import manage
 from logit.cli import interactive, runtime
@@ -124,6 +124,6 @@ def wizard(settings) -> int:
 
 def setup() -> int:
     """Start onboarding for the current profile."""
-    settings = runtime.load()
+    settings = config.load()
     runtime.prune(settings)
     return wizard(settings)

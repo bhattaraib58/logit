@@ -72,8 +72,6 @@ token = "your-private-token"
 ics_url = "https://outlook.office.com/your-private-calendar.ics"
 ```
 
-**Upgrading from an earlier version?** Reconnect each account once with `logit setup` or `logit auth login`. Logit no longer reads authentication from Keychain, shell variables, `.env`, separate secrets files or Google JSON files. It leaves those originals untouched. Logging out removes the saved token or feed from the active profile and keeps app registration and project settings.
-
 ## Daily commands
 
 | Command                                          | Result                                               |

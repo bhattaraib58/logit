@@ -4,12 +4,12 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from logit.domain import Activity, ActivityType, Result, Window
+from logit.domain import Activity, ActivityType, DateRange, SyncResult
 from logit.providers.base import Query
 from logit.providers.jira import provider as jira
 from logit.services.standup import build
 
-WINDOW = Window.ending(date(2026, 1, 1), 1, ZoneInfo("UTC"))
+WINDOW = DateRange.ending(date(2026, 1, 1), 1, ZoneInfo("UTC"))
 
 
 class Accounts(unittest.TestCase):
@@ -33,7 +33,7 @@ class Accounts(unittest.TestCase):
         moves = list(jira.collect(WINDOW, {"site": "example.atlassian.net", "email": "me", "projects": ["API"]}))
         self.assertEqual([m.title for m in moves], ["Open → Review"])
         commit = Activity("git", "sha", WINDOW.start, "API-4 fixes", "repo", kind=ActivityType.COMMIT)
-        rows = build(WINDOW, {"git": Result([commit]), "jira": Result(moves)})["days"]["2026-01-01"]
+        rows = build(WINDOW, {"git": SyncResult([commit]), "jira": SyncResult(moves)})["days"]["2026-01-01"]
         self.assertEqual(rows[0]["group"], rows[1]["group"])
 
     @patch("logit.providers.calendars.access", return_value="example")
@@ -75,7 +75,7 @@ class Accounts(unittest.TestCase):
             {"value": [dict(graph, responseStatus={"response": "declined"})]},
         ]
         query = Query(WINDOW, Path.cwd(), frozenset(), {})
-        sources = {s: Result(list(REGISTRY[s](query).activities(WINDOW, {}))) for s in ("google", "outlook")}
+        sources = {s: SyncResult(list(REGISTRY[s](query).activities(WINDOW, {}))) for s in ("google", "outlook")}
         self.assertEqual([len(r.items) for r in sources.values()], [1, 1])
         report = build(WINDOW, sources)
         self.assertEqual(len(report["days"]["2026-01-01"]), 1)
@@ -131,7 +131,7 @@ class Accounts(unittest.TestCase):
                 request.return_value = {"items": [item]}
                 provider = GoogleProvider(Query(WINDOW, Path.cwd(), frozenset(), {}))
                 meetings = list(provider.activities(WINDOW, {"hide_titles": hide}))
-                report = build(WINDOW, {"google": Result(meetings)})
+                report = build(WINDOW, {"google": SyncResult(meetings)})
                 self.assertIn(f"10:00–10:30  {expected}", render(report, "text"))
                 if expected == "Busy":
                     self.assertNotIn("Team review", render(report, "json"))

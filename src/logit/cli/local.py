@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.text import Text
 
+from logit import config
 from logit.cli import interactive, runtime
 from logit.cli.arguments import Day, Zone
 from logit.config import timezone
@@ -29,7 +30,7 @@ def _ticket(value: str | None) -> str | None:
 
 def record(ctx: typer.Context, message: str, ticket: str | None = None, date: Day = None, tz: Zone = None) -> int:
     """Record a note, plan or blocker, optionally backdated in the selected time zone."""
-    settings = runtime.load()
+    settings = config.load()
     runtime.prune(settings)
     if ctx.info_name is None:
         raise click.UsageError("Expected add, plan or block")
@@ -82,7 +83,7 @@ def _select(action, zone, kind=None):
 
 def notes() -> int:
     """List all manual entries with their short IDs."""
-    settings = runtime.load()
+    settings = config.load()
     rows = repositories.entries()
     if not rows:
         print("No entries yet. Try logit add or logit plan.")
@@ -92,7 +93,7 @@ def notes() -> int:
 
 def finish(ctx: typer.Context, identity: Entry = None) -> int:
     """Record an outcome for an open plan or blocker in the active profile."""
-    settings = runtime.load()
+    settings = config.load()
     kind = ActivityType.PLAN if ctx.info_name == "done" else ActivityType.BLOCKER
     key = repositories.resolve(identity) if identity else _select(ctx.info_name, timezone(settings.zone), kind)
     if key:
@@ -103,7 +104,7 @@ def finish(ctx: typer.Context, identity: Entry = None) -> int:
 
 def edit(identity: Entry = None, message: Annotated[str | None, typer.Argument()] = None) -> int:
     """Change a local entry, prompting for missing fields only on a terminal."""
-    settings = runtime.load()
+    settings = config.load()
     key = repositories.resolve(identity) if identity else _select("Edit", timezone(settings.zone))
     if not key:
         return 0
@@ -117,7 +118,7 @@ def edit(identity: Entry = None, message: Annotated[str | None, typer.Argument()
 
 def remove(identity: Entry = None) -> int:
     """Confirm interactive removal and preserve direct deletion by explicit ID."""
-    settings = runtime.load()
+    settings = config.load()
     key = repositories.resolve(identity) if identity else _select("Remove", timezone(settings.zone))
     if key and (identity or click.confirm(f"Delete {key}?")):
         repositories.revise(key, None)
@@ -126,14 +127,14 @@ def remove(identity: Entry = None) -> int:
 
 def link(identity: Identity, ticket: str) -> int:
     """Assign an activity to a ticket."""
-    runtime.prune(runtime.load())
+    runtime.prune(config.load())
     repositories.link(identity, _ticket(ticket))
     return 0
 
 
 def unlink(identity: Identity) -> int:
     """Remove a manual link and restore automatic correlation."""
-    runtime.prune(runtime.load())
+    runtime.prune(config.load())
     repositories.link(identity, None)
     return 0
 

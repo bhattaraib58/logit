@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from logit import settings_file
 from logit.auth.credentials import manage
-from logit.domain import Window
+from logit.domain import DateRange
 from logit.network import SourceError
 from logit.providers.jira import provider as jira
 
@@ -44,7 +44,7 @@ class JiraLogin(unittest.TestCase):
         saved = settings_file.section("jira")
         self.assertEqual(saved["projects"], ["APP", "OPS"])
         self.assertEqual(saved["token"], "example")
-        moves = list(jira.collect(Window.ending(date(2026, 1, 1), 1, ZoneInfo("UTC")), saved))
+        moves = list(jira.collect(DateRange.ending(date(2026, 1, 1), 1, ZoneInfo("UTC")), saved))
         self.assertEqual([m.title for m in moves], ["Review → Done", "Done → Open"])
         self.assertIn('CHANGED BY "test:123" DURING', request.call_args_list[5].kwargs["params"]["jql"])
 

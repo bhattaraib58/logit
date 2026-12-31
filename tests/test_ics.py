@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from logit.domain import Window
+from logit.domain import DateRange
 from logit.network import SourceError
 from logit.providers.base import Query
 from logit.providers.outlook import OutlookProvider, ics
@@ -63,7 +63,7 @@ class Subscription(unittest.TestCase):
     @patch("logit.providers.calendars.access", side_effect=AssertionError)
     @patch("logit.providers.outlook.ics.download", return_value=FEED.replace("\n", "\r\n"))
     def test_ics_overrides_graph(self, download, access):
-        window = Window.ending(date(2026, 3, 31), 31, ZoneInfo("America/Los_Angeles"))
+        window = DateRange.ending(date(2026, 3, 31), 31, ZoneInfo("America/Los_Angeles"))
         provider = OutlookProvider(Query(window, Path.cwd(), frozenset(), {}))
         events = list(provider.activities(window, {}))
         self.assertEqual([e.at.strftime("%d %H:%M") for e in events], ["02 18:00", "09 17:00", "23 18:00"])
@@ -82,7 +82,7 @@ def test_calendar_pagination_rejects_repeated_cursors():
     from logit.providers.google.provider import google_events
     from logit.providers.outlook.provider import outlook_events
 
-    window = Window.ending(date(2026, 3, 31), 1, ZoneInfo("UTC"))
+    window = DateRange.ending(date(2026, 3, 31), 1, ZoneInfo("UTC"))
     for events, page in (
         (google_events, {"nextPageToken": "again"}),
         (outlook_events, {"value": [], "@odata.nextLink": "https://graph.microsoft.com/again"}),

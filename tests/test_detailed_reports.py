@@ -62,7 +62,9 @@ def test_standup_cli_formats(capsys):
             assert text.count("Inspect logs") == 1
 
 
-@pytest.mark.parametrize("args", [["ui"], ["standup", "--summary"], ["standup", "--details"]])
+@pytest.mark.parametrize(
+    "args", [["ui"], ["standup", "--summary"], ["standup", "--details"], ["standup", "--no-input"]]
+)
 def test_removed_modes(args):
     with pytest.raises(SystemExit) as exc:
         main(args)

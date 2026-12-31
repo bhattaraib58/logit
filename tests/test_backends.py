@@ -72,14 +72,12 @@ def test_concurrent_refresh_and_bad_file():
     assert paths.config().read_text() == "private-example"
 
 
-def test_preserve_manual_settings_and_drop_obsolete_backend():
-    paths.config().write_text(
-        '[defaults]\ncompact = true\n[auth]\nbackend="keyring"\n[google]\nhide_titles=true # custom\n'
-    )
+def test_preserve_manual_settings_and_comments():
+    paths.config().write_text("[defaults]\ncompact = true\n[google]\nhide_titles=true # custom\n")
     assert main(["config", "--retention-days", "30"]) == 0
     content = paths.config().read_text()
     data = tomllib.loads(content)
-    assert "auth" not in data and data["google"]["hide_titles"] and data["defaults"]["compact"]
+    assert data["google"]["hide_titles"] and data["defaults"]["compact"]
     assert "# custom" in content and "# Jira Cloud" in content
     assert set(settings_file.SECTIONS) <= data.keys()
 

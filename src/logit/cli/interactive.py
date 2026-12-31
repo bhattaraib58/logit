@@ -42,12 +42,13 @@ def key():
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
 
-def checklist(title, choices, selected, *, single=False, optional=False):
+def checklist(title, choices, selected, *, optional=False):
     """Return selected values in display order or interrupt setup on cancellation."""
     from rich.live import Live
 
     selected = set(selected)
-    cursor = next((i for i, v in enumerate(choices) if single and v in selected), 0)
+    cursor = 0
+    values = list(choices)
     with Live(auto_refresh=False, transient=True) as live:
         while True:
             view = Text(title + "\n", style="bold cyan")
@@ -58,14 +59,11 @@ def checklist(title, choices, selected, *, single=False, optional=False):
             view.append("↑/↓ Move   Space Select   Enter Confirm   q Cancel", style="dim")
             live.update(view, refresh=True)
             pressed = key()
-            values = list(choices)
             if pressed in ("q", "\x04", "\x03", ""):
                 raise KeyboardInterrupt
             if pressed in ("up", "k", "down", "j"):
                 cursor = (cursor + (1 if pressed in ("down", "j") else -1)) % len(values)
-            if single:
-                selected = {values[cursor]}
-            elif pressed == " ":
+            if pressed == " ":
                 selected.symmetric_difference_update([values[cursor]])
             if pressed in ("\r", "\n") and (selected or optional):
                 return tuple(value for value in choices if value in selected)

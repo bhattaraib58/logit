@@ -5,7 +5,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from logit.cli import main
-from logit.domain import Result
+from logit.domain import SyncResult
 from logit.network import SourceError
 
 
@@ -16,8 +16,8 @@ class Discovery(unittest.TestCase):
         output = StringIO()
         with (
             redirect_stdout(output),
-            patch("logit.providers.git.repository.collect", return_value=Result()),
-            patch("logit.providers.account.AccountProvider.fetch", return_value=Result()),
+            patch("logit.providers.git.repository.collect", return_value=SyncResult()),
+            patch("logit.providers.account.AccountProvider.fetch", return_value=SyncResult()),
         ):
             self.assertEqual(main(["standup", "-d", "10", "--tz", "UTC", "--format", "json", *args]), status)
         report = json.loads(output.getvalue())

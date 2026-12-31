@@ -4,8 +4,8 @@ from typing import Annotated
 
 import typer
 
+from logit import config
 from logit.auth import credentials
-from logit.cli import runtime
 from logit.cli.arguments import choice
 from logit.providers import registry
 
@@ -18,7 +18,7 @@ def auth(
     """Manage saved credentials for one connected service."""
     if ics and (action, source) != ("login", "outlook"):
         raise typer.BadParameter("Use --ics only with logit auth login outlook")
-    runtime.load()
+    config.load()
     if ics:
         credentials.login_ics()
     else:

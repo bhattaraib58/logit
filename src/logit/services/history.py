@@ -66,7 +66,7 @@ async def _refresh(
 ) -> None:
     """Save a complete fetch and keep failed or out-of-retention results in memory only."""
     try:
-        fetched = await provider.fetch(span, None)
+        fetched = await provider.fetch(span)
     except SourceError as exc:
         result.errors.append(str(exc))
         return

@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
-from logit.domain import Activity, ActivityType, Result, Window
+from logit.domain import Activity, ActivityType, DateRange, SyncResult
 from logit.network import SourceError
 from logit.providers.base import Query
 from logit.providers.registry import REGISTRY
@@ -14,17 +14,17 @@ from logit.services import sync
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        window = Window.ending(date(2026, 12, 25), 1, ZoneInfo("UTC"))
+        window = DateRange.ending(date(2026, 12, 25), 1, ZoneInfo("UTC"))
         self.query = Query(window, Path.cwd(), frozenset(), {})
 
     async def test_parallel_fetch_preserves_order_and_isolates_failure(self):
         gate = asyncio.Barrier(4)
 
-        async def fetch(window, cursor):
+        async def fetch(window):
             await asyncio.wait_for(gate.wait(), 3)
-            return Result()
+            return SyncResult()
 
-        async def fail(window, cursor):
+        async def fail(window):
             await asyncio.wait_for(gate.wait(), 3)
             raise RuntimeError("sensitive response")
 

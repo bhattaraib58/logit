@@ -62,9 +62,6 @@ class Daily(Report):
 class Standup(Daily):
     """Display the previous working day and today."""
 
-    # Older scripts disabled the prompt explicitly. Reports now always exit after printing.
-    no_input: Annotated[bool, typer.Option("--no-input", hidden=True)] = False
-
 
 @dataclass(kw_only=True)
 class Work(Report):
@@ -240,7 +237,7 @@ def _show_report(args, settings, query, results, selected) -> bool:
 def run_report(args: Request) -> int:
     """Resolve a single request, collect all sources and return the command exit status."""
     _validate(args)
-    settings = runtime.load()
+    settings = config.load()
     cutoff = runtime.prune(settings)
     mode = _mode(args, settings)
     query, selected = _query(args, settings, cutoff)

@@ -95,10 +95,9 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
     from logit.cli import interactive
 
     monkeypatch.setattr(interactive, "enabled", lambda: True)
-    keys = iter(["down", " ", "\r", "down", "\r"])
+    keys = iter(["down", " ", "\r"])
     monkeypatch.setattr(interactive, "key", lambda: next(keys))
     assert interactive.checklist("Days", {"mon": "Mon", "tue": "Tue"}, ["mon"]) == ("mon", "tue")
-    assert interactive.checklist("Method", {"ics": "Feed", "graph": "OAuth"}, ["ics"], single=True) == ("graph",)
     with (
         patch.object(interactive, "checklist", side_effect=[("mon",)]),
         patch("logit.cli.setup.Prompt.ask", side_effect=[str(tmp_path), "UTC"]),

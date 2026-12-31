@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
 
-from logit.domain import Activity, ActivityType, DateRange, Result
+from logit.domain import Activity, ActivityType, DateRange, SyncResult
 
 
 def git(path, *args):
@@ -71,9 +71,9 @@ def _commits(raw: str, repository: str, window: DateRange, author: str, aliases:
             yield Activity("git", sha, at, subject, repository, kind=ActivityType.COMMIT, branch=branch)
 
 
-def collect(window: DateRange, path: Path, aliases: frozenset[str]) -> Result:
+def collect(window: DateRange, path: Path, aliases: frozenset[str]) -> SyncResult:
     """Read each repository once, preserving successes if another repository fails."""
-    result = Result()
+    result = SyncResult()
     for repo in discover(path, result.errors):
         try:
             try:

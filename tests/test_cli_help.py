@@ -31,7 +31,7 @@ def test_help_fits_terminal_without_loading_configuration(width, monkeypatch, ca
 
 def test_complete_index_and_command_help(capsys):
     index = help_text(capsys, "help", "all")
-    for name in make_parser().command_names:
+    for name in make_parser().commands:
         assert "logit " + name in index
         assert help_text(capsys, "help", name) == help_text(capsys, name, "-h")
     for name in GROUPS:

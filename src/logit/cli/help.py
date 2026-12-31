@@ -141,21 +141,11 @@ EXAMPLES = {
     "today": "--sources git,jira",
     "report": "report --from 2026-12-01 --to 2026-12-25",
     "sync": "sync -s jira -d 7",
-    "ui": "ui -d 14 --offline",
     "config": "config --edit",
     "cache": "cache clear --source jira",
     "auth": "auth login jira",
     "doctor": "doctor --offline",
 }
-
-
-class Group(TyperGroup):
-    """Expose registered names for shortcut routing and help coverage."""
-
-    @property
-    def command_names(self) -> tuple[str, ...]:
-        """List canonical commands in registration order."""
-        return tuple(self.commands)
 
 
 def command_help(name: str, command: TyperCommand) -> str:
@@ -192,7 +182,7 @@ def unknown(name, choices, prefix="logit"):
     raise click.UsageError(f"Unknown command {name!r}.{hint}")
 
 
-def route(argv: list[str], group: Group) -> list[str]:
+def route(argv: list[str], group: TyperGroup) -> list[str]:
     """Resolve grouped spellings to the existing commands before parsing their flags."""
     commands = group.commands
     if argv[:1] in (["-h"], ["--help"]):

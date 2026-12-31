@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfoNotFoundError
 
 import click
 import typer
+from typer.core import TyperGroup
 from typer.main import get_command
 
 from logit import profiles
@@ -19,9 +20,9 @@ from logit.domain import dates
 from logit.network import SourceError
 
 
-def make_parser() -> cli_help.Group:
+def make_parser() -> TyperGroup:
     """Register handlers and attach the profile selector shared by every command."""
-    app = typer.Typer(cls=cli_help.Group, add_completion=False, rich_markup_mode=None)
+    app = typer.Typer(add_completion=False, rich_markup_mode=None)
     app.callback()(_profile_option)
     local.register(app)
     standup.register(app)
@@ -32,7 +33,7 @@ def make_parser() -> cli_help.Group:
     app.command("cache")(sync.cache)
     app.command("sync")(sync.Sync)
     group = get_command(app)
-    assert isinstance(group, cli_help.Group)
+    assert isinstance(group, TyperGroup)
     # Routing puts --profile after the command. Move its declaration there too.
     profile_option = group.params.pop()
     for command in group.commands.values():

@@ -89,10 +89,6 @@ def update(name, values):
         try:
             original = path.read_text(encoding="utf-8") if path.exists() else ""
             doc = tomlkit.parse(original)
-            if isinstance(doc.get("auth"), dict):
-                doc["auth"].pop("backend", None)
-                if not doc["auth"]:
-                    del doc["auth"]
             for key, description in SECTIONS.items():
                 if key not in doc:
                     table = tomlkit.table()

@@ -1,4 +1,3 @@
-import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -23,14 +22,8 @@ class JiraProvider(AccountProvider):
         status = await super().health_check()
         if not status.ok:
             return status
-        config, _ = await asyncio.to_thread(account, self.query.settings.get("jira", {}))
-        count = len(config["projects"])
+        count = len(self.query.settings[self.name]["projects"])
         return HealthStatus(True, f"Connected · {count} configured project{'s' if count != 1 else ''}")
-
-
-def account(config):
-    """Use editable Jira settings and the active profile's token."""
-    return config, credential("jira")
 
 
 def _issues(get, window, projects, account_id):
@@ -66,8 +59,7 @@ def _changes(get, key: str):
 
 def collect(window, config):
     """Emit only status changes made by the authenticated account within the window."""
-    config, token = account(config)
-    get, me = connect(config, token)
+    get, me = connect(config, credential("jira"))
     for issue in _issues(get, window, config["projects"], me):
         key = issue["key"]
         for change in _changes(get, key):

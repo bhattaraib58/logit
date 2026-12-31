@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from logit import config
 from logit.cli import runtime
 from logit.cli.arguments import Collection, Day, Days, choice
 from logit.providers.registry import REGISTRY
@@ -29,7 +30,7 @@ def cache(
     ] = None,
 ) -> int:
     """Inspect or clear fetched snapshots without changing manual entries."""
-    runtime.prune(runtime.load())
+    runtime.prune(config.load())
     if action == "clear":
         count = snapshots.clear(source)
         print(f"Cleared {count} saved source-days. Local entries and links were preserved.")
