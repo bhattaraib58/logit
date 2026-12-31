@@ -13,8 +13,14 @@ from logit.providers import registry
 def auth(
     action: Annotated[str, typer.Argument(callback=choice(["login", "logout", "status"]))],
     source: Annotated[str, typer.Argument(callback=choice(registry.CONNECTED))],
+    ics: Annotated[bool, typer.Option("--ics", help="Use logit auth login outlook --ics.")] = False,
 ) -> int:
     """Manage saved credentials for one connected service."""
+    if ics and (action, source) != ("login", "outlook"):
+        raise typer.BadParameter("Use --ics only with logit auth login outlook")
     runtime.load()
-    credentials.manage(action, source)
+    if ics:
+        credentials.login_ics()
+    else:
+        credentials.manage(action, source)
     return 0

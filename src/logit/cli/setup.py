@@ -1,6 +1,5 @@
 import os
 from dataclasses import replace
-from getpass import getpass
 from pathlib import Path
 
 from rich.console import Console
@@ -8,14 +7,13 @@ from rich.prompt import Confirm, Prompt
 
 from logit import paths
 from logit.auth import credentials
-from logit.auth.credentials import manage, vault
+from logit.auth.credentials import manage
 from logit.cli import interactive, runtime
 from logit.config.settings import DAYS, add_repositories, location, save, save_backend, timezone
 from logit.network import SourceError
 from logit.providers import registry
 from logit.providers.changes import repositories
 from logit.providers.outlook import ics
-from logit.storage import snapshots
 
 
 def describe(settings):
@@ -120,12 +118,7 @@ def _outlook() -> None:
     if ics.subscription(include_saved=False):
         print("Using the existing Outlook feed from .env or the environment.")
         return
-    url = getpass("Outlook ICS URL (hidden): ").strip()
-    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
-        raise SourceError("Expected an ICS feed")
-    snapshots.clear("outlook")
-    vault("set", "outlook_ics", url)
-    print(f"Saved Outlook subscription in {credentials.storage_label()}.")
+    credentials.login_ics()
 
 
 def _connect(source, settings) -> None:

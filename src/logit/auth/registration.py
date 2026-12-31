@@ -90,7 +90,10 @@ def oauth_config(source):
 
     client_id = outlook_setting("LOGIT_OUTLOOK_CLIENT_ID")
     if not client_id:
-        raise SourceError("Set LOGIT_OUTLOOK_CLIENT_ID in .env or the environment for Microsoft Graph")
+        raise SourceError(
+            "Set LOGIT_OUTLOOK_CLIENT_ID in .env or the environment for Microsoft Graph. "
+            "For a published ICS link, run logit auth login outlook --ics"
+        )
     tenant = outlook_setting("LOGIT_OUTLOOK_TENANT_ID") or "common"
     if tenant not in ("common", "organizations", "consumers"):
         try:

@@ -47,7 +47,14 @@ logit auth status jira
 logit auth logout jira
 ```
 
-Replace `jira` with `github`, `gitlab`, `google` or `outlook`. For Outlook, `login` starts Microsoft Graph sign-in. To add or replace an ICS link, rerun `logit setup` and select Outlook Calendar.
+Replace `jira` with `github`, `gitlab`, `google` or `outlook`. For Outlook, `login` starts Microsoft Graph sign-in. To add or replace an ICS link after setup, run
+
+```sh
+logit auth login outlook --ics
+logit auth status outlook
+```
+
+Paste the published ICS URL at the hidden prompt. Logit checks the feed before replacing your saved link. On Homebrew versions without `--ics`, rerun `logit setup` and select Outlook Calendar.
 
 ## Daily commands
 

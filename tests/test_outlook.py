@@ -43,7 +43,7 @@ class Outlook(unittest.TestCase):
     def test_json_registration_is_ignored(self):
         with TemporaryDirectory() as folder, patch("logit.auth.registration.project_root", return_value=Path(folder)):
             Path(folder, "outlook-credentials.json").write_text('{"client_id":"22222222-2222-2222-2222-222222222222"}')
-            with self.assertRaisesRegex(SourceError, "LOGIT_OUTLOOK_CLIENT_ID"):
+            with self.assertRaisesRegex(SourceError, "LOGIT_OUTLOOK_CLIENT_ID.*logit auth login outlook --ics"):
                 oauth_config("outlook")
 
     @patch.dict("os.environ", {"OUTLOOK_ICS_URL": ""})

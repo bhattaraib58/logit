@@ -110,3 +110,24 @@ def test_checklist_and_profile_config(monkeypatch, tmp_path):
         assert main(["--profile", "work", "config", "--edit"]) == 0
     assert (tmp_path / "profiles/work.toml").is_file()
     assert not config.location().exists()
+
+
+def test_ics_login_after_setup(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("LOGIT_HOME", str(tmp_path))
+    monkeypatch.setenv("LOGIT_AUTH_BACKEND", "file")
+    monkeypatch.delenv("LOGIT_OUTLOOK_TOKEN", raising=False)
+    url = "https://outlook.live.com/private.ics"
+    with (
+        patch("logit.providers.outlook.ics.outlook_setting", return_value=None),
+        patch("logit.auth.credentials.getpass", side_effect=[url, url + "2"]),
+        patch("logit.providers.outlook.ics.download", side_effect=["BEGIN:VCALENDAR", "invalid"]),
+        patch("logit.auth.credentials.snapshots.clear") as clear,
+    ):
+        command = ["auth", "login", "outlook", "--ics"]
+        assert main(command) == 0
+        assert main(command) == 1
+        clear.assert_called_once_with("outlook")
+        assert main(["auth", "status", "outlook"]) == 0
+    output = capsys.readouterr()
+    assert "ICS subscription saved" in output.out
+    assert url not in output.out + output.err

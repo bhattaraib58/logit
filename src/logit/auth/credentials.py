@@ -117,6 +117,24 @@ def _outlook_feed(action: str) -> None:
             print("ICS subscription saved")
 
 
+def login_ics() -> None:
+    """Validate a private subscription before replacing the saved URL."""
+    from logit.providers.outlook import ics
+
+    if backend() == "env":
+        raise SourceError("Set OUTLOOK_ICS_URL in your shell. Environment mode does not save subscriptions.")
+    if ics.outlook_setting("OUTLOOK_ICS_URL") is not None:
+        raise SourceError("Remove OUTLOOK_ICS_URL from your shell or .env before saving a subscription.")
+    if os.getenv("LOGIT_OUTLOOK_TOKEN"):
+        raise SourceError("Unset LOGIT_OUTLOOK_TOKEN before saving a subscription.")
+    url = getpass("Outlook ICS URL (hidden): ").strip()
+    if not ics.download(url).strip().startswith("BEGIN:VCALENDAR"):
+        raise SourceError("Expected an ICS feed")
+    snapshots.clear("outlook")
+    vault("set", "outlook_ics", url)
+    print(f"Saved Outlook subscription in {storage_label()}.")
+
+
 def _login(source: str) -> None:
     """Check the store before prompting and keep the previous login if authorization fails."""
     vault("get", source)
