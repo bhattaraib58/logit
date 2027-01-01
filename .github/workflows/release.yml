@@ -103,7 +103,7 @@ jobs:
         os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
+      - uses: Homebrew/actions/setup-homebrew@9f1ac993836e1b79f3870fb1073857d669a65d74
       - uses: actions/download-artifact@v8
         with:
           name: logit-formula
